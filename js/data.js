@@ -107,30 +107,42 @@ const WHEEL = [
 const POT = { id: 'pot', name: '大火鍋', at: [0, 5.9], base: 900, c: [.6, 3.8], icon: 'pot', f: grow(.15, 1.2), fc: grow(.08, 1.2) };
 
 /* 主角的三種打法。cd=出手間隔倍率, dmg=單下倍率, reach=離巨獸多遠打得到 */
+/* 武器：kind 怎麼打、every 幾下一次收尾招、sup 收尾招倍率、need 幾下進大招、tr 砍樹 [起手距離, 掃到的距離, 幾棵, 一下幾斧, 木頭加值] */
 const WEAPONS = [
-  { id: 'blade', name: '菜刀', icon: 'cleaver', cd: .9, dmg: 1.08, reach: 1.95, ice: 1.7, mine: 1.1, up: 'combo', best: '破冰甲最快', note: '破冰甲最快，連 24 刀進入亂斬' },
-  { id: 'axe', name: '巨斧', icon: 'axe', cd: 1.45, dmg: 1.85, reach: 2.2, ice: 1.2, mine: 1, up: 'cleave', best: '砍樹、打一群最快', note: '砍樹最快，一次掃一片，12 下進入旋風斬', req: s => s.pads.forest },
-  { id: 'gun', name: '獵槍', icon: 'gun', cd: .95, dmg: .33, reach: 7.8, ice: 1, mine: .95, up: 'multi', best: '站最遠、邊躲邊打', note: '站遠遠打、邊躲邊打，18 發進入狂射', req: s => s.pads.gun },
+  { id: 'blade', name: '菜刀', icon: 'w:blade', kind: 'cut', cd: .9, dmg: 1.08, reach: 1.95, ice: 1.35, mine: 1.1, up: 'combo', need: 24, rage: '亂斬', every: 6, sup: 1.8, drop: 2, tr: [1.9, 2.9, 2, 2, 1], best: '連砍不停，越砍越痛', weak: '停手就要重新累積', note: '連砍越久越痛，24 刀進入亂斬' },
+  { id: 'axe', name: '巨斧', icon: 'w:axe', kind: 'heavy', cd: 1.45, dmg: 1.85, reach: 2.2, ice: 1.2, mine: 1, up: 'cleave', need: 12, rage: '旋風斬', every: 3, sup: 2.2, drop: 3, stag: .5, tr: [2.7, 4, 3, 3, 1.25], best: '砍樹最快，一次掃一片', weak: '揮得比較慢', note: '砍樹最快，一次掃一片，12 下進入旋風斬', req: s => s.pads.forest, how: '開林場就有' },
+  { id: 'gun', name: '獵槍', icon: 'w:gun', kind: 'gun', far: 1, cd: .95, dmg: .33, reach: 7.8, ice: 1, mine: .95, up: 'multi', need: 18, rage: '狂射', every: 6, sup: 3, drop: 4, stag: .5, tr: [4.8, 4.8, 1, 1, 1], best: '邊躲邊打，第 6 發會爆', weak: '破冰甲比較慢', note: '站遠遠打、邊躲邊打，18 發進入狂射', req: s => s.pads.gun, how: '蓋獵槍架就有' },
+  { id: 'spear', name: '長矛', icon: 'w:spear', kind: 'thrust', cd: 1, dmg: 1.2, reach: 4.4, ice: 1.05, mine: 1, up: 'lspear', need: 20, rage: '百裂突刺', every: 5, sup: 2, drop: 2, tr: [2.4, 3.2, 1, 2, 1], best: '邊走邊刺，隔著紅圈也打得到', weak: '砍樹慢', note: '走動時也一直刺，20 下進入百裂突刺', req: s => s.kills >= 5, how: '打倒 5 隻巨獸' },
+  { id: 'twin', name: '雙刀', icon: 'w:twin', kind: 'twin', cd: .5, dmg: .68, reach: 1.75, ice: .9, mine: 1, up: 'ltwin', need: 26, rage: '旋舞', every: 8, sup: 2, drop: 2, tr: [1.8, 2.7, 2, 1, 1], best: '大招最常來，收尾招會補一顆愛心', weak: '要貼很近，破冰甲慢', note: '出手最快、大招最常來，收尾招補愛心', req: s => s.kills >= 12, how: '打倒 12 隻巨獸' },
+  { id: 'hammer', name: '破甲鎚', icon: 'w:hammer', kind: 'heavy', cd: 1.9, dmg: 1.6, reach: 2.2, ice: 2.4, mine: 1, up: 'lhammer', need: 8, rage: '地震', every: 2, sup: 1.6, drop: 3, stag: .9, tr: [2.1, 3.2, 3, 4, 1], best: '破冰甲最快，重擊會打斷巨獸出手', weak: '出手最慢', note: '破冰甲最快，每 2 下一記震地', req: s => s.kills >= 22, how: '打倒 22 隻巨獸' },
+  { id: 'bow', name: '冰弓', icon: 'w:bow', kind: 'bow', far: 1, cd: 1.3, dmg: 1.05, reach: 9.6, ice: .8, mine: 1, up: 'lbow', need: 14, rage: '箭雨', every: 4, sup: 2.2, drop: 3, tr: [5.6, 5.6, 1, 2, 1], best: '射最遠，站著不動一箭比一箭痛', weak: '一走動就重新蓄力', note: '站定連射會越來越痛，14 箭進入箭雨', req: s => s.kills >= 35, how: '打倒 35 隻巨獸' },
+  { id: 'staff', name: '霜杖', icon: 'w:staff', kind: 'cast', far: 1, cd: 1.05, dmg: .58, reach: 5.6, ice: 1.1, mine: 1, up: 'lstaff', need: 15, rage: '暴風雪', every: 5, sup: 1.8, drop: 2, tr: [3.6, 4, 2, 1, 1], best: '巨獸變慢，隊友打牠多 15% 傷害', weak: '自己的傷害最低', note: '讓巨獸變慢、隊友更痛，15 下進入暴風雪', req: s => s.kills >= 50, how: '打倒 50 隻巨獸' },
 ];
+for (const [w, k] of [['spear', 5], ['twin', 12], ['hammer', 22], ['bow', 35], ['staff', 50]]) WEAPONS.find(q => q.id === w).k0 = k;
+/* 練到 2 階、4 階各選一條路，隨時可以換；外型也跟著變 */
+/* 武器分頁的小格子，滿分 5：出手、距離、破冰甲、砍樹 */
+const WST = { blade: [4, 2, 4, 3], axe: [3, 2, 3, 5], gun: [4, 4, 2, 4], spear: [4, 3, 3, 2], twin: [5, 1, 2, 2], hammer: [1, 2, 5, 4], bow: [3, 5, 2, 3], staff: [3, 4, 3, 2] }, WSN = ['出手', '距離', '破冰甲', '砍樹'];
+const PICKS = [{ t: 2, a: ['猛攻', '傷害 +12%'], b: ['靈巧', '出手快 10%'] }, { t: 4, a: ['爆發', '收尾招傷害 +40%'], b: ['狂熱', '大招早 25% 來'] }];
 
-/* 武器階級：專屬升級（連砍、重劈、霰彈）練到五分之幾就是幾階。顏色和特效一階一階往上加 */
-const TIERS = { blade: ['', '刀光變藍，拖出殘影', '刀光變金，砍中會爆火星', '第 6 刀飛出一道刀氣', '第 6 刀引下落雷', '極光刀，刀氣三連發'], axe: ['', '斧風變青，帶起殘影', '斧風變金，砍中濺火花', '重劈震出地裂', '重劈引下落雷', '極光斧，地裂掃到整片'], gun: ['', '子彈變藍，更粗更亮', '子彈變金，打中會爆', '爆肉彈炸出火圈', '爆肉彈引下落雷', '極光彈，全部變光束'] };
-const TCOL = { blade: [[.55, .8, 1], [.35, .75, 1], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], axe: [[1, .85, .5], [.4, .95, .8], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], gun: [[1, .62, .16], [.4, .8, 1], [1, .82, .3], [1, .4, .15], [.8, .5, 1], [.5, 1, .85]] };
+/* 武器階級：專屬升級（連砍、重劈、霰彈…）練到五分之幾就是幾階。顏色和特效一階一階往上加 */
+const TIERS = { spear: ['', '矛尖變藍，刺出殘影', '矛尖變金，刺中爆火星', '收尾招三連刺', '收尾招引下落雷', '極光矛，一刺一道光'], twin: ['', '雙刀變藍，刀光交錯', '雙刀變金，砍中爆火星', '收尾招飛出十字刀氣', '收尾招引下落雷', '極光雙刀，刀氣連發'], hammer: ['', '鎚頭變藍，震出冰塵', '鎚頭變金，砸中濺火花', '震地裂出冰柱', '震地引下落雷', '極光鎚，冰柱掃一片'], bow: ['', '箭變藍，拖出光尾', '箭變金，射中會爆', '收尾招一次五箭', '收尾招引下落雷', '極光弓，箭變成光束'], staff: ['', '冰球變大，留下雪花', '冰球變金，炸出碎冰', '收尾招長出一圈冰柱', '收尾招引下落雷', '極光杖，冰球三連發'], blade: ['', '刀光變藍，拖出殘影', '刀光變金，砍中會爆火星', '第 6 刀飛出一道刀氣', '第 6 刀引下落雷', '極光刀，刀氣三連發'], axe: ['', '斧風變青，帶起殘影', '斧風變金，砍中濺火花', '重劈震出地裂', '重劈引下落雷', '極光斧，地裂掃到整片'], gun: ['', '子彈變藍，更粗更亮', '子彈變金，打中會爆', '爆肉彈炸出火圈', '爆肉彈引下落雷', '極光彈，全部變光束'] };
+const TC0 = [[.4, .75, 1], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], TCOL = { spear: [[.85, .92, 1], ...TC0], twin: [[1, .7, .8], ...TC0], hammer: [[.75, .85, 1], ...TC0], bow: [[.6, .92, 1], ...TC0], staff: [[.55, .85, 1], ...TC0], blade: [[.55, .8, 1], [.35, .75, 1], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], axe: [[1, .85, .5], [.4, .95, .8], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], gun: [[1, .62, .16], [.4, .8, 1], [1, .82, .3], [1, .4, .15], [.8, .5, 1], [.5, 1, .85]] };
 
 /* 圖騰柱：吃木材的無限踏板，全員傷害往上疊 */
 /* 大招：打滿 need 下，接下來 sec 秒出手速度乘 rate */
-const RAGE = { blade: { need: 24, name: '亂斬' }, axe: { need: 12, name: '旋風斬' }, gun: { need: 18, name: '狂射' }, sec: 5, rate: 2.4, dmg: .85 };
+const RAGE = { sec: 5, rate: 2.4, dmg: .85 };
 const TOTEM = { id: 'totem', name: '圖騰柱', at: [3.0, 6.7], base: 320, c: [.6, 3.8], f: grow(.08, 1.2), cur: 'wood', icon: 'totem' };
 
 /* 升級。cost = base * g^Lv */
 const mul = v => '×' + (v < 10 ? v.toFixed(2) : fmt(v));
 const pct = v => '+' + Math.round((v - 1) * 100) + '%';
 const UPS = [
-  { id: 'dmg', tab: 0, name: '武藝', eff: '提高攻擊力', desc: '三種武器都算', icon: 'cleaver', base: 14, c: [.15, 3.8], f: grow(.16), show: mul },
-  { id: 'aspd', tab: 0, name: '手速', eff: '提高攻擊速度', desc: '三種武器都算', icon: 'speed', base: 45, g: 1.62, max: 15, f: l => Math.pow(1.05, l), show: pct },
+  { id: 'dmg', tab: 0, name: '武藝', eff: '提高攻擊力', desc: '每一把武器都算', icon: 'cleaver', base: 14, c: [.15, 3.8], f: grow(.16), show: mul },
+  { id: 'aspd', tab: 0, name: '手速', eff: '提高攻擊速度', desc: '每一把武器都算', icon: 'speed', base: 45, g: 1.62, max: 15, f: l => Math.pow(1.05, l), show: pct },
   { id: 'bag', tab: 0, name: '疊肉高手', eff: '提高撿肉價值', desc: '疊越多越值錢，100 片封頂', icon: 'bag', base: 25, g: 1.5, max: 25, f: l => .03 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
-  { id: 'combo', tab: 0, name: '連砍', eff: '提高菜刀連砍傷害', desc: '每升 2 到 3 級進一階，刀光跟著變', icon: 'cleaver', base: 60, g: 1.7, max: 12, f: l => .3 + .08 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
-  { id: 'multi', tab: 0, name: '霰彈', eff: '增加獵槍子彈', desc: '傷害也更高；每級進一階，彈道跟著變', icon: 'gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun },
+  { id: 'combo', tab: 9, name: '連砍', eff: '提高菜刀連砍傷害', desc: '每升 2 到 3 級進一階，造型和刀光跟著變', icon: 'w:blade', base: 60, g: 1.7, max: 12, f: l => .3 + .08 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
+  { id: 'multi', tab: 9, name: '霰彈', eff: '增加獵槍子彈', desc: '傷害也更高；每級進一階，造型和彈道跟著變', icon: 'w:gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun },
+  ...[['spear', '長矛', '矛術', 130, 1.62], ['twin', '雙刀', '雙刀流', 420, 1.62], ['hammer', '破甲鎚', '鎚法', 1100, 1.62], ['bow', '冰弓', '箭術', 2600, 1.62], ['staff', '霜杖', '霜咒', 6000, 1.62]].map(([w, n, nm, base, g]) => ({ id: 'l' + w, tab: 9, name: nm, eff: '提高' + n + '傷害', desc: '每 2 級進一階，造型和特效跟著變', icon: 'w:' + w, base, g, max: 10, f: l => 1 + .06 * l, show: pct, req: s => s.kills >= WEAPONS.find(q => q.id === w).k0 })),
   { id: 'spd', tab: 0, name: '雪靴', eff: '提高移動速度', desc: '你走路更快', icon: 'boot', base: 40, g: 1.7, max: 14, f: l => 1 + .045 * l, show: pct },
   { id: 'php', tab: 0, name: '厚圍裙', eff: '提高主角血量', desc: '血打光會被抬回營地，掉一半的肉', icon: 'heart', base: 150, c: [1.2, 3.2], max: 5, f: l => 3 + l, show: v => v + ' 顆心' },
   { id: 'mag', tab: 0, name: '吸肉圍巾', eff: '擴大吸肉範圍', desc: '更遠的肉自己飛過來', icon: 'magnet', base: 35, g: 1.8, max: 10, f: l => 3.0 + .35 * l, show: v => v.toFixed(1) + ' 步' },
@@ -147,12 +159,12 @@ const UPS = [
   { id: 'nmine', tab: 2, name: '加雇礦工', eff: '增加礦工', desc: '自動挖礦送進熔爐', icon: 'miner', base: 220, g: 3.0, max: 4, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.miner },
   { id: 'nsmith', tab: 2, name: '加雇鐵匠', eff: '增加鐵匠', desc: '自動打刀', icon: 'smith', base: 900, g: 5, max: 2, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.smith },
   { id: 'ncour', tab: 2, name: '加雇送刀工', eff: '增加送刀工', desc: '自動送刀、補隊員', icon: 'courier', base: 700, g: 5, max: 2, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.courier },
-  { id: 'cleave', tab: 5, cur: 'wood', name: '重劈', eff: '提高巨斧傷害', desc: '每 2 級多劈一棵樹、進一階，斧風跟著變', icon: 'axe', base: 40, g: 1.8, max: 10, f: l => 1 + .06 * l, show: pct },
-  { id: 'axe', tab: 5, cur: 'wood', name: '利斧', eff: '提高木材價值', desc: '每根木頭都更值錢', icon: 'axe', base: 16, c: [.2, 4], f: grow(.08), show: mul },
-  { id: 'heat', tab: 5, cur: 'wood', name: '炭火淬刀', eff: '提高爐火加成', desc: '爐子有柴時，隊員傷害更高', icon: 'fire', base: 40, c: [.2, 4], f: l => 1.3 * grow(.06, 1.2)(l), show: mul },
-  { id: 'njack', tab: 5, cur: 'wood', name: '加雇伐木工', eff: '增加伐木工', desc: '自動砍樹送木頭', icon: 'jack', base: 70, g: 3.0, max: 5, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.jack },
-  { id: 'grow', tab: 5, cur: 'wood', name: '雪地樹肥', eff: '加快樹木再生', desc: '砍倒的樹更快長回來', icon: 'tree', base: 35, g: 1.7, max: 10, f: l => 1 + .18 * l, show: pct },
-  { id: 'spike', tab: 5, cur: 'wood', name: '木樁拒馬', eff: '降低巨獸攻擊頻率', desc: '巨獸更久才打一次', icon: 'spike', base: 60, g: 1.9, max: 10, f: l => 1 + .06 * l, show: v => '間隔 +' + Math.round((v - 1) * 100) + '%' },
+  { id: 'cleave', tab: 9, forest: 1, cur: 'wood', name: '重劈', eff: '提高巨斧傷害', desc: '每 2 級多劈一棵樹、進一階，造型跟著變', icon: 'w:axe', base: 40, g: 1.8, max: 10, f: l => 1 + .06 * l, show: pct },
+  { id: 'axe', tab: 2, forest: 1, cur: 'wood', name: '利斧', eff: '提高木材價值', desc: '每根木頭都更值錢', icon: 'axe', base: 16, c: [.2, 4], f: grow(.08), show: mul },
+  { id: 'heat', tab: 2, forest: 1, cur: 'wood', name: '炭火淬刀', eff: '提高爐火加成', desc: '爐子有柴時，隊員傷害更高', icon: 'fire', base: 40, c: [.2, 4], f: l => 1.3 * grow(.06, 1.2)(l), show: mul },
+  { id: 'njack', tab: 2, forest: 1, cur: 'wood', name: '加雇伐木工', eff: '增加伐木工', desc: '自動砍樹送木頭', icon: 'jack', base: 70, g: 3.0, max: 5, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.jack },
+  { id: 'grow', tab: 2, forest: 1, cur: 'wood', name: '雪地樹肥', eff: '加快樹木再生', desc: '砍倒的樹更快長回來', icon: 'tree', base: 35, g: 1.7, max: 10, f: l => 1 + .18 * l, show: pct },
+  { id: 'spike', tab: 2, forest: 1, cur: 'wood', name: '木樁拒馬', eff: '降低巨獸攻擊頻率', desc: '巨獸更久才打一次', icon: 'spike', base: 60, g: 1.9, max: 10, f: l => 1 + .06 * l, show: v => '間隔 +' + Math.round((v - 1) * 100) + '%' },
   { id: 'price', tab: 3, cur: 'coin', name: '招牌貨色', eff: '提高商品售價', desc: '所有店的銀魚幣收入都增加', icon: 'dish', base: 12, c: [.25, 5], f: grow(.072), show: mul },
   { id: 'gspd', tab: 3, cur: 'coin', name: '大烤架', eff: '提高烤肉速度', desc: '市集烤肉和出菜更快', req: s => s.pads.market, icon: 'fire', base: 15, g: 1.55, max: 15, f: l => 1 + .14 * l, show: pct },
   { id: 'nserve', tab: 3, cur: 'coin', name: '加雇市集人手', eff: '增加市集員工', desc: '一組是送肉工和跑堂各一名', icon: 'waiter', base: 60, g: 4, max: 3, f: l => 1 + l, show: v => v + ' 組', req: s => s.pads.waiter },
@@ -178,10 +190,10 @@ const SUPPLY = [
   { id: 'ad', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, note: '客人馬上湧進來 22 秒' }, { id: 'feast', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, note: '大家加速 15 秒' },
 ];
 /* 升級的用途與份量：推薦清單和管家的方向看這裡。a 攻擊、m 賺錢、u 其他；數字是它大約影響整體的多少 */
-const GAIN = { dmg: ['a', .3], aspd: ['a', .3], combo: ['a', .1], multi: ['a', .1], cleave: ['a', .1], adm: ['a', .45], acnt: ['a', .45], agun: ['a', .15], arate: ['a', .4], heat: ['a', .45], crit: ['a', .5], bows: ['a', .12], bowd: ['a', .12], catd: ['a', .12], gongt: ['a', .06], pseal: ['a', .1], pbear: ['a', .1], powl: ['a', 1], ahp: ['a', .12], spike: ['a', .06],
+const GAIN = { lspear: ['a', .06], ltwin: ['a', .06], lhammer: ['a', .06], lbow: ['a', .06], lstaff: ['a', .06], dmg: ['a', .3], aspd: ['a', .3], combo: ['a', .1], multi: ['a', .1], cleave: ['a', .1], adm: ['a', .45], acnt: ['a', .45], agun: ['a', .15], arate: ['a', .4], heat: ['a', .45], crit: ['a', .5], bows: ['a', .12], bowd: ['a', .12], catd: ['a', .12], gongt: ['a', .06], pseal: ['a', .1], pbear: ['a', .1], powl: ['a', 1], ahp: ['a', .12], spike: ['a', .06],
   bag: ['m', .15], val: ['m', .8], wspd: ['m', .3], wcap: ['m', .2], smelt: ['m', .12], nhaul: ['m', .2], nmine: ['m', .12], nsmith: ['m', .12], ncour: ['m', .1], axe: ['m', .4], njack: ['m', .25], grow: ['m', .1], price: ['m', .8], gspd: ['m', .12], nserve: ['m', .12], lure: ['m', .4], nport: ['m', .2], ncol: ['m', .2], rod: ['m', .06], pdog: ['m', .15], pfox: ['m', .15], spd: ['u', .15], php: ['u', .1], mag: ['u', .1] };
 const DIRS = [['均衡', '哪個划算就先買哪個'], ['攻擊優先', '先買打得更痛的'], ['賺錢優先', '先買賺得更多的']], KEEP = [['幫你留一半', '一半收入留到夠買地上任何一塊踏板', .5], ['幫你留多一點', '八成收入先留著，管家慢慢買', .8], ['全部交給管家', '賺多少花多少，不幫你留', 0]];
-const TABS = ['廚師', '隊伍', '營地', '生意', '遷營', '林場', '工程', '夥伴', '推薦'];
+const TABS = ['廚師', '隊伍', '營地', '生意', '遷營', '林場', '工程', '夥伴', '推薦', '武器'];
 
 /* 遷營後永久保留的加成，用獸骨買 */
 const PERKS = [
