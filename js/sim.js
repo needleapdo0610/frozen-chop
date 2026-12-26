@@ -58,7 +58,7 @@ class Sim {
     const U = UPS.filter(u => (u.cur || 'meat') === cur && this.canUp(u)).map(u => ({ icon: u.icon, t: u.eff, c: this.cost(u), buy: () => this.buy(u) })).sort((a, b) => a.c - b.c), D = this.padList().filter(d => (d.cur || 'meat') === cur).map(d => ({ icon: d.icon, t: d.name, c: d.cost - (this.s.paid[d.id] || 0), pad: d.id })).sort((a, b) => a.c - b.c), W = this.s.pads.street ? WORKS.filter(w => w.base[cur]).map(w => { const q = this.wneed(w).find(k => k.c === cur); return { icon: w.icon, t: w.name + '：' + w.eff, c: q.n - q.a, work: w }; }).filter(q => q.c > 0).sort((a, b) => a.c - b.c) : [];
     const o = [...(this.s.pads.stall ? U.slice(0, 2) : []), ...(cur === 'coin' ? U.filter((u, i) => i > 1 && /：/.test(u.t)).slice(0, 1) : []), ...D.slice(0, 2), ...W.slice(0, 1)]; for (const q of [...U.slice(2), ...D.slice(2)]) if (o.length < 5 && !o.includes(q)) o.push(q); return o.sort((a, b) => a.c - b.c);
   }
-  /* 鈔票能買的東西，一類一列：最便宜的那項、多少錢、去哪裡買 */
+  /* 銀魚幣能買的東西，一類一列：最便宜的那項、多少錢、去哪裡買 */
   cashUses() {
     const o = [], P = this.s.pads, up = f => { let b = null, bc = Infinity; for (const u of UPS) if (u.cur === 'coin' && f(u) && this.canUp(u)) { const c = this.cost(u); if (c < bc) { bc = c; b = u; } } return b && { s: b.eff, c: bc }; }, pad = f => { let b = null, bc = Infinity; for (const d of this.padList()) if (d.cur === 'coin' && f(d)) { const c = d.cost - (this.s.paid[d.id] || 0); if (c < bc) { bc = c; b = d; } } return b && { s: b.name, c: bc, pad: b.id }; }, add = (icon, t, q, go) => { if (q) o.push({ icon, t, ...q, ...go }); }, war = ['bows', 'bowd', 'catd', 'crit', 'gongt'];
     add('market', '開店、擴店', pad(d => d.shop !== undefined)); add('cashier', '雇人、蓋新設施', pad(d => d.shop === undefined)); add('up', '生意升級', up(u => u.tab === 3 && !war.includes(u.id)), { tab: 3 }); add('bow', '弩箭、投石機、爆擊', up(u => war.includes(u.id)), { tab: 3 }); add('dog', '動物夥伴', this.s.shop[0].h ? up(u => u.tab === 7) : null, { tab: 7 });
@@ -102,15 +102,15 @@ class Sim {
   potCost() { return costAt(POT, this.s.pot); }
   padList() {
     const o = []; for (const p of PADS) if (!this.s.pads[p.id] && p.req(this.s)) o.push(p);
-    if (this.s.pads.hauler) o.push({ ...POT, desc: '肉價 ×' + POT.f(this.s.pot).toFixed(1) + ' → ×' + POT.f(this.s.pot + 1).toFixed(1) + '，鈔票也提高', cost: this.potCost(), name: POT.name + ' ' + (this.s.pot + 1) + ' 級' }); if (this.s.pads.tower && this.s.pads.jack) o.push({ ...TOTEM, desc: '全隊攻擊力 ×' + TOTEM.f(this.s.totem).toFixed(1) + ' → ×' + TOTEM.f(this.s.totem + 1).toFixed(1), cost: costAt(TOTEM, this.s.totem), name: TOTEM.name + ' ' + (this.s.totem + 1) + ' 層' }); if (this.s.pads.waiter) { const m = this.s.menu; o.push({ ...MENUP, desc: '新菜色，市集每份 ' + fmt(this.dishVal()) + ' → ' + fmt(this.dishVal(m + 1)) + ' 鈔票', cost: costAt(MENUP, m), name: menuName(m + 1), icon: MENU[(m + 1) % 6][1] }); } if (this.s.pads.street) this.shopPads(o); return o;
+    if (this.s.pads.hauler) o.push({ ...POT, desc: '肉價 ×' + POT.f(this.s.pot).toFixed(1) + ' → ×' + POT.f(this.s.pot + 1).toFixed(1) + '，銀魚幣也提高', cost: this.potCost(), name: POT.name + ' ' + (this.s.pot + 1) + ' 級' }); if (this.s.pads.tower && this.s.pads.jack) o.push({ ...TOTEM, desc: '全隊攻擊力 ×' + TOTEM.f(this.s.totem).toFixed(1) + ' → ×' + TOTEM.f(this.s.totem + 1).toFixed(1), cost: costAt(TOTEM, this.s.totem), name: TOTEM.name + ' ' + (this.s.totem + 1) + ' 層' }); if (this.s.pads.waiter) { const m = this.s.menu; o.push({ ...MENUP, desc: '新菜色，市集每份 ' + fmt(this.dishVal()) + ' → ' + fmt(this.dishVal(m + 1)) + ' 銀魚幣', cost: costAt(MENUP, m), name: menuName(m + 1), icon: MENU[(m + 1) % 6][1] }); } if (this.s.pads.street) this.shopPads(o); return o;
   }
   /* ---- 商店街：每家店一塊踏板，開店 → 請店員 → 一直擴店 ---- */
   shopPads(o) {
     let next = true; SHOPS.forEach((d, i) => {
       const q = this.s.shop[i], at = [d.x, 16.05], b = { at, cur: 'coin', shop: i };
-      if (!q.o) { if (next && (i === 0 || this.s.shop[i - 1].h)) o.push({ ...b, id: 'so' + i, step: 'o', name: '開' + d.name, desc: '多一家店，每份賣 ' + fmt(this.shopVal(i)) + ' 鈔票', cost: d.open, icon: d.icon }); next = false; }
+      if (!q.o) { if (next && (i === 0 || this.s.shop[i - 1].h)) o.push({ ...b, id: 'so' + i, step: 'o', name: '開' + d.name, desc: '多一家店，每份賣 ' + fmt(this.shopVal(i)) + ' 銀魚幣', cost: d.open, icon: d.icon }); next = false; }
       else if (!q.h) o.push({ ...b, id: 'sh' + i, step: 'h', name: '請' + d.name + '店員', desc: '有店員就自動賣，你不用顧', cost: d.hire, icon: 'clerk' });
-      else o.push({ ...b, id: 'sl' + i, step: 'l', name: d.name + '擴店 ' + (q.l + 1) + ' 級', desc: ((q.l + 1) % 5 ? '' : q.l < 15 ? '多一名店員，' : '') + '每份 ' + fmt(this.shopVal(i)) + ' → ' + fmt(this.shopVal(i, q.l + 1)) + ' 鈔票', cost: costAt({ base: d.ex, c: SHOPC }, q.l), icon: d.icon });
+      else o.push({ ...b, id: 'sl' + i, step: 'l', name: d.name + '擴店 ' + (q.l + 1) + ' 級', desc: ((q.l + 1) % 5 ? '' : q.l < 15 ? '多一名店員，' : '') + '每份 ' + fmt(this.shopVal(i)) + ' → ' + fmt(this.shopVal(i, q.l + 1)) + ' 銀魚幣', cost: costAt({ base: d.ex, c: SHOPC }, q.l), icon: d.icon });
     });
   }
   dishVal(l) { return (1 + this.s.stage * .14) * this.st.coinMul * MENUP.f(l === undefined ? this.s.menu : l); }
@@ -558,7 +558,7 @@ class Sim {
       if (!P.cashier && s.shop[0].h) { let b = 24, g = -1; for (let i = 0; i < 6; i++) { const n = this.bundles(i); if (n > (this.shG === i ? 0 : b)) { b = Math.max(b, n); g = i; } } this.shG = g; if (g >= 0 && C(s.shop) > 0) return out(SHOPS[g].x + 1.6, M.shopZ - 1.15, '錢堆滿了，去收「' + SHOPS[g].name + '」的錢', 'w'); }
     }
     if (P.market && s.sold < 10 && !P.runner) {
-      if (S.cash > 0 && (S.cnt === 0 || S.cash > 5)) return out(...M.cash, '收鈔票', 'w'); if (p.hand && p.hand.k === 'dish') return out(...M.cntIn, '把烤肉端上櫃台', 'w'); if (S.dish > 2 || (S.dish > 0 && S.raw === 0)) return out(...M.grillOut, '拿烤好的肉', 'w'); if (S.raw > 0 || S.cnt > 0) return S.cnt > 0 ? out(...M.cash, '等客人付鈔票', 'w') : out(...M.grillOut, '等肉烤好', 'w'); if (p.stack.length) return out(...M.grillIn, '把肉放上烤架', 'w'); return chop('砍點肉來烤');
+      if (S.cash > 0 && (S.cnt === 0 || S.cash > 5)) return out(...M.cash, '收銀魚幣', 'w'); if (p.hand && p.hand.k === 'dish') return out(...M.cntIn, '把烤肉端上櫃台', 'w'); if (S.dish > 2 || (S.dish > 0 && S.raw === 0)) return out(...M.grillOut, '拿烤好的肉', 'w'); if (S.raw > 0 || S.cnt > 0) return S.cnt > 0 ? out(...M.cash, '等客人付銀魚幣', 'w') : out(...M.grillOut, '等肉烤好', 'w'); if (p.stack.length) return out(...M.grillIn, '把肉放上烤架', 'w'); return chop('砍點肉來烤');
     }
     const tree = (txt) => { let b = null, bd = 9; for (const it of this.logs) if (it.rest && !it.fly) { const d = dist(p.x, p.z, it.x, it.z); if (d < bd) { bd = d; b = it; } } if (b && this.logs.length > 5 && p.logs.length < this.logCap()) return out(b.x, b.z, txt, 'item'); bd = 1e9; for (const t of this.trees) if (t.st === 'up' && t.hp > 0) { const d = dist(p.x, p.z, t.x, t.z) + (t.big ? 3 : 0); if (d < bd) { bd = d; b = t; } } return b ? out(b.x + (b.big ? 1.5 : .75), b.z + .8, txt, 'item') : out(-11, .4, txt, 'item'); };
     if (P.forest && !P.jack) { const q = padById.jack, left = q.cost - (s.paid.jack || 0), w = this.has('wood'); if (w >= left) return out(...q.at, '踩上踏板「雇伐木工」', 'pad'); if (p.logs.length >= this.logCap()) return out(...M.shedIn, '木頭背滿了，放到木料棚', 'store'); return tree('砍樹！還差 ' + fmt(Math.ceil(left - w)) + ' 木材'); }
