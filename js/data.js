@@ -97,7 +97,7 @@ const MENUP = { id: 'menu', at: [14.0, 7.5], base: 400, c: [.6, 4.2], cur: 'coin
 const menuName = l => (MPRE[Math.min(5, Math.floor(l / 6))] || '') + MENU[l % 6][0] + (l >= 36 ? ' ' + (Math.floor(l / 6) - 4) + ' 代' : '');
 /* 冰釣池的魚。w=出現機率, sec=值幾秒的銀魚幣收入, base=最低價, kg=重量 */
 const FISH = [
-  { name: '小銀魚幣', col: 0xbfd8f5, w: 40, sec: .3, base: 6, kg: .3, s: .8 }, { name: '胖胖魚', col: 0xffc65c, w: 22, sec: .5, base: 10, kg: 1.2, s: 1 }, { name: '紅尾魚', col: 0xff7a66, w: 14, sec: .8, base: 16, kg: 2, s: 1.05 }, { name: '條紋魚', col: 0x5fd6a6, w: 10, sec: 1.2, base: 24, kg: 3.5, s: 1.15 },
+  { name: '小銀魚', col: 0xbfd8f5, w: 40, sec: .3, base: 6, kg: .3, s: .8 }, { name: '胖胖魚', col: 0xffc65c, w: 22, sec: .5, base: 10, kg: 1.2, s: 1 }, { name: '紅尾魚', col: 0xff7a66, w: 14, sec: .8, base: 16, kg: 2, s: 1.05 }, { name: '條紋魚', col: 0x5fd6a6, w: 10, sec: 1.2, base: 24, kg: 3.5, s: 1.15 },
   { name: '燈籠魚', col: 0xb78cf0, w: 6, sec: 2, base: 40, kg: 5, s: 1.25 }, { name: '冰晶魚', col: 0x6fe6ff, w: 4, sec: 3.5, base: 70, kg: 8, s: 1.4 }, { name: '黃金魚', col: 0xffd23c, w: 2.5, sec: 6, base: 120, kg: 12, s: 1.5 }, { name: '小鯨魚', col: 0x4f7fe0, w: 1.5, sec: 11, base: 220, kg: 60, s: 2 } ];
 /* 轉盤八格，機率一樣，每格都有獎 */
 const WHEEL = [

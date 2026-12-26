@@ -274,7 +274,7 @@ class Sim {
   /* 主角每秒靠「砍掉固定比例」打掉幾成血 */
   mineR() { const t = this.st; return BAL.mine * t.aspd / BAL.chop * (1 + 2 * t.crit) * (1 + t.powl) * this.mix(0) * 1.4; }
   /* 每打倒一隻獸王，下一輪（四隻巨獸後接一隻獸王）就換到下一個開放的入口；獸王會提早六秒預告 */
-  gateOf(st) { const G = MAP.gates || [], O = G.map((g, i) => i).filter(i => !G[i].need || this.s.pads[G[i].need]); return O.length ? O[Math.floor((st + 1) / 5) % O.length] : 0; }
+  gateOf(st) { if (st < 10 && !this.s.camp) return 0; /* 新玩家先都在最近的入口 */ const G = MAP.gates || [], O = G.map((g, i) => i).filter(i => !G[i].need || this.s.pads[G[i].need]); return O.length ? O[Math.floor((st + 1) / 5) % O.length] : 0; }
   spawnBeast(now) {
     const s = this.s, g0 = MAP.gi || 0, g1 = this.gateOf(s.stage), mv = !now && g0 !== g1; Lay.gate(g1); const i = beastInfo(s.stage); i.hp *= this.st.hpM; i.hp0 = i.hp;
     if (i.boss) { const k = s.bm && s.bm[0] === s.stage && now ? s.bm[1] : Math.max(1, Math.max(s.pk || 0, this.might0()) * FLOOR / (1 - Math.min(.7, FLOOR * this.mineR())) / i.hp); s.bm = [s.stage, k]; if (k > 1) { i.hp *= k; const q = (FLOOR + 3.6) / (FLOOR / k + 3.6); i.rx *= q; i.pay = q; } } /* 出場時就定好，打到一半不會變；多打的時間照比例多給獎勵 */
@@ -392,9 +392,14 @@ class Sim {
     this.chip(cdW * W.ice * (sup ? 2 : 1)); const mn = b.max * BAL.mine * this.wcd(W) * W.mine, ow = this.st.pd * pw; this.mS = mn / (ow + mn); this.hurt((ow + mn) * this.mix(0), p.x, p.z, 0, W.far || W.kind === 'thrust' || sup ? { hx, hz, sup } : null);
   }
   bagCap() { return Infinity; } logCap() { return Infinity; } /* 自己的背架沒有上限 */ handCap() { return 6 + this.lv('bag'); }
+  /* 趕路：離開戰鬥、朝差不多的方向跑半秒後越跑越快，最多快六成；轉彎、停下、靠近巨獸就恢復 */
+  dash(p, inp, mg, dt) {
+    const b = MAP.beast, hot = this.b.st !== 'dead' && Math.hypot(p.x - b[0], p.z - b[1]) < ((p.x - b[0]) * inp.x + (p.z - b[1]) * inp.z > 0 ? 6.5 : 13); let q = p.dash || 0; const l = Math.hypot(inp.x, inp.z) || 1, ux = inp.x / l, uz = inp.z / l, same = ux * (p.dx || 0) + uz * (p.dz || 0) > .6; p.dx = ux; p.dz = uz;
+    q = mg < .5 || hot ? Math.max(0, q - dt * 5) : !same ? q * .4 : Math.min(1.4, q + dt * 1.4); p.dash = q; return clamp((q - .4) / 1, 0, 1);
+  }
   stepPlayer(dt, inp) {
     const p = this.p, S = this.s.stock, P = this.s.pads, M = MAP; p.px = p.x; p.pz = p.z; p.stun = Math.max(0, p.stun - dt); p.safe = Math.max(0, (p.safe || 0) - dt); p.hurt = Math.max(0, p.hurt - dt * 2); p.bump = Math.max(0, p.bump - dt * 5); p.full = Math.max(0, p.full - dt);
-    let mg = Math.min(1, Math.hypot(inp.x, inp.z)); const gd = Lay.surf(p.x, p.z), v = p.stun > 0 ? 0 : 4.7 * MAP.pace * gd.v * this.st.spd * mg, l = Math.hypot(inp.x, inp.z) || 1, tx = inp.x / l * v, tz = inp.z / l * v, k = 1 - Math.exp(-dt * 14 * gd.grip); p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
+    let mg = Math.min(1, Math.hypot(inp.x, inp.z)); const gd = Lay.surf(p.x, p.z), rn = this.dash(p, inp, mg, dt), v = p.stun > 0 ? 0 : 4.7 * MAP.pace * gd.v * this.st.spd * mg * (1 + rn * .6), l = Math.hypot(inp.x, inp.z) || 1, tx = inp.x / l * v, tz = inp.z / l * v, k = 1 - Math.exp(-dt * 14 * gd.grip); p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
     p.x += p.vx * dt; p.z += p.vz * dt; const wx = p.x, wz = p.z; this.clampPlayer(p); { const k = Math.hypot(wx - p.x, wz - p.z); if (k > .003 && mg > .3) this.slide(p, inp.x / mg, inp.z / mg, Math.hypot(p.vx, p.vz) * dt * .8); } p.walk += Math.hypot(p.vx, p.vz) * dt; const moving = mg > .12 && p.stun <= 0; if (moving) p.rot = angLerp(p.rot, Math.atan2(inp.x, inp.z), Math.min(1, dt * 14));
     if (p.hp < this.st.php && (p.rg -= dt * ((Lay.inF(p) ? 1 : 3) + gd.heal)) <= 0) { p.hp++; p.rg = 5; }
     /* 揮刀 */
