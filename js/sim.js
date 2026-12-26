@@ -9,7 +9,7 @@ const upById = Object.fromEntries(UPS.map(u => [u.id, u])), perkById = Object.fr
 
 function freshState() {
   return { v: 1, meat: 0, coin: 0, wood: 0, bone: 0, totem: 0, menu: 0, fish: [], wep: 'blade', adj: 1, stage: 0, hpFrac: 1, pads: {}, paid: {}, up: {}, perk: {}, pot: 0, stock: { ore: 0, fin: 0, ain: 0, blade: 0, tbl: 0, raw: 0, dish: 0, cnt: 0, cash: 0, fuel: 0 },
-    fighters: 0, made: 0, sold: 0, kills: 0, camp: 0, best: 0, time: 0, earned: 0, bonesEver: 0, rate: { m: 0, c: 0, w: 0 }, shop: SHOPS.map(() => ({ o: 0, h: 0, l: 0, st: 0, cash: 0 })), star: 0, rank: 0, pick: 0, boon: {}, qs: [], miss: 0, trait: 0, work: {}, hv: 3, res: { meat: 0, coin: 0, wood: 0 }, tgt: null, set: { snd: true, auto: true, keep: 0, dir: 0 }, seen: {}, t: 0 };
+    own: {}, fighters: 0, made: 0, sold: 0, kills: 0, camp: 0, best: 0, time: 0, earned: 0, bonesEver: 0, rate: { m: 0, c: 0, w: 0 }, shop: SHOPS.map(() => ({ o: 0, h: 0, l: 0, st: 0, cash: 0 })), star: 0, rank: 0, pick: 0, boon: {}, qs: [], miss: 0, trait: 0, work: {}, hv: 3, res: { meat: 0, coin: 0, wood: 0 }, tgt: null, set: { snd: true, auto: true, keep: 0, dir: 0 }, seen: {}, t: 0 };
 }
 
 class Sim {
@@ -28,7 +28,7 @@ class Sim {
   load(s) {
     if (s.totem === undefined && s.stage > 8) { const o = s.stage; s = { ...s, adj: Math.pow(1.48 / 1.36, clampN(o - 8, 0, 8)) * Math.pow(1.66 / 1.52, clampN(o - 16, 0, 24)) * Math.pow(1.56 / 1.5, Math.max(0, o - 40)) }; } // 沒有林場的舊進度：補回血量調整的差距
     if (s.hv !== 3) s = this.fromOld(s);
-    const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
+    const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; if (!s.own) { this.s.own = {}; if (s.camp > 0 || s.kills >= 50) this.s.own = { gun: 1, axe: 1 }; } this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
     Lay.load(this.s); this.colN = -1; this.time = 0; this.inAir = 0; this.bankPop = 0; this._c = null; this.pw = null; this.bowT = 0; this.items = []; this.logs = []; this.logAir = 0; this.inW = 0; this.flyers = []; this.hazards = []; this.fighters = []; this.workers = []; this.recruits = []; this.cust = []; this.shots = []; this.gone = []; this.fell = []; this.lost = 0; this.bonesD = []; this.pets = {}; this.supCd = {}; this.fs = { st: 0, t: 0, near: false }; this.fh = 3; this.wh = { a: 0, st: 0, t: 0, cd: 0 }; this.might = 0; this.rush = 0; this.rushT = 100; this.vipT = 60;
     this.p = { x: MAP.home[0], z: MAP.home[1], vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0, hp: 3, rg: 0 };
     this.frenzy = 0; this.gongCd = 0; this.hare = null; this.hareT = 70; this.recT = 0; this.custT = 0; this.cataT = 4; this.buyT = 0; this.furT = 0; this.griT = 0; this.sellT = 0; this.inM = 0; this.inC = 0; this.rateT = 0; this.built = {}; this.stallIn = false;
@@ -103,7 +103,7 @@ class Sim {
   /* ---- 踏板 ---- */
   potCost() { return costAt(POT, this.s.pot); }
   padList() {
-    const o = []; for (const p of PADS) if (!this.s.pads[p.id] && p.req(this.s)) o.push(p);
+    const o = []; for (const p of PADS) if (!this.s.pads[p.id] && p.req(this.s)) o.push(p.id === 'gun' && this.s.own.gun ? { ...p, desc: '獵槍已經是你的；蓋了隊員也能拿槍' } : p);
     if (this.s.pads.hauler) o.push({ ...POT, desc: '肉價 ×' + POT.f(this.s.pot).toFixed(1) + ' → ×' + POT.f(this.s.pot + 1).toFixed(1) + '，銀魚幣也提高', cost: this.potCost(), name: POT.name + ' ' + (this.s.pot + 1) + ' 級' }); if (this.s.pads.tower && this.s.pads.jack) o.push({ ...TOTEM, desc: '全隊攻擊力 ×' + TOTEM.f(this.s.totem).toFixed(1) + ' → ×' + TOTEM.f(this.s.totem + 1).toFixed(1), cost: costAt(TOTEM, this.s.totem), name: TOTEM.name + ' ' + (this.s.totem + 1) + ' 層' }); if (this.s.pads.waiter) { const m = this.s.menu; o.push({ ...MENUP, desc: '新菜色，市集每份 ' + fmt(this.dishVal()) + ' → ' + fmt(this.dishVal(m + 1)) + ' 銀魚幣', cost: costAt(MENUP, m), name: menuName(m + 1), icon: MENU[(m + 1) % 6][1] }); } if (this.s.pads.street) this.shopPads(o); return o;
   }
   /* ---- 商店街：每家店一塊踏板，開店 → 請店員 → 一直擴店 ---- */
@@ -356,7 +356,7 @@ class Sim {
   /* ---- 玩家 ---- */
   /* 頂著牆走、旁邊不遠就是門或橋：順著牆把人帶過去，不用對得很準 */
   slide(p, ix, iz, v) {
-    let b = null, bd = 6.5; for (const l of Lay.now.links) if (Lay.open(l, this.s.pads)) for (const [m, o] of [[l.p[0], l.p[1]], [l.p[l.p.length - 1], l.p[l.p.length - 2]]]) { const dx = o[0] - m[0], dz = o[1] - m[1], L = Math.hypot(dx, dz) || 1; if ((dx * ix + dz * iz) / L < .55) continue; const ex = m[0] - p.x, ez = m[1] - p.z, a = ex * ix + ez * iz, s = Math.hypot(ex - ix * a, ez - iz * a); if (Math.abs(a) < 4 && s < bd) { bd = s; b = [ex - ix * a, ez - iz * a, s]; } }
+    let b = null, bd = 8; for (const l of Lay.now.links) if (Lay.open(l, this.s.pads)) for (const [m, o] of [[l.p[0], l.p[1]], [l.p[l.p.length - 1], l.p[l.p.length - 2]]]) { const dx = o[0] - m[0], dz = o[1] - m[1], L = Math.hypot(dx, dz) || 1; if ((dx * ix + dz * iz) / L < .55) continue; const ex = m[0] - p.x, ez = m[1] - p.z, a = ex * ix + ez * iz, s = Math.hypot(ex - ix * a, ez - iz * a); if (Math.abs(a) < 4 && s < bd) { bd = s; b = [ex - ix * a, ez - iz * a, s]; } }
     if (b && b[2] > .05) { const k = Math.min(v, b[2]) / b[2]; p.x += b[0] * k; p.z += b[1] * k; Lay.confine(p, this.s.pads, .35); } }
   clampPlayer(p) {
     const r = .35; Lay.confine(p, this.s.pads, r); const was = this.region(p.x, p.z);
@@ -365,7 +365,8 @@ class Sim {
     if (this.b.st !== 'dead') { const s = this.b.size, ex = (p.x - MAP.beast[0]) / (2.5 * s + .3), ez = (p.z - MAP.beast[1]) / (3.0 * s + .3), d = Math.hypot(ex, ez); if (d < 1 && d > .01) { p.x = MAP.beast[0] + ex / d * (2.5 * s + .3); p.z = MAP.beast[1] + ez / d * (3.0 * s + .3); } }
   }
   /* ---- 武器 ---- */
-  weps() { return WEAPONS.filter(q => !q.req || q.req(this.s)); }
+  /* 拿過的武器永遠是你的，遷營也不會鎖回去 */
+  weps() { const o = this.s.own; return WEAPONS.filter(q => !q.req || o[q.id] || q.req(this.s)); }
   wep() { const l = this.weps(); return l.find(q => q.id === this.s.wep) || l[0]; }
   /* 隨身三把：玩家自己排，沒排過就照最近用的 */
   slots() { const s = this.s, own = this.weps().map(q => q.id), L = []; for (const k of [...(s.ws || s.wq || []), ...own]) if (own.includes(k) && !L.includes(k) && L.length < 3) L.push(k); const c = own.includes(s.wep) ? s.wep : own[0]; if (!L.includes(c)) L[L.length < 3 ? L.length : 0] = c; return L; }
@@ -513,6 +514,8 @@ class Sim {
   /* ---- 補給 ---- */
   supList() { const s = this.s; if (!s.pads.street || !s.shop[0].h) return []; const r = this.region(this.p.x, this.p.z); return SUPPLY.filter(q => q.at === undefined || (q.at === 4 ? r === 4 || r === 2 : r !== 4 && r !== 2)); }
   supCost(q) { return Math.ceil(Math.max(q.base, this.s.rate.c * q.sec)); }
+  /* 現在為什麼不能用；能用就回傳 null */
+  supWhy(q) { const cd = this.supCd[q.id] || 0, c = this.supCost(q); return cd > 0 ? '還要等 ' + Math.ceil(cd) + ' 秒' : q.id === 'bomb' && this.b.st !== 'on' ? '巨獸還沒到，等牠站好再丟' : q.id === 'wind' && !this.items.some(i => !i.dead && !i.fly) ? '地上現在沒有肉' : this.s.coin < c ? '還差 ' + fmt(Math.ceil(c - this.s.coin)) + ' 銀魚幣' : null; }
   supply(id) {
     const q = SUPPLY.find(k => k.id === id), c = this.supCost(q); if ((this.supCd[id] || 0) > 0 || this.s.coin < c) return false; const L = this.items.filter(i => !i.dead && !i.fly); if (id === 'bomb' && this.b.st !== 'on' || id === 'wind' && !L.length) return false; this.spend('coin', c); this.supCd[id] = q.cd; const p = this.p;
     if (id === 'bomb') this.shots.push({ k: 'barrel', a: [p.x, 2.4, p.z], b: [MAP.beast[0], 3, MAP.beast[1] + 1.5], t: 0, d: .8, h: 5, dmg: this.b.max / this.b.info.bars * 1.05 / (1 + this.st.powl) });
@@ -572,7 +575,7 @@ class Sim {
   boneGain() { return this.migNeed().every(q => q[1] >= q[2]) ? this.boneAt() : 0; }
   boneAt() { return this.s.stage < 20 ? 0 : Math.floor((1 + .08 * this.wl('altar')) * BAL.boneC[0] * Math.pow(1 + BAL.boneC[1] * (this.s.stage - 20), BAL.boneC[2])); }
   migrate(tr) {
-    const g = this.boneGain(); if (!g) return false; const o = this.s, s = freshState(); s.bone = o.bone + g; s.bonesEver = o.bonesEver + g; s.perk = o.perk; s.camp = o.camp + 1; s.best = o.best; s.kills = o.kills; s.time = o.time; s.set = o.set; s.seen = o.seen; for (const k of ['fish', 'star', 'rank', 'pick', 'boon', 'offer', 'miss', 'wpk', 'wep', 'wq', 'ws']) if (o[k] !== undefined) s[k] = o[k]; s.trait = tr === undefined ? this.campOffer()[0] : tr; for (const b of this.bonesD) s.bone += b.n; this.load(s); this.applyStart(); this.ev('migrate', g); return true;
+    const g = this.boneGain(); if (!g) return false; const o = this.s, s = freshState(); s.bone = o.bone + g; s.bonesEver = o.bonesEver + g; s.perk = o.perk; s.camp = o.camp + 1; s.best = o.best; s.kills = o.kills; s.time = o.time; s.set = o.set; s.seen = o.seen; for (const k of ['fish', 'star', 'rank', 'pick', 'boon', 'offer', 'miss', 'wpk', 'wep', 'wq', 'ws']) if (o[k] !== undefined) s[k] = o[k]; s.own = Object.fromEntries(this.weps().map(q => [q.id, 1])); s.trait = tr === undefined ? this.campOffer()[0] : tr; for (const b of this.bonesD) s.bone += b.n; this.load(s); this.applyStart(); this.ev('migrate', g); return true;
   }
   applyStart() { const l = this.plv('pstart'), P = this.s.pads; if (l >= 1) for (const k of ['store', 'furnace', 'anvil', 'table', 'miner', 'smith', 'courier']) P[k] = 1; if (l >= 1) this.s.made = 1; if (l >= 2) { P.hauler = 1; this.s.up.nhaul = 2; this.s.up.nmine = 1; } if (l >= 3) { P.stall = P.forest = P.jack = P.stoker = 1; this.s.stock.fuel = 20; this.s.up.adm = 5; this.s.up.dmg = 5; } if (l >= 4) { P.market = P.runner = P.waiter = P.street = 1; this.s.sold = 10; for (let i = 0; i < 2; i++) { this.s.shop[i].o = this.s.shop[i].h = 1; this.s.shop[i].st = 12; } } this.recalc(); this.syncWorkers(); }
   /* ---- 離線收成 ---- */

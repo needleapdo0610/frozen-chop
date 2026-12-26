@@ -141,7 +141,7 @@ const UPS = [
   { id: 'aspd', tab: 0, name: '手速', eff: '提高攻擊速度', desc: '每一把武器都算', icon: 'speed', base: 45, g: 1.62, max: 15, f: l => Math.pow(1.05, l), show: pct },
   { id: 'bag', tab: 0, name: '疊肉高手', eff: '提高撿肉價值', desc: '疊越多越值錢，100 片封頂', icon: 'bag', base: 25, g: 1.5, max: 25, f: l => .03 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
   { id: 'combo', tab: 9, name: '連砍', eff: '提高菜刀連砍傷害', desc: '每升 2 到 3 級進一階，造型和刀光跟著變', icon: 'w:blade', base: 60, g: 1.7, max: 12, f: l => .3 + .08 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
-  { id: 'multi', tab: 9, name: '霰彈', eff: '增加獵槍子彈', desc: '傷害也更高；每級進一階，造型和彈道跟著變', icon: 'w:gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun },
+  { id: 'multi', tab: 9, name: '霰彈', eff: '增加獵槍子彈', desc: '傷害也更高；每級進一階，造型和彈道跟著變', icon: 'w:gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun || (s.own && s.own.gun) },
   ...[['spear', '長矛', '矛術', 130, 1.62], ['twin', '雙刀', '雙刀流', 420, 1.62], ['hammer', '破甲鎚', '鎚法', 1100, 1.62], ['bow', '冰弓', '箭術', 2600, 1.62], ['staff', '霜杖', '霜咒', 6000, 1.62]].map(([w, n, nm, base, g]) => ({ id: 'l' + w, tab: 9, name: nm, eff: '提高' + n + '傷害', desc: '每 2 級進一階，造型和特效跟著變', icon: 'w:' + w, base, g, max: 10, f: l => 1 + .06 * l, show: pct, req: s => s.kills >= WEAPONS.find(q => q.id === w).k0 })),
   { id: 'spd', tab: 0, name: '雪靴', eff: '提高移動速度', desc: '你走路更快', icon: 'boot', base: 40, g: 1.7, max: 14, f: l => 1 + .045 * l, show: pct },
   { id: 'php', tab: 0, name: '厚圍裙', eff: '提高主角血量', desc: '血打光會被抬回營地，掉一半的肉', icon: 'heart', base: 150, c: [1.2, 3.2], max: 5, f: l => 3 + l, show: v => v + ' 顆心' },
@@ -186,8 +186,8 @@ const UPS = [
 ];
 /* 補給：花銀魚幣立刻生效。價格跟著收入走，sec=幾秒的收入 */
 const SUPPLY = [
-  { id: 'bomb', key: 'E', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, note: '直接炸掉巨獸一條血' }, { id: 'wind', key: 'R', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, note: '滿地的肉一次收光，再多五成' },
-  { id: 'ad', key: 'C', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, note: '客人馬上湧進來 22 秒' }, { id: 'feast', key: 'F', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, note: '大家加速 15 秒' },
+  { id: 'bomb', key: 'E', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, s: '炸一條血', note: '直接炸掉巨獸一條血', len: '馬上' }, { id: 'wind', key: 'R', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, s: '收光地上肉', note: '滿地的肉一次收光，再多給五成', len: '馬上' },
+  { id: 'ad', key: 'C', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, s: '客人湧進', note: '客人馬上湧進商店街', len: '22 秒' }, { id: 'feast', key: 'F', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, s: '全員加速', note: '你、隊員和工人全部加速', len: '15 秒' },
 ];
 /* 升級的用途與份量：推薦清單和管家的方向看這裡。a 攻擊、m 賺錢、u 其他；數字是它大約影響整體的多少 */
 const GAIN = { lspear: ['a', .06], ltwin: ['a', .06], lhammer: ['a', .06], lbow: ['a', .06], lstaff: ['a', .06], dmg: ['a', .3], aspd: ['a', .3], combo: ['a', .1], multi: ['a', .1], cleave: ['a', .1], adm: ['a', .45], acnt: ['a', .45], agun: ['a', .15], arate: ['a', .4], heat: ['a', .45], crit: ['a', .5], bows: ['a', .12], bowd: ['a', .12], catd: ['a', .12], gongt: ['a', .06], pseal: ['a', .1], pbear: ['a', .1], powl: ['a', 1], ahp: ['a', .12], spike: ['a', .06],
