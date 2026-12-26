@@ -1,0 +1,40 @@
+/* 砍到天荒地凍 — 瀏覽器啟動、輸入、存檔、畫質自動調整 */
+'use strict';
+(() => {
+  const KEY = 'chop-till-frozen-1', $ = (id) => document.getElementById(id), cv = $('gl'), hv = $('hud'), hc = hv.getContext('2d'); let game, dpr = 1, W = 0, Hh = 0, q = 1;
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
+  const save = () => { if (!game) return; try { localStorage.setItem(KEY, JSON.stringify(game.sim.save())); } catch (e) { /* 私密瀏覽時存不了，照玩 */ } };
+  const fail = (m) => { $('load').hidden = false; $('msg').textContent = m; };
+  let gl; try { gl = cv.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; } if (!gl) { fail('這個瀏覽器沒有開啟 3D 繪圖（WebGL），換 Safari 或 Chrome 再試'); return; }
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const snd = new Sound();
+  /* 解析度：先看螢幕，再壓在大約 260 萬像素內；大螢幕多畫的像素看不太出來，卻會讓畫面變慢 */
+  const size = () => { W = innerWidth; Hh = innerHeight; const sd = devicePixelRatio || 1; dpr = Math.min(sd, 2.5, Math.max(1, Math.sqrt(2.6e6 / (W * Hh)))) * q; const hd = Math.min(sd, 2); cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); hv.width = Math.round(W * hd); hv.height = Math.round(Hh * hd); hv._d = hd; if (game) { const cs = getComputedStyle($('safe')); game.hud.safe = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 }; } };
+  const away = (sec) => { const o = game.sim.offline(sec); if (o) game.hud.modal = { k: 'off', o }; };
+  const start = () => {
+    const s = load(); try { game = new Game(gl, s, mk, snd); } catch (e) { console.error(e); fail('畫面啟動失敗，重新整理再試一次'); return; } window.__game = game; game.dirty = save; game.wipe = save; size(); if (s && s.t) away((Date.now() - s.t) / 1000); $('load').hidden = true; requestAnimationFrame(loop);
+    const f = document.fonts; if (f && f.load) Promise.all([f.load('900 20px GoRound', '砍肉'), f.load('700 20px GoRound', '砍肉')]).then(() => { game.view.cells = {}; game.view.paintAtlas(true); game.gfx.texture(game.view.cv, game.view.tex); game.hud.sp.clear(); }).catch(() => { });
+  };
+  let last = 0, acc = 1 / 60, slowN = 0, sv = 0, lock = false, chk = null;
+  const loop = (t) => {
+    requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (!raw || raw > 1 || document.hidden) return; acc += (raw - acc) * .05;
+    keys(); game.step(Math.abs(raw - acc) < .006 ? acc : raw); game.view.render(cv.width, cv.height); game.hud.draw(hc, W, Hh, hv._d); // 間隔的小抖動抹平，移動才滑順
+    /* 跟不上 60 格就把解析度往下調一級；調了也沒變快（例如省電模式固定 30 格）就調回來，不白白變糊 */
+    if (chk) { if (++chk.n > 90) { if (acc > chk.a * .94) { q = chk.q; lock = true; game.gfx.setShadow(chk.s); size(); } chk = null; } }
+    else if (acc > .0192 && !lock) { if (++slowN > 45 && q > .55) { chk = { a: acc, q, s: game.gfx.ss, n: 0 }; q = Math.max(.55, q - .15); slowN = 0; if (q < .8) game.gfx.setShadow(1024); size(); } } else slowN = Math.max(0, slowN - 1);
+    sv += raw; if (sv > 8) { sv = 0; save(); }
+  };
+  /* 輸入：手指拖曳搖桿，或方向鍵 / WASD */
+  const J = { id: null }, kd = {}; const setJ = (x, y) => { let dx = x - J.x, dy = y - J.y, l = Math.hypot(dx, dy); if (l > 54) { J.x += dx / l * (l - 54); J.y += dy / l * (l - 54); dx = dx / l * 54; dy = dy / l * 54; l = 54; } const m = l < 6 ? 0 : Math.min(1, l / 40), nx = l ? dx / l * m : 0, ny = l ? dy / l * m : 0; game.input.x = nx; game.input.z = ny; game.hud.joy = { x: J.x, y: J.y, dx: l ? dx / 54 : 0, dy: l ? dy / 54 : 0 }; };
+  hv.addEventListener('pointerdown', (e) => { if (!game) return; snd.unlock(); e.preventDefault(); if (J.id !== null) return; J.id = e.pointerId; try { hv.setPointerCapture(e.pointerId); } catch (x) { /* 無妨 */ } if (game.hud.down(e.clientX, e.clientY)) { J.ui = true; return; } J.ui = false; J.x = e.clientX; J.y = e.clientY; setJ(e.clientX, e.clientY); });
+  hv.addEventListener('pointermove', (e) => { if (e.pointerId !== J.id) return; if (J.ui) game.hud.move(e.clientX, e.clientY); else setJ(e.clientX, e.clientY); });
+  const end = (e) => { if (e.pointerId !== J.id) return; J.id = null; snd.unlock(); if (J.ui) { if (e.type === 'pointerup') game.hud.up(); else { game.hud.dn = null; game.hud.hold = null; game.hud.press = null; } } else { game.input.x = game.input.z = 0; game.hud.joy = null; } };
+  hv.addEventListener('pointerup', end); hv.addEventListener('pointercancel', end); hv.addEventListener('wheel', (e) => { if (game && game.hud.panel) game.hud.scroll = Math.max(0, Math.min(game.hud.maxSc || 0, game.hud.scroll + e.deltaY)); e.preventDefault(); }, { passive: false });
+  for (const n of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault(), { passive: false });
+  addEventListener('keydown', (e) => { if (!game || e.metaKey || e.ctrlKey) return; snd.unlock(); kd[e.code] = 1; if (e.code === 'KeyU' && game.sim.s.pads.stall) game.hud.panel ? game.hud.close() : game.hud.open(); const wl = game.sim.weps(), dg = /^(Digit|Numpad)([1-9])$/.exec(e.code), wi = dg ? +dg[2] - 1 : e.code === 'KeyQ' ? (wl.indexOf(game.sim.wep()) + 1) % wl.length : -1; if (wl[wi] && game.sim.setWep(wl[wi].id)) game.hud.toast(wl[wi].name + '：' + wl[wi].note, wl[wi].icon); if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && !game.hud.panel && !game.hud.modal) game.sim.act(); if (e.code === 'Escape') { game.hud.close(); if (game.hud.modal && game.hud.modal.k === 'set') game.hud.modal = null; } if (/^Arrow|Space/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', (e) => { kd[e.code] = 0; }); addEventListener('blur', () => { for (const k in kd) kd[k] = 0; });
+  let kOn = false; const keys = () => { const x = (kd.ArrowRight || kd.KeyD ? 1 : 0) - (kd.ArrowLeft || kd.KeyA ? 1 : 0), z = (kd.ArrowDown || kd.KeyS ? 1 : 0) - (kd.ArrowUp || kd.KeyW ? 1 : 0); if (x || z) { const l = Math.hypot(x, z); game.input.x = x / l; game.input.z = z / l; kOn = true; } else if (kOn) { kOn = false; if (J.id === null) game.input.x = game.input.z = 0; } };
+  addEventListener('resize', () => { if (game) size(); }); let hid = 0; document.addEventListener('visibilitychange', () => { if (!game) return; if (document.hidden) { hid = Date.now(); save(); } else if (hid) { away((Date.now() - hid) / 1000); hid = 0; last = performance.now(); } }); addEventListener('pagehide', save);
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); save(); }); cv.addEventListener('webglcontextrestored', () => location.reload());
+  setTimeout(start, 30);
+  try { if (location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { /* 沒有離線快取也能玩 */ }
+})();
