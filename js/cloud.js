@@ -1,7 +1,7 @@
 /* 砍到天荒地凍 — 雲端存檔：一個救援碼對一份進度，放在 Firestore。
    project 空白就整個關掉。瀏覽器裡的存檔永遠是主角，雲端連不上也照樣能玩 */
 'use strict';
-const CLOUD = { project: '', base: 'https://firestore.googleapis.com/v1/' };
+const CLOUD = { project: 'mosuplayground', base: 'https://firestore.googleapis.com/v1/' };
 const Rescue = {
   A: '0123456789ABCDEFGHJKMNPQRSTVWXYZ', // 不用 I L O U，抄寫時不會看錯
   make() { const b = new Uint8Array(20); crypto.getRandomValues(b); let s = ''; for (const v of b) s += this.A[v & 31]; return s; },
