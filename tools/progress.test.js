@@ -5,7 +5,7 @@ test('照著指引玩 66 分鐘，流程不會卡住', () => {
   const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
   for (let t = 0; t < 66 * 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20));
   for (const p of PADS) if (!p.fac) assert.ok(built[p.id] !== undefined, p.name + ' 沒蓋到'); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
-  const s = JSON.parse(JSON.stringify(sim.save())), b = new Sim(s); assert.equal(b.s.stage, sim.s.stage); assert.deepEqual(b.s.up, sim.s.up); assert.ok(Math.abs(b.wealth / sim.wealth - 1) < 1e-9);
+  const s = JSON.parse(JSON.stringify(sim.save())), b = new Sim(s); assert.equal(b.s.stage, sim.s.stage); assert.deepEqual(b.s.up, sim.s.up); assert.ok(b.wealth >= sim.wealth * (1 - 1e-9) && Math.abs(b.wealth / s.meat - 1) < 1e-9); /* 在路上的貨（雪橇、纜車、搬肉工手上）存檔時算回來，所以只會多不會少 */
   const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(Math.abs(sim.s.bone - b0 - g) < 1e-6); assert.equal(sim.s.stage, 0); for (let t = 0; t < 150; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0);
 });
 test('打到很遠數字也不會壞掉', () => { const s = new Sim(null); s.s.stage = 6000; Object.assign(s.s.up, { dmg: 3000, adm: 3000, val: 4000 }); s.s.fighters = 9; s.load(s.s); for (let i = 0; i < 2000; i++) s.step(1 / 20, { x: 0, z: -1 }); assert.ok(Number.isFinite(s.wealth) && Number.isFinite(s.b.max) && Number.isFinite(s.b.hp)); });
@@ -76,7 +76,7 @@ test('補給：扣銀魚、有冷卻、立刻有效果，管家會留一份錢',
 });
 test('市集：釣魚、拉竿兩倍、釣魚工、菜單、轉盤都會動', () => {
   const ev = []; const s = new Sim(null, (e, d) => ev.push([e, d])); for (const p of PADS) s.s.pads[p.id] = 1; s.s.pads.fisher = 0; s.s.set.auto = false; s.s.coin = 1e6; s.s.rate.c = 100; s.load(s.s); const put = (x, z, n) => { for (let i = 0; i < n * 30; i++) { s.p.x = s.p.px = x; s.p.z = s.p.pz = z; s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } };
-  const fish = () => ev.filter(q => q[0] === 'fish'); put(MAP.pond[0] + 1.8, MAP.pond[1] - .6, 20); const n = fish().length; assert.ok(n >= 3, '只釣到 ' + n); s.fs.st = 2; s.fs.t = .9; assert.ok(s.act()); assert.ok(fish().pop()[1].good); assert.ok(s.fishN() > 0 && s.st.coinMul > 1);
+  const fish = () => ev.filter(q => q[0] === 'fish'); put(MAP.pond[0] + 1.8, MAP.pond[1] - .6, 20); const n = fish().length; assert.ok(n >= 3, '只釣到 ' + n); s.fs.st = 2; s.fs.t = .9; s.fs.f = null; s.fs.big = 0; assert.ok(s.act()); assert.ok(fish().pop()[1].good); assert.ok(s.fishN() > 0 && s.st.coinMul > 1);
   put(...MAP.home, 20); assert.equal(fish().length, n + 1); s.s.pads.fisher = 1; put(...MAP.home, 15); assert.ok(fish().length > n + 1); const v = s.dishVal(), m = s.padList().find(q => q.id === 'menu'); s.finishPad(m); assert.equal(s.s.menu, 1); assert.ok(s.dishVal() > v);
   for (let k = 0; k < 24; k++) { put(...MAP.wheelIn, .1); const c = s.s.coin; assert.ok(s.act(), '轉不動'); assert.ok(s.s.coin < c); put(...MAP.wheelIn, 3.4); s.wh.cd = 0; } const P = ev.filter(q => q[0] === 'prize'); assert.equal(P.length, 24); assert.ok(new Set(P.map(q => q[1].id)).size >= 4);
   const o = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(o.s.menu, 1); assert.equal(o.fishN(), s.fishN());

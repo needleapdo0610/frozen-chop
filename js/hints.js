@@ -51,12 +51,16 @@ const PLACE = (() => {
 
   /* 腳下這塊地的名字和用途：有小地圖就讀小地圖的，兩邊才會一樣 */
   const area = S => { const k = Lay.cell(S.p.x, S.p.z), d = Lay.kind(k); if (!AREA[d]) return { k, A: null }; const a = typeof MM !== 'undefined' && MM.where && MM.where(S); if (a) { const t = typeof a.say === 'function' ? a.say(S) : a.say; return { k, A: t ? [a.name, a.icon, t] : null }; } return { k: d, A: AREA[d] }; };
+  /* 手機上只有一行，用更短的說法；沒寫的取第一個逗號前面 */
+  const SHORT = { store: '肉放這裡', vein: '站旁邊敲礦', furnace: '煉鐵錠', anvil: '打菜刀', rack: '拿菜刀去招募桌', table: '菜刀換隊員', stall: '買升級變強', pot: '肉價和銀魚幣提高', totem: '全隊攻擊力提高', gong: '敲一下全員加速', tower: '弩手自動射巨獸', gun: '拿獵槍', butler: '自動幫你買升級', shed: '木頭放這裡', grill: '把肉放上來烤', counter: '上菜收錢', menu: '換更貴的菜', pond: '站旁邊釣魚', wheel: '花銀魚幣轉獎品', light: '看大工程進度', yard: '試武器和大招', chest: '花銀魚幣開武器', king: '砍倒噴一堆木頭', f_train: '選操練，全隊變強', f_med: '隊員自動治好', f_cara: '多的素材換缺的', f_lab: '研究新本事', f_kennel: '夥伴做事更快', f_tavern: '請高手幫打 90 秒', f_stage: '定時帶來客人', f_green: '種東西對付獸王', f_snowman: '雪人替隊員挨打', f_board: '巨獸變強，多拿獎', f_port: '派船出海載貨', f_cart: '坐去別的區' }, SA = { '打鐵區': '敲礦、煉鐵、打菜刀', '村子': '放肉、招隊員、升級', '林場': '砍樹拿木材', '市集': '烤肉、釣魚、轉轉盤', '商店街': '開店賺銀魚幣' };
+  const cut = t => { const j = t.search(/[，；。]/); return j > 3 ? t.slice(0, j) : t; };
+  const brief = (S, d) => d.short || (/^shop/.test(d.id) ? cut(d.say(S)) : SHORT[d.see || d.id] || cut(d.say(S))), briefA = A => SA[A[0]] || cut(A[2]);
   /* 看過幾次：一個 id 一個字，寫成一串，存檔不會變胖。順序只能往後加 */
   const ORD = 'store vein furnace anvil rack table stall pot totem gong tower gun butler shed grill counter menu pond wheel shop0 shop1 shop2 shop3 shop4 shop5 light yard gate0 gate1 gate2 gate3 f_train f_cart f_med f_cara f_lab f_kennel f_tavern f_stage f_green f_snowman f_board f_port @camp @forest @market @street chest king @camp2 @camp3 @camp4'.split(' ');
   const seen = (S, id) => { const i = ORD.indexOf(id), t = S.s.seen.hn; return i < 0 || typeof t !== 'string' ? (S._hn && S._hn[id]) || 0 : +t[i] || 0; };
   const mark = (S, id) => { const i = ORD.indexOf(id), n = Math.min(9, seen(S, id) + 1); if (i < 0) { (S._hn = S._hn || {})[id] = n; return; } const t = (typeof S.s.seen.hn === 'string' ? S.s.seen.hn : '').padEnd(i + 1, '0'); S.s.seen.hn = t.slice(0, i) + n + t.slice(i + 1); };
   const list = S => L.filter(d => { try { return d.on(S) && d.at(S).length > 0; } catch (e) { return false; } }).map(d => ({ id: d.id, name: d.name, icon: d.icon, say: d.say(S), x: d.at(S)[0][0], z: d.at(S)[0][1], kin: !!d.kin }));
-  return { L, by, add, AREA, area, seen, mark, list, NEAR: 3.7, FAR: 4.9, FULL: 6 };
+  return { L, by, add, AREA, area, seen, mark, list, brief, briefA, NEAR: 3.7, FAR: 4.9, MAX: 2 };
 })();
 /* 晚載入的零件排隊登記：(globalThis.PLACEQ = globalThis.PLACEQ || []).push(P => P.add({ id, name, icon, h, at: S => [[x, z]], on: S => true, say: S => '一句話' })) */
 { const Q = globalThis.PLACEQ || []; for (const f of Q) f(PLACE); globalThis.PLACEQ = { push: f => f(PLACE) }; }
@@ -64,13 +68,16 @@ const PLACE = (() => {
 if (typeof Hud !== 'undefined') {
   const H = Hud.prototype, wrap = (k, f) => { const o = H[k]; if (o) H[k] = function (...a) { return f.call(this, o, ...a); }; };
   /* 現在該說哪一個。只挑最近的；已經在說的要走遠一點、或別家明顯更近才換，才不會跳來跳去 */
+  H.hintNew = function (q, id) { return PLACE.seen(this.sim, id) < PLACE.MAX && this.t - (q.last[id] === undefined ? -999 : q.last[id]) > 60; };
   H.hintPick = function () {
-    const S = this.sim, p = S.p, q = this.hq || (this.hq = { d: null, a: 0, t: 0, ct: 0, area: null, at: 0, last: {}, cell: null });
-    const off = this.panel !== null || this.modal || this.title || p.stun > 0 || (S.F && S.F.ride) || Lay.inYard(p.x, p.z) || (Lay.inF(p) && S.b.st !== 'dead') || !S.s.pads.store; if (off) return { q, off: 1 };
+    const S = this.sim, p = S.p, q = this.hq || (this.hq = { d: null, a: 0, t: 0, ct: 0, pos: null, area: null, at: 0, last: {}, cell: null });
+    const off = this.panel !== null || this.modal || this.title || p.stun > 0 || (S.F && S.F.ride) || Lay.inYard(p.x, p.z) || this.hTtl || !S.s.pads.store || (S.fs && S.fs.near) || this.hintBusy(q); if (off) return { q, off: 1 };
 /* 旁邊是還沒蓋的踏板：它自己有說明，讓給它。擴店、火鍋、圖騰、菜單的踏板只寫漲多少，照樣說用途 */ const pd = this.hintPad, own = pd && PLACE.L.find(k => k.up === pd || k.up2 === pd); if ((pd && !own) || p.aim === 'tree' /* 正在砍樹 */) return { q, d: null, off: 0 }; const pa = own && S.padList().find(k => k.id === pd);
-    const open = S.F && S.F.open && 'f_' + S.F.open; let b = null, bd = 1e9, cur = 1e9; for (const d of PLACE.L) { if (!d.on(S)) continue; let m = 1e9; for (const [i, a] of d.at(S).entries()) m = Math.min(m, Math.hypot(p.x - a[0], p.z - a[1]) - (d.wide || i ? 0 : .5)); if (d === own && pa) m = Math.min(m, Math.hypot(p.x - pa.at[0], p.z - pa.at[1]) + .9); if (d === q.d) cur = m; if (m < bd) { bd = m; b = d; } }
+    const open = S.F && S.F.open && 'f_' + S.F.open; let b = null, bd = 1e9, cur = 1e9; for (const d of PLACE.L) { if (!d.on(S) || (d !== q.d && !this.hintNew(q, d.see || d.id))) continue; let m = 1e9; for (const [i, a] of d.at(S).entries()) m = Math.min(m, Math.hypot(p.x - a[0], p.z - a[1]) - (d.wide || i ? 0 : .5)); if (d === own && pa) m = Math.min(m, Math.hypot(p.x - pa.at[0], p.z - pa.at[1]) + .9); if (d === q.d) cur = m; if (m < bd) { bd = m; b = d; } }
     if (open && b && b.id === open) return { q, d: null }; if (q.d && q.d !== b && cur < PLACE.FAR && bd > cur - .7) return { q, d: q.d }; return { q, d: b && bd < (b === q.d ? PLACE.FAR : PLACE.NEAR) ? b : null };
   };
+  /* 打架的時候一句都不說：在戰場裡、獸王還在、正在連砍或剛被打，停手兩秒後才算打完 */
+  H.hintBusy = function (q) { const S = this.sim, p = S.p, b = S.b, on = Lay.inF(p) || (b.info.boss && b.st !== 'dead') || p.combo > 0 || p.hurt > 0 || p.aim === 'beast' || !!(S.W && S.W.on); if (on) q.fT = this.t; return on || this.t - (q.fT === undefined ? -9 : q.fT) < 2; };
   /* 找空位：不蓋按鈕、主角、價格牌、目標字。先試建築頭上，再試下面和兩旁 */
   H.hintSpot = function (x, y0, y1, W, h0, w, h) {
     const p = this.sim.p, O = this.hits.filter(k => k.fn).map(k => [k.x, k.y, k.w, k.h]), a = this.P(p.x, 1.9, p.z), e = this.P(p.x, 0, p.z); const me = O.length; O.push([a[0] - 26, a[1], 52, e[1] - a[1] + 12]); for (const k of ['ptR', 'fdR', 'gR', 'edR', 'scR']) if (this[k]) O.push(this[k]);
@@ -79,27 +86,35 @@ if (typeof Hud !== 'undefined') {
   };
   H.drawHint = function (c, w, h) {
     this.hintR = null; const r = this.hintPick(), q = r.q, S = this.sim, dt = Math.min(.1, Math.max(0, this.t - (q.lt === undefined ? this.t : q.lt))); q.lt = this.t; if (r.off) { q.d = null; q.a = 0; q.area = null; return; }
-    /* 走過一塊地的邊界：先說這是哪裡，兩三秒就收 */
-    const { k: cell, A: Z } = PLACE.area(S); if (cell !== q.cell) { const was = q.cell; q.cell = cell; if (was && Z && !(this.t - (q.last[cell] === undefined ? -999 : q.last[cell]) < 120) && PLACE.seen(S, '@' + cell) < 5) { q.area = Z; q.at = 0; q.last[cell] = this.t; PLACE.mark(S, '@' + cell); } }
-    if (q.area) { q.at += dt; if (q.at > 2.9) q.area = null; }
-    /* 換一家：先淡出再淡入；跑過去沒停的不跳 */
-    if (r.d !== q.d) { q.ct = r.d ? q.ct + dt : 0; q.a = Math.max(0, q.a - dt * 7); if (q.a <= 0 && (q.ct > .14 || !r.d)) { q.d = r.d; q.t = q.ct = 0; q.pos = null; if (q.d && !(this.t - (q.last[q.d.id] === undefined ? -999 : q.last[q.d.id]) < 25)) { q.n = PLACE.seen(S, q.d.see || q.d.id); PLACE.mark(S, q.d.see || q.d.id); } else if (q.d) q.n = PLACE.seen(S, q.d.see || q.d.id); if (q.d) q.last[q.d.id] = this.t; } } else if (q.d) { q.t += dt; /* 說了七秒還站在旁邊，就收起來，走開再回來才會再說 */ q.a = q.t > 7 ? Math.max(0, q.a - dt * 4) : Math.min(1, q.a + dt * 6); q.last[q.d.id] = this.t; q.still = Math.hypot(S.p.vx, S.p.vz) < .6 ? (q.still || 0) + dt : 0; if (q.still > .5) q.full = q.d; }
-    if (q.full && q.full !== q.d) q.full = null;
-    if (q.area) { const A = q.area, a = Math.min(1, q.at * 6, (2.9 - q.at) * 4); this.hintBox(c, w, h, { icon: A[1], name: A[0], say: A[2], a, area: 1 }); return; }
-    const d = q.d; if (!d || q.a <= 0) return; const A = d.at(S), at = d.area ? A.reduce((m, n) => Math.hypot(n[0] - S.p.x, n[1] - S.p.z) < Math.hypot(m[0] - S.p.x, m[1] - S.p.z) ? n : m, A[0]) : A[0]; if (!at) return; const u = this.P(at[0], d.h, at[1]), v = this.P(at[0], 0, at[1] + .9); if (!Number.isFinite(u[0] + u[1] + v[1])) return;
-    /* 看過很多次的只留名字，站著不動才再說一次用途 */
-    this.hintBox(c, w, h, { icon: d.icon, name: d.name, say: (q.n || 0) >= PLACE.FULL && q.full !== d ? '' : d.say(S), a: q.a, x: u[0], y0: u[1], y1: v[1], q });
+    const slim = w < 700 || h < 560, LEN = slim ? 3.6 : 5.5, say = id => { q.last[id] = this.t; PLACE.mark(S, id); };
+    /* 走過一塊地的邊界：先說這是哪裡，兩三秒就收。每塊地一共兩次 */
+    const { k: cell, A: Z } = PLACE.area(S); if (cell !== q.cell) { const was = q.cell; q.cell = cell; if (was && Z && this.hintNew(q, '@' + cell)) { q.area = Z; q.aid = '@' + cell; q.at = 0; q.am = 0; q.d = null; q.a = 0; q.pos = null; } }
+    if (q.area) { q.at += dt; if (q.at > 2.9) { q.area = null; q.pos = null; } }
+    if (q.area) { const A = q.area, a = Math.min(1, q.at * 6, (2.9 - q.at) * 4), o = { icon: A[1], name: A[0], a, area: 1, q }; if (slim) this.hintLine(c, w, h, { ...o, say: PLACE.briefA(A) }); else this.hintBox(c, w, h, { ...o, say: A[2] }); if (this.hintR) { if (!q.am && q.at > .25) { q.am = 1; say(q.aid); } } else if (q.am || q.at > .8) { q.area = null; q.pos = null; } return; }
+    /* 換一家：先淡出再淡入；跑過去沒停的不跳。真的畫出來才算一次；說了就至少留一秒半，看得完 */ if (q.d && r.d !== q.d && q.t < 1.5) r.d = q.d;
+    if (r.d !== q.d) { q.ct = r.d ? q.ct + dt : 0; q.a = Math.max(0, q.a - dt * 7); if (q.a <= 0 && (q.ct > .3 || !r.d)) { q.d = r.d; q.t = q.ct = q.m = 0; q.pos = null; } } else if (q.d) { q.t += dt; q.a = q.t > LEN ? Math.max(0, q.a - dt * 4) : Math.min(1, q.a + dt * 6); if (q.t > LEN && q.a <= 0) { q.d = null; q.pos = null; return; } }
+    const d = q.d, did = () => { if (this.hintR && !q.m && q.a > .9) { q.m = 1; say(d.see || d.id); } else if (!this.hintR && q.m) { q.d = null; q.a = 0; q.pos = null; } /* 中途沒位置就收，不要一閃一閃 */ }; if (!d || q.a <= 0) return; if (slim) { this.hintLine(c, w, h, { icon: d.icon, name: d.name, say: PLACE.brief(S, d), a: q.a, q }); did(); return; }
+    const A = d.at(S), at = d.area ? A.reduce((m, n) => Math.hypot(n[0] - S.p.x, n[1] - S.p.z) < Math.hypot(m[0] - S.p.x, m[1] - S.p.z) ? n : m, A[0]) : A[0]; if (!at) return; const u = this.P(at[0], d.h, at[1]), v = this.P(at[0], 0, at[1] + .9); if (!Number.isFinite(u[0] + u[1] + v[1])) return;
+    this.hintBox(c, w, h, { icon: d.icon, name: d.name, say: d.say(S), a: q.a, x: u[0], y0: u[1], y1: v[1], q }); did();
+  };
+  /* 手機：上面一行小字，在任務那行下面、主角頭上，不碰拇指那邊；沒有空位就不畫 */
+  H.hintLine = function (c, w, h, o) {
+    const q = o.q, hh = 28, mx = Math.min(w - 24, 300); this.font(c, 14, 900); const nw = c.measureText(o.name).width; this.font(c, 13, 800); const W = Math.min(mx, nw + c.measureText(o.say).width + 52), s2 = typeof SLIM !== 'undefined' && SLIM.on(w, h), y0 = s2 ? SLIM.frame(this, w).slot + 34 : this.safe.t + (h < 560 ? 84 : 150), e = this.P(this.sim.p.x, 1.9, this.sim.p.z), y1 = Math.min(h * .42, e[1] - 6) - hh;
+    const O = this.hits.filter(k => k.fn).map(k => [k.x, k.y, k.w, k.h]); for (const k of ['ptR', 'fdR', 'gR', 'edR', 'scR', 'dmR']) if (this[k]) O.push(this[k]); const free = (x, y) => y >= y0 && y <= y1 && !O.some(k => x < k[0] + k[2] + 3 && x + W + 3 > k[0] && y < k[1] + k[3] + 3 && y + hh + 3 > k[1]);
+    let R = q.pos && free(q.pos.x, q.pos.y) ? q.pos : null; if (!R) for (let y = y0; y <= y1 && !R; y += 6) for (const x of [(w - W) / 2, 12, w - W - 12]) if (free(x, y)) { R = { x, y }; break; } if (!R) return; q.pos = R;
+    const { x, y } = R; c.save(); c.globalAlpha = o.a; c.fillStyle = o.area ? 'rgba(53,47,99,.86)' : 'rgba(255,247,233,.95)'; c.strokeStyle = o.area ? SUN : INK; c.lineWidth = 2; rr(c, x, y, W, hh, 14); c.fill(); c.stroke(); this.I(c, o.icon, x + 17, y + 14, 21); this.fit(c, o.name, x + 31, y + 14.5, 14, o.area ? SUN : INK, 'left', 900, W * .5); this.fit(c, o.say, x + 39 + Math.min(nw, W * .5), y + 14.5, 13, o.area ? '#fff' : '#5b5488', 'left', 800, W - 49 - Math.min(nw, W * .5)); c.restore(); this.hintR = [x, y, W, hh];
   };
   H.hintBox = function (c, w, h, o) {
-    const k = clamp(w / 390, .9, 1.12), ns = 15.5 * k, ss = 13 * k, ic = 25 * k, mx = Math.min(w - 110, 236 * k), low = h < 480; this.font(c, ss, 800); let L = []; if (o.say && !low) { if (c.measureText(o.say).width <= mx - 24) L = [o.say]; else { let cut = -1, bd = 1e9; [...o.say].forEach((ch, i) => { if ('，：、'.includes(ch) && Math.abs(i + 1 - o.say.length / 2) < bd) { bd = Math.abs(i + 1 - o.say.length / 2); cut = i + 1; } }); if (cut < 0 || cut > o.say.length - 2) cut = Math.ceil(o.say.length / 2); L = [o.say.slice(0, cut), o.say.slice(cut)]; } }
-    let W = 0; for (const s of L) W = Math.max(W, c.measureText(s).width); this.font(c, ns, 900); const nw = c.measureText(o.name).width + ic + 6 * k; W = Math.min(mx, Math.max(W, nw) + 26 * k); let sw = 0; if (low && o.say) { this.font(c, ss, 800); sw = c.measureText(o.say).width + 10 * k; W = Math.min(w - 170, nw + sw + 26 * k); } const hh = 31 * k + L.length * 18 * k + (L.length ? 6 * k : 0);
-    let R; if (o.area) { R = this.hintSpot(w / 2, h * .36, h * .36, W, hh, w, h); } else { const q = o.q; const n = this.hintSpot(o.x, o.y0, o.y1, W, hh, w, h); if (!q.pos || Math.hypot(n.x - q.pos.x, n.y - q.pos.y) > 90) { if (q.pos && !(q.mv > .25)) { q.mv = (q.mv || 0) + 1 / 60; R = q.pos; } else { q.pos = n; q.mv = 0; R = n; } } else { q.mv = 0; q.pos = { ...n, x: lerp(q.pos.x, n.x, .3), y: lerp(q.pos.y, n.y, .3) }; R = q.pos; } }
+    const k = clamp(w / 390, .9, 1.12), ns = 15.5 * k, ss = 13 * k, ic = 25 * k, mx = Math.min(w - 110, 236 * k); this.font(c, ss, 800); let L = []; if (o.say) { if (c.measureText(o.say).width <= mx - 24) L = [o.say]; else { let cut = -1, bd = 1e9; [...o.say].forEach((ch, i) => { if ('，：、'.includes(ch) && Math.abs(i + 1 - o.say.length / 2) < bd) { bd = Math.abs(i + 1 - o.say.length / 2); cut = i + 1; } }); if (cut < 0 || cut > o.say.length - 2) cut = Math.ceil(o.say.length / 2); L = [o.say.slice(0, cut), o.say.slice(cut)]; } }
+    let W = 0; for (const s of L) W = Math.max(W, c.measureText(s).width); this.font(c, ns, 900); const nw = c.measureText(o.name).width + ic + 6 * k; W = Math.min(mx, Math.max(W, nw) + 26 * k); const hh = 31 * k + L.length * 18 * k + (L.length ? 6 * k : 0);
+    let R; if (o.area) { R = this.hintSpot(w / 2, h * .2, h * .2, W, hh, w, h); } else { const q = o.q; const n = this.hintSpot(o.x, o.y0, o.y1, W, hh, w, h); if (!q.pos || Math.hypot(n.x - q.pos.x, n.y - q.pos.y) > 90) { if (q.pos && !(q.mv > .25)) { q.mv = (q.mv || 0) + 1 / 60; R = q.pos; } else { q.pos = n; q.mv = 0; R = n; } } else { q.mv = 0; q.pos = { ...n, x: lerp(q.pos.x, n.x, .3), y: lerp(q.pos.y, n.y, .3) }; R = q.pos; } }
     if (R.bad) return; /* 真的沒空位就不畫，不蓋按鈕 */ const x = R.x, y = R.y + (1 - o.a) * 7; c.save(); c.globalAlpha = o.a; c.fillStyle = o.area ? 'rgba(53,47,99,.92)' : PAPER; c.strokeStyle = o.area ? SUN : INK; c.lineWidth = 2.5; rr(c, x, y, W, hh, Math.min(16 * k, hh / 2)); c.fill(); c.stroke();
     if (!o.area && R.i === 0 && o.x > x + 18 && o.x < x + W - 18) { c.fillStyle = PAPER; c.beginPath(); c.moveTo(o.x - 7, y + hh - 1.5); c.lineTo(o.x, y + hh + 8); c.lineTo(o.x + 7, y + hh - 1.5); c.fill(); c.stroke(); c.fillRect(o.x - 6, y + hh - 4, 12, 3.6); }
-    const nx = x + W / 2 - (nw + sw) / 2; if (sw) this.fit(c, o.say, nx + nw + 10 * k, y + 17 * k, ss, o.area ? '#fff' : '#5b5488', 'left', 800, W - nw - 32 * k); this.I(c, o.icon, nx + ic / 2, y + 16.5 * k, ic); this.T(c, o.name, nx + ic + 6 * k, y + 17 * k, ns, o.area ? SUN : INK, 'left', 900); L.forEach((s, i) => this.fit(c, s, x + W / 2, y + (39 + i * 18) * k, ss, o.area ? '#fff' : '#5b5488', 'center', 800, W - 18 * k)); c.restore(); this.hintR = [x, y, W, hh];
+    const nx = x + W / 2 - nw / 2; this.I(c, o.icon, nx + ic / 2, y + 16.5 * k, ic); this.T(c, o.name, nx + ic + 6 * k, y + 17 * k, ns, o.area ? SUN : INK, 'left', 900); L.forEach((s, i) => this.fit(c, s, x + W / 2, y + (39 + i * 18) * k, ss, o.area ? '#fff' : '#5b5488', 'center', 800, W - 18 * k)); c.restore(); this.hintR = [x, y, W, hh];
   };
   /* 正在看哪塊踏板：要蓋新東西時踏板自己有說明，這裡就不說；擴店、火鍋、圖騰、菜單的踏板只寫漲多少，照樣說用途 */
   wrap('padTag', function (o, ...a) { this.hintPad = null; o.apply(this, a); if (this.ptR) this.hintPad = this.tagId; });
+  wrap('draw', function (o, ...a) { this.hTtl = !!(this.title || this.pcB); o.apply(this, a); });
   wrap('drawToasts', function (o, c, w, h) { this.drawHint(c, w, h); o.call(this, c, w, h); });
   /* 消息不要蓋到牌子 */
   wrap('newsSpot', function (o, ...a) { const R = this.hintR; if (!R) return o.apply(this, a); this.hits.push({ x: R[0], y: R[1], w: R[2], h: R[3], fn: () => { } }); const r = o.apply(this, a); this.hits.pop(); return r; });

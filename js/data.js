@@ -208,7 +208,7 @@ const PERKS = [
 /* 地區：每 5 隻巨獸換一區，四種地景輪流出現，名字和難度一直往上 */
 const ZONES = [
   { name: '晨光雪原', snow: 0xf7f3ff, sun: [.46, .39, .28], amb: [.36, .37, .56], sky: [.50, .54, .70], fog: [.80, .85, .97], camp: 0xe9c9a4, camp2: 0xd6ab82, tree: 0x3f8f86 },
-  { name: '極光夜谷', snow: 0xbfd0f5, sun: [.26, .32, .42], amb: [.24, .27, .48], sky: [.34, .46, .60], fog: [.20, .27, .50], camp: 0xc9a58c, camp2: 0xa98068, tree: 0x2c6f86 },
+  { name: '極光夜谷', snow: 0xd3dcf3, sun: [.34, .37, .42], amb: [.29, .31, .45], sky: [.38, .46, .58], fog: [.25, .31, .50], camp: 0xc9a58c, camp2: 0xa98068, tree: 0x2c6f86 },
   { name: '碧藍冰湖', snow: 0xeaf8ff, sun: [.46, .42, .34], amb: [.32, .42, .56], sky: [.46, .56, .66], fog: [.62, .86, .93], camp: 0xecd6a8, camp2: 0xd8b67e, tree: 0x2f9a7e },
   { name: '緋霞火山', snow: 0xffe6df, sun: [.50, .36, .24], amb: [.40, .30, .46], sky: [.50, .44, .54], fog: [.86, .56, .58], camp: 0xd8a184, camp2: 0xb87a62, tree: 0x7a4a74 },
 ];
@@ -223,7 +223,7 @@ const BEASTS = [
 /* 每種巨獸固定的強調色：毛色怎麼換都認得出來。gl=會不會發光 */
 const ACC = { yak: { c: 0xf3dcb4, h: 0xf7e6c6 }, boar: { c: 0xff7d5c, h: 0xff7d5c }, mam: { c: 0xf0b06a, h: 0xf6bf7c }, rhino: { c: 0x7fe0ff, h: 0x8fe8ff, gl: .42 }, deer: { c: 0xf4f6ff, h: 0x7ff0e0, gl: .7 } };
 const BOSSES = [4, 2, 3, 1, 0], BOSSC = [0xffc94d, 0x5cc7e8, 0xb06fe0, 0x4fd39a, 0xf27ac0, 0xf4f6ff];
-const TINT2 = [null, 0x4f6fb5, 0x8d5fb0, 0x3f9a8b, 0xd0a23e, 0xc65a6a, 0x4a4f66];
+const TINT2 = [null, 0x9fd4ea, 0x8d5fb0, 0x3f9a8b, 0xd0a23e, 0xc65a6a, 0x4a4f66];
 const PRE = ['', '冰霜', '紫晶', '翡翠', '黃金', '熔岩', '暗夜', '星辰', '遠古', '混沌'];
 const BLADES = [0xcfd8e6, 0xa9c6ff, 0xffd166, 0x7ff0ff, 0xff8a5c, 0xd59bff, 0x8affc1, 0xff6fae];
 

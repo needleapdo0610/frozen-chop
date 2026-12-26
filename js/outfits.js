@@ -12,10 +12,11 @@ const OUTFIT = (() => {
     astro: ['best', 800, 16], cat: ['coin', 3e14, 18], toaster: ['rage', 3000, 22], dino: ['boss', 1000, 25], toilet: ['clean', 100, 28], frame: ['rank', 80, 30],
     coat: ['camp', 30, 45], beast: ['best', 2500, 50], mascot: ['day', 30, 60], feast: ['meat', 1e17, 60], all: ['own', 27, 70],
   };
-  /* 穿一套（或帶它的加成）多多少；每擁有一套，攻擊、肉價、銀魚幣各多 EACH。全部用加的，不會互乘越滾越大 */
-  const EACH = .004;
+  /* 每套有兩種提升：b＝穿著時（只算身上那套），p＝永久（解鎖就有，不用穿）。同一種全部用加的，不會互乘越滾越大。
+     收集滿 GOALS 的 up 以後，穿著時的提升變成 UP 倍 */
+  const UP = 1.5;
   /* 集滿幾套送什麼 */
-  const GOALS = [[5, 'bone', '一袋獸骨', 'bone'], [10, 'slot', '可以多帶一種加成', 'star'], [15, 'bone', '一大袋獸骨', 'bone'], [20, 'crew', '隊員跟著你打扮', 'recruit'], [27, 'all', '隱藏造型', 'crown']];
+  const GOALS = [[5, 'bone', '一袋獸骨', 'bone'], [10, 'up', '穿著時的提升變 1.5 倍', 'star'], [15, 'bone', '一大袋獸骨', 'bone'], [20, 'crew', '隊員跟著你打扮', 'recruit'], [27, 'all', '隱藏造型', 'crown']];
 
   const day = () => { const d = new Date(); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
   const cnt = (S, k) => (S.s.fit && S.s.fit.c[k]) || 0;
@@ -31,50 +32,57 @@ const OUTFIT = (() => {
     kind: { v: S => cnt(S, 'bd'), t: n => `一座營地裡蓋好 ${n} 種設施和人手` }, meat: { v: S => cnt(S, 'm'), t: n => `肉總共賺到 ${fmt(n)}` },
     rank: { v: S => S.s.rank, t: n => `廚師升到 ${n} 階` }, own: { v: S => own(S), t: n => `收集其他 ${n} 套造型` },
   };
-  /* id=一個字的代號，存檔用，不能改也不能重複；lv=難度；b=[加成種類, 數字]；hide=隱藏條件時顯示的提示 */
+  /* id=一個字的代號，存檔用，不能改也不能重複；lv=難度；b=穿著時[種類, 數字]；p=永久[種類, 數字]；hide=隱藏條件時顯示的提示 */
   const LIST = [
-    { id: 'santa', c: 'a', lv: 1, name: '聖誕老企鵝', say: '禮物裝太滿，邊走邊掉', b: ['gift', 3] },
-    { id: 'tempura', c: 'b', lv: 1, name: '炸蝦企鵝', say: '剛起鍋，酥到掉渣', b: ['meat', .05] },
-    { id: 'box', c: 'c', lv: 1, name: '紙箱機器人', say: '嗶。我。是。真。的。機器人', b: ['wspd', .06] },
-    { id: 'boba', c: 'd', lv: 1, name: '珍珠奶茶', say: '微糖去冰，珍珠會跳', b: ['lure', .06] },
-    { id: 'bunny', c: 'e', lv: 1, name: '兔女郎', say: '圓滾滾，但是非常認真', b: ['aspd', .04] },
-    { id: 'pumpkin', c: 'f', lv: 1, name: '南瓜頭', say: '燈有點接觸不良', b: ['crit', .03] },
-    { id: 'sushi', c: 'g', lv: 1, name: '企鵝握壽司', say: '本日現捏，請趁新鮮', b: ['coin', .04] },
-    { id: 'duck', c: 'h', lv: 1, name: '洗澡洗到一半', say: '巨獸來的時候正在沖水', b: ['heal', .3] },
-    { id: 'cactus', c: 'i', lv: 2, name: '仙人掌', say: '誰打我誰倒楣', b: ['spike', 6] },
-    { id: 'mummy', c: 'j', lv: 2, name: '衛生紙木乃伊', say: '三層柔軟，越包越鬆', b: ['keep', .5], hide: '常常被抬回營地的人，會包成這樣' },
-    { id: 'noodle', c: 'k', lv: 2, name: '企鵝泡麵', say: '再等三分鐘就好', b: ['sup', .1] },
-    { id: 'lion', c: 'l', lv: 2, name: '舞獅', say: '咚咚咚鏘，嘴巴停不下來', b: ['gong', 2] },
-    { id: 'chicken', c: 'm', lv: 2, name: '騎雞出門', say: '雞比較累', b: ['spd', .07] },
-    { id: 'bed', c: 'n', lv: 2, name: '還沒起床', say: '人在戰場，心在被窩', b: ['php', 1], hide: '什麼都不做，也是一種本事' },
-    { id: 'granny', c: 'o', lv: 2, name: '捲髮阿嬤', say: '老闆，算便宜一點啦', b: ['cost', .03] },
-    { id: 'office', c: 'p', lv: 2, name: '上班族', say: '眼神已經下班了', b: ['off', .1] },
-    { id: 'shark', c: 'q', lv: 2, name: '被鯊魚吃到一半', say: '沒事，我們很熟', b: ['pd', .05] },
-    { id: 'toaster', c: 'r', lv: 3, name: '烤吐司機', say: '砍到一半，叮！', b: ['rage', .5] },
-    { id: 'astro', c: 's', lv: 3, name: '太空人', say: '在地球上也慢慢跳', b: ['mag', .12] },
-    { id: 'cat', c: 't', lv: 3, name: '招財企鵝', say: '手會一直招，停不下來', b: ['coin', .06] },
-    { id: 'frame', c: 'u', lv: 3, name: '世界名畫', say: '請勿觸摸展品', b: ['pd', .07] },
-    { id: 'toilet', c: 'v', lv: 3, name: '馬桶俠', say: '一路暢通，無人能擋', b: ['chip', .12] },
-    { id: 'dino', c: 'w', lv: 3, name: '充氣恐龍', say: '走一走就漏氣', b: ['boss', .06] },
-    { id: 'coat', c: 'x', lv: 4, name: '一件大衣三隻企鵝', say: '我們是一個正常的大人', b: ['ad', .07] },
-    { id: 'beast', c: 'y', lv: 4, name: '把巨獸穿回家', say: '牠只是睡著了，大概', b: ['boss', .08] },
-    { id: 'feast', c: 'z', lv: 4, name: '滿漢全席', say: '主菜是我本人', b: ['rich', .05] },
-    { id: 'mascot', c: '0', lv: 4, name: '企鵝玩偶裝', say: '裡面真的是企鵝', b: ['all', .04] },
-    { id: 'all', c: '1', lv: 4, name: '我全都要', say: '通通穿上，誰都不讓', b: ['all', .06], hide: '等你什麼都有了，再來找我' },
+    { id: 'santa', c: 'a', lv: 1, name: '聖誕老企鵝', say: '禮物裝太滿，邊走邊掉', b: ['gift', 3], p: ['xgift', 5] },
+    { id: 'tempura', c: 'b', lv: 1, name: '炸蝦企鵝', say: '剛起鍋，酥到掉渣', b: ['meat', .05], p: ['crit', .015] },
+    { id: 'box', c: 'c', lv: 1, name: '紙箱機器人', say: '嗶。我。是。真。的。機器人', b: ['wspd', .06], p: ['auto', .05] },
+    { id: 'boba', c: 'd', lv: 1, name: '珍珠奶茶', say: '微糖去冰，珍珠會跳', b: ['lure', .06], p: ['spd', .025] },
+    { id: 'bunny', c: 'e', lv: 1, name: '兔女郎', say: '圓滾滾，但是非常認真', b: ['aspd', .04], p: ['hare', .2] },
+    { id: 'pumpkin', c: 'f', lv: 1, name: '南瓜頭', say: '燈有點接觸不良', b: ['crit', .03], p: ['meat', .025] },
+    { id: 'sushi', c: 'g', lv: 1, name: '企鵝握壽司', say: '本日現捏，請趁新鮮', b: ['coin', .04], p: ['pd', .02] },
+    { id: 'duck', c: 'h', lv: 1, name: '洗澡洗到一半', say: '巨獸來的時候正在沖水', b: ['heal', .3], p: ['wood', .05] },
+    { id: 'cactus', c: 'i', lv: 2, name: '仙人掌', say: '誰打我誰倒楣', b: ['spike', 6], p: ['ahp', .05] },
+    { id: 'mummy', c: 'j', lv: 2, name: '衛生紙木乃伊', say: '三層柔軟，越包越鬆', b: ['keep', .5], p: ['safe', .5], hide: '常常被抬回營地的人，會包成這樣' },
+    { id: 'noodle', c: 'k', lv: 2, name: '企鵝泡麵', say: '再等三分鐘就好', b: ['sup', .1], p: ['supcd', .08] },
+    { id: 'lion', c: 'l', lv: 2, name: '舞獅', say: '咚咚咚鏘，嘴巴停不下來', b: ['gong', 2], p: ['all', .015] },
+    { id: 'chicken', c: 'm', lv: 2, name: '騎雞出門', say: '雞比較累', b: ['spd', .07], p: ['move', .05] },
+    { id: 'bed', c: 'n', lv: 2, name: '還沒起床', say: '人在戰場，心在被窩', b: ['php', 1], p: ['off', .05], hide: '什麼都不做，也是一種本事' },
+    { id: 'granny', c: 'o', lv: 2, name: '捲髮阿嬤', say: '老闆，算便宜一點啦', b: ['cost', .03], p: ['lure', .05] },
+    { id: 'office', c: 'p', lv: 2, name: '上班族', say: '眼神已經下班了', b: ['off', .1], p: ['wspd', .05] },
+    { id: 'shark', c: 'q', lv: 2, name: '被鯊魚吃到一半', say: '沒事，我們很熟', b: ['pd', .05], p: ['fish', .1] },
+    { id: 'toaster', c: 'r', lv: 3, name: '烤吐司機', say: '砍到一半，叮！', b: ['rage', .5], p: ['need', 1] },
+    { id: 'astro', c: 's', lv: 3, name: '太空人', say: '在地球上也慢慢跳', b: ['mag', .12], p: ['mag', .05] },
+    { id: 'cat', c: 't', lv: 3, name: '招財企鵝', say: '手會一直招，停不下來', b: ['coin', .06], p: ['coin', .04] },
+    { id: 'frame', c: 'u', lv: 3, name: '世界名畫', say: '請勿觸摸展品', b: ['pd', .07], p: ['pd', .025] },
+    { id: 'toilet', c: 'v', lv: 3, name: '馬桶俠', say: '一路暢通，無人能擋', b: ['chip', .12], p: ['brk', 1] },
+    { id: 'dino', c: 'w', lv: 3, name: '充氣恐龍', say: '走一走就漏氣', b: ['boss', .06], p: ['boss', .03] },
+    { id: 'coat', c: 'x', lv: 4, name: '一件大衣三隻企鵝', say: '我們是一個正常的大人', b: ['ad', .07], p: ['acnt', 1] },
+    { id: 'beast', c: 'y', lv: 4, name: '把巨獸穿回家', say: '牠只是睡著了，大概', b: ['boss', .07], p: ['bone', .03] },
+    { id: 'feast', c: 'z', lv: 4, name: '滿漢全席', say: '主菜是我本人', b: ['rich', .05], p: ['rich', .025] },
+    { id: 'mascot', c: '0', lv: 4, name: '企鵝玩偶裝', say: '裡面真的是企鵝', b: ['all', .04], p: ['all', .02] },
+    { id: 'all', c: '1', lv: 4, name: '我全都要', say: '通通穿上，誰都不讓', b: ['all', .06], p: ['all', .02], hide: '等你什麼都有了，再來找我' },
   ];
   const by = {}, ch = {}; LIST.forEach((o, i) => { o.i = i; o.k = NEED[o.id][0]; o.n = NEED[o.id][1]; o.h = NEED[o.id][2]; by[o.id] = o; ch[o.c] = o; });
-  const p1 = v => '+' + +(v * 100).toFixed(1) + '%';
+  const n2 = v => +v.toFixed(2), pc = v => +(v * 100).toFixed(1) + '%', p1 = v => '+' + pc(v);
   /* 加成怎麼說 */
   const BON = {
-    gift: ['每 60 秒掉一份禮物', v => `等於 ${v} 秒的收入`, 'coin'], meat: ['提高肉價', p1, 'meat'], wspd: ['提高工人速度', p1, 'skate'], lure: ['客人買更多', p1, 'shop'], aspd: ['提高攻擊速度', p1, 'speed'], crit: ['提高爆擊機率', p1, 'eye'], coin: ['提高銀魚幣收入', p1, 'coin'], heal: ['愛心回復更快', p1, 'heart'],
-    spike: ['被打到時反刺巨獸', v => `等於你砍 ${v} 下`, 'spike'], keep: ['被打到時少掉肉', v => '-' + v * 100 + '%', 'bag'], sup: ['補給變便宜', v => '-' + v * 100 + '%', 'barrel'], gong: ['敲鑼加速更久', v => `+${v} 秒`, 'gong'], spd: ['提高移動速度', p1, 'boot'], php: ['多一顆愛心', v => `+${v}`, 'heart'], cost: ['升級變便宜', v => '-' + v * 100 + '%', 'up'], off: ['提高離線收成', p1, 'moon'],
-    pd: ['提高你的攻擊力', p1, 'cleaver'], ad: ['提高隊員攻擊力', p1, 'recruit'], rage: ['大招更久', v => `+${v} 秒`, 'fire'], mag: ['擴大吸肉範圍', p1, 'magnet'], chip: ['破冰甲更快', p1, 'shield'], boss: ['打獸王更痛', p1, 'cleaver'], rich: ['提高肉價和銀魚幣', p1, 'coin'], all: ['提高攻擊、肉價、銀魚幣', p1, 'star'],
+    gift: ['每 60 秒掉一份禮物', v => `等於 ${n2(v)} 秒的收入`, 'coin'], meat: ['提高肉價', p1, 'meat'], wspd: ['提高工人速度', p1, 'skate'], lure: ['客人買更多', p1, 'shop'], aspd: ['提高攻擊速度', p1, 'speed'], crit: ['提高爆擊機率', p1, 'eye'], coin: ['提高銀魚幣收入', p1, 'coin'], heal: ['愛心回復更快', p1, 'heart'],
+    spike: ['被打到時反刺巨獸', v => `等於你砍 ${n2(v)} 下`, 'spike'], keep: ['被打到時少掉肉', v => '-' + pc(v), 'bag'], sup: ['補給變便宜', v => '-' + pc(v), 'barrel'], gong: ['敲鑼加速更久', v => `+${n2(v)} 秒`, 'gong'], spd: ['提高移動速度', p1, 'boot'], php: ['多一顆愛心', v => `+${Math.round(v)}`, 'heart'], cost: ['升級變便宜', v => '-' + pc(v), 'up'], off: ['提高離線收成', p1, 'moon'],
+    pd: ['提高你的攻擊力', p1, 'cleaver'], ad: ['提高隊員攻擊力', p1, 'recruit'], rage: ['大招更久', v => `+${n2(v)} 秒`, 'fire'], mag: ['擴大吸肉範圍', p1, 'magnet'], chip: ['破冰甲更快', p1, 'shield'], boss: ['打獸王更痛', p1, 'cleaver'], rich: ['提高肉價和銀魚幣', p1, 'coin'],
+    xgift: ['打倒獸王多一份禮物', v => `等於 ${n2(v)} 秒的收入`, 'coin'], auto: ['提高自動機器傷害', p1, 'mgat'], hare: ['金毛雪兔更常來', p1, 'coin'], fish: ['釣魚更快', p1, 'fish0'], wood: ['提高木材收入', p1, 'log'], ahp: ['提高隊員血量', p1, 'heart'], safe: ['被打到後無敵更久', v => `+${n2(v)} 秒`, 'shield'], supcd: ['補給等待更短', v => '-' + pc(v), 'barrel'], gcd: ['敲鑼等待更短', v => `-${n2(v)} 秒`, 'gong'],
+    move: ['搬營地多拿獸骨', p1, 'camp'], need: ['大招少砍幾下就能放', v => `-${v} 下`, 'fire'], brk: ['破冰甲後多痛一陣子', v => `+${n2(v)} 秒`, 'shield'], acnt: ['多一個隊員名額', v => `+${v}`, 'recruit'], bone: ['獸王更常掉獸骨', p1, 'bone'], all: ['提高攻擊、肉價、銀魚幣', p1, 'star'],
   };
-  const bonT = o => { const q = BON[o.b[0]]; return [q[0], q[1](o.b[1]), q[2]]; };
+  const say = (k, v) => { const q = BON[k]; return [q[0], q[1](v), q[2]]; };
+  const bonT = (o, S) => say(o.b[0], o.b[1] * (S ? mul(S) : 1)), perT = o => o.p ? say(o.p[0], o.p[1]) : '';
+  /* 永久提升加總；all、rich 拆開來算，玩家看到的就是真的多多少 */
+  const PARTS = { all: ['pd', 'ad', 'meat', 'coin'], rich: ['meat', 'coin'] };
+  const perSum = S => { const B = {}; for (const o of LIST) if (o.p && has(S, o.id)) for (const k of PARTS[o.p[0]] || [o.p[0]]) B[k] = (B[k] || 0) + o.p[1]; return B; };
+  const perList = S => { const B = perSum(S); return ['pd', 'ad', 'meat', 'coin', 'wood', 'boss', 'crit', 'auto', 'ahp', 'acnt', 'lure', 'xgift', 'hare', 'fish', 'spd', 'wspd', 'mag', 'supcd', 'gcd', 'need', 'safe', 'brk', 'bone', 'move', 'off'].filter(k => B[k]).map(k => [k, ...say(k, B[k])]); };
 
   /* ================= 規則 ================= */
   const own = S => S.s.fit.o.length, has = (S, id) => S.s.fit.o.includes(by[id].c), look = S => { const o = by[S.s.fit && S.s.fit.w]; return o && has(S, o.id) ? o : null; };
-  const slots = S => own(S) >= GOALS[1][0] ? 2 : 1, worn = S => (S.s.fit.b || []).filter(id => by[id] && has(S, id)).slice(0, slots(S));
+  const mul = S => own(S) >= GOALS[1][0] ? UP : 1, worn = S => { const o = look(S); return o ? [o.id] : []; };
   const val = (S, o) => KIND[o.k].v(S), prog = (S, o) => clamp(val(S, o) / o.n, 0, 1);
   /* 玩家看得到的條件：隱藏的只給提示，做到四分之一以後才寫明 */
   const secret = (S, o) => !!o.hide && !has(S, o.id) && prog(S, o) < .25;
@@ -92,16 +100,22 @@ const OUTFIT = (() => {
   });
   wrap(Sim, 'migrate', function (o, a) { this._fitK = this.s.fit; const r = o.apply(this, a); this._fitK = null; return r; });
   wrap(Sim, 'recalc', function (o, a) {
-    o.apply(this, a); const f = this.s && this.s.fit; if (!f) return; const st = this.st, n = own(this) * EACH, B = {}; for (const id of worn(this)) { const [k, v] = by[id].b; B[k] = (B[k] || 0) + v; } this.fb = B; const g = k => B[k] || 0, al = n + g('all');
-    st.pd *= 1 + al + g('pd'); st.ad *= 1 + al + g('ad'); st.meatMul *= 1 + al + g('meat') + g('rich'); st.coinMul *= 1 + al + g('coin') + g('rich'); st.wspd *= 1 + g('wspd'); st.lure *= 1 + g('lure'); st.aspd *= 1 + g('aspd'); st.crit += g('crit'); st.spd *= 1 + g('spd'); st.php += g('php'); st.mag *= 1 + g('mag'); st.rageT += g('rage'); st.gongt += g('gong');
+    o.apply(this, a); const f = this.s && this.s.fit; if (!f) return; const st = this.st, B = this.fitOff ? {} : perSum(this), W = look(this); if (W) for (const k of PARTS[W.b[0]] || [W.b[0]]) B[k] = (B[k] || 0) + W.b[1] * mul(this); this.fb = B; const g = k => B[k] || 0;
+    st.pd *= 1 + g('pd'); st.ad *= 1 + g('ad'); st.meatMul *= 1 + g('meat'); st.coinMul *= 1 + g('coin'); st.wspd *= 1 + g('wspd'); st.lure *= 1 + g('lure'); st.aspd *= 1 + g('aspd'); st.crit += g('crit'); st.spd *= 1 + g('spd'); st.php += Math.round(g('php')); st.mag *= 1 + g('mag'); st.rageT += g('rage'); st.gongt += g('gong');
+    st.woodMul *= 1 + g('wood'); st.ahp *= 1 + g('ahp'); st.gongC -= g('gcd'); st.acnt += g('acnt'); st.boneP += g('bone');
   });
   wrap(Sim, 'cost', function (o, a) { const c = o.apply(this, a), v = this.fb && this.fb.cost; return v ? Math.ceil(c * (1 - v)) : c; });
   wrap(Sim, 'supCost', function (o, a) { const c = o.apply(this, a), v = this.fb && this.fb.sup; return v ? Math.ceil(c * (1 - v)) : c; });
   wrap(Sim, 'offline', function (o, a) { const r = o.apply(this, a), v = this.fb && this.fb.off; if (r && v) for (const k of ['m', 'c', 'w']) if (r[k]) r[k] = Math.floor(r[k] * (1 + v)); if (r && r.c) add(this, 'c', r.c); return r; });
-  wrap(Sim, 'chip', function (o, a) { const v = this.fb && this.fb.chip; if (v) a[0] *= 1 + v; return o.apply(this, a); });
+  wrap(Sim, 'chip', function (o, a) { const b = this.b, B = this.fb || {}, on = b.sh > 0; if (B.chip) a[0] *= 1 + B.chip; const r = o.apply(this, a); if (B.brk && on && b.sh <= 0 && b.brk > 0) { b.brk += B.brk; b.cd = Math.max(b.cd, b.brk + .2); } return r; });
+  wrap(Sim, 'wneed2', function (o, a) { return Math.max(3, o.apply(this, a) - ((this.fb && this.fb.need) || 0)); });
+  wrap(Sim, 'boneGain', function (o, a) { const r = o.apply(this, a), v = this.fb && this.fb.move; return r && v ? Math.ceil(r * (1 + v)) : r; });
+  wrap(Sim, 'stepFish', function (o, a) { const v = this.fb && this.fb.fish; if (v) a[0] *= 1 + v; return o.apply(this, a); });
+  wrap(Sim, 'stepHare', function (o, a) { const v = this.fb && this.fb.hare; if (v && !this.hare) this.hareT -= a[0] * v; return o.apply(this, a); });
+  if (typeof AUTO !== 'undefined' && AUTO.unit) { const u = AUTO.unit; AUTO.unit = S => u.call(AUTO, S) * (1 + ((S.fb && S.fb.auto) || 0)); }
   wrap(Sim, 'hurt', function (o, a) { const v = this.fb && this.fb.boss; if (v && this.b.info.boss) a[0] *= 1 + v; if (a[3] === 0) this.fHit = (this.fHit || 0) + 1; return o.apply(this, a); });
   const soft = function (o, a) { const p = this.p, v = this.fb && this.fb.keep, k = v ? p.stack.splice(0, Math.floor(p.stack.length * v)) : null; const r = o.apply(this, a); if (k) p.stack = k.concat(p.stack); return r; };
-  wrap(Sim, 'hitPlayer', function (o, a) { this.fOw = 1; add(this, 'hu'); const r = soft.call(this, o, a), v = this.fb && this.fb.spike; if (v && this.b.st === 'on') { this.ev('fitSpike', this.p); this.hurt(this.st.pd * v, this.p.x, this.p.z, 0); } return r; });
+  wrap(Sim, 'hitPlayer', function (o, a) { this.fOw = 1; add(this, 'hu'); const r = soft.call(this, o, a), v = this.fb && this.fb.spike; if (v && this.b.st === 'on') { this.ev('fitSpike', this.p); this.hurt(this.st.pd * v, this.p.x, this.p.z, 0); } if (this.fb && this.fb.safe) this.p.safe += this.fb.safe; return r; });
   wrap(Sim, 'gainM', function (o, a) { add(this, 'm', a[0]); return o.apply(this, a); });
   wrap(Sim, 'gainC', function (o, a) { add(this, 'c', a[0]); return o.apply(this, a); }); wrap(Sim, 'gift', function (o, a) { add(this, 'c', a[0]); return o.apply(this, a); });
   wrap(Sim, 'chopTree', function (o, a) { const h = a[0].hp, r = o.apply(this, a); if (a[1] === this.p && h > 0 && a[0].hp <= 0) add(this, 'tr'); return r; });
@@ -109,8 +123,9 @@ const OUTFIT = (() => {
   wrap(Sim, 'tally', function (o, a) {
     const [e, d] = a; o.apply(this, a); const f = this.s && this.s.fit; if (!f) return; const k = EVK[e]; if (k) add(this, k); else if (e === 'build' && d && d.step === 'l') add(this, 'up'); else if (e === 'quest' && d) { add(this, 'c', d.c || 0); add(this, 'm', d.m || 0); }
     if (e === 'beastIn' || e === 'beastNow') { this.fOw = 0; this.fHit = 0; this.fOn = 0; this.fAll = 0; } // 無傷要整場在場、真的有打：不能躲在營地裡等
-    if (e === 'kill') { if (d.boss) { add(this, 'bk'); if (!this.fOw && this.fHit >= 5 && this.fOn > this.fAll * .6) { add(this, 'nh'); this.ev('fitClean', d); } } }
+    if (e === 'kill') { if (d.boss) { add(this, 'bk'); if (this.fb && this.fb.xgift) present(this, this.fb.xgift); if (!this.fOw && this.fHit >= 5 && this.fOn > this.fAll * .6) { add(this, 'nh'); this.ev('fitClean', d); } } }
   });
+  const present = (S, v) => { const p = S.p, c = S.s.pads.street || S.s.pads.market ? Math.ceil(Math.max(5, S.s.rate.c * v)) : 0, m = c ? 0 : Math.ceil(Math.max(5, S.s.rate.m * v)); if (c) S.gift(c); S.s.meat += m; S.ev('fitGift', { c, m, x: p.x, z: p.z }); };
   /* 現在該不該解鎖，一秒看一次 */
   const check = S => {
     const s = S.s, f = s.fit, d = day(); if (f.d !== d) { f.d = d; add(S, 'dy'); } if (s.pot > (f.c.po || 0)) f.c.po = s.pot; { let n = 0; for (const p of PADS) if (s.pads[p.id]) n++; for (const q of s.shop) n += q.o; if (n > (f.c.bd || 0)) f.c.bd = n; }
@@ -123,14 +138,12 @@ const OUTFIT = (() => {
     if (this.b.st === 'on') { this.fAll += dt; if (this.region(p.x, p.z) === 0) this.fOn += this.fSafe ? 0 : dt; }
     const still = Math.abs(p.vx) + Math.abs(p.vz) < .05 && !p.near && this.region(p.x, p.z) !== 0; this.fI = still ? this.fI + dt : 0; if (this.fI > 20 && this.fI > (f.c.id || 0)) f.c.id = Math.floor(this.fI);
     if (B.heal && p.hp < this.st.php) p.rg -= dt * B.heal * (this.region(p.x, p.z) ? 3 : 1);
-    if (B.gift) { this.fG -= dt; if (this.fG <= 0) { this.fG = 60; const c = this.s.pads.street || this.s.pads.market ? Math.ceil(Math.max(5, this.s.rate.c * B.gift)) : 0, m = c ? 0 : Math.ceil(Math.max(5, this.s.rate.m * B.gift)); if (c) this.gift(c); this.s.meat += m; this.ev('fitGift', { c, m, x: p.x, z: p.z }); } }
+    if (B.gift) { this.fG -= dt; if (this.fG <= 0) { this.fG = 60; present(this, B.gift); } }
+    if (B.supcd) for (const k in this.supCd) if (this.supCd[k] > 0) this.supCd[k] = Math.max(0, this.supCd[k] - dt * B.supcd / (1 - B.supcd));
     this.fT -= dt; if (this.fT <= 0) { this.fT = 1; check(this); }
   });
-  /* 穿上：外型換過去；加成原本跟著外型的話也一起換 */
-  const wear = (S, id) => { const f = S.s.fit; if (id && !has(S, id)) return false; const follow = !f.b.length || f.b[0] === f.w; f.w = id || ''; if (follow && id) f.b = [id, ...f.b.slice(1).filter(k => k !== id)]; S.recalc(); S.ev('fitWear', id); return true; };
-  /* 帶加成：再按一次拿掉；滿了就換掉最舊的 */
-  const carry = (S, id) => { const f = S.s.fit; if (!has(S, id)) return false; if (f.b.includes(id)) f.b = f.b.filter(k => k !== id); else { f.b.push(id); while (f.b.length > slots(S)) f.b.shift(); } S.recalc(); return true; };
-  return { NEED, EACH, GOALS, KIND, LIST, by, ch, BON, bonT, own, has, look, slots, worn, val, prog, secret, spent, wrap, check, wear, carry, M: {} };
+  const wear = (S, id) => { const f = S.s.fit; if (id && !has(S, id)) return false; f.w = id || ''; f.b = id ? [id] : []; S.recalc(); S.ev('fitWear', id); return true; };
+  return { NEED, UP, GOALS, KIND, LIST, by, ch, BON, bonT, perT, perSum, perList, mul, own, has, look, worn, val, prog, secret, spent, wrap, check, wear, M: {} };
 })();
 
 /* ================= 造型：全部用程式捏，用到才捏 ================= */
@@ -533,7 +546,7 @@ if (typeof View !== 'undefined') (() => {
   O.wrap(View, 'peng', function (orig, a) {
     const [x, y, z, rot, o] = a, S = this.sim; if (!S.s.fit) return orig.apply(this, a);
     if (!o.coat) { // 集滿 20 套，隊員戴上同款
-      const L = o.hat === 'hatHelm' && S.s.fit.g >= 4 && O.look(S), q = L && LOOK[L.id]; if (!q) return orig.apply(this, a); orig.call(this, x, y, z, rot, { ...o, hat: null }); const X = this.x, G = this.g, D = (n, r = 1, g = 1, b = 1, gl = 0) => G.draw(meshOf(this, '~' + (n.indexOf('/') < 0 ? L.id + '/' + n : n)), X, r, g, b, gl); if (typeof q.crew === 'function') q.crew(X, D); else for (const n of [].concat(q.crew)) D(n); return;
+      const L = (o.hat === 'hatHelm' || o.hat === 'cwCapt' || o.hat === 'cwScout' || o.hat === 'hatHunt' && o.held === 'gun') && S.s.fit.g >= 4 && O.look(S), q = L && LOOK[L.id]; if (!q) return orig.apply(this, a); orig.call(this, x, y, z, rot, { ...o, hat: null }); const X = this.x, G = this.g, D = (n, r = 1, g = 1, b = 1, gl = 0) => G.draw(meshOf(this, '~' + (n.indexOf('/') < 0 ? L.id + '/' + n : n)), X, r, g, b, gl); if (typeof q.crew === 'function') q.crew(X, D); else for (const n of [].concat(q.crew)) D(n); return;
     }
     const L0 = O.look(S); if (!L0 || !LOOK[L0.id]) return orig.apply(this, a);
     const L = LOOK[L0.id], p = S.p, X = this.x, G = this.g, V = this, t = this.t, o2 = { ...o }; let y2 = y, r2 = rot, win = 0;
@@ -615,8 +628,9 @@ if (typeof Hud !== 'undefined') (() => {
   W(Hud, 'update', function (o, a) {
     o.apply(this, a); const S = this.sim, p = S.p, f = S.s.fit; if (!f) return; const dt = a[0], on = isM(this); S.fSafe = on; if (on) { p.stun = Math.max(p.stun, .15); p.safe = Math.max(p.safe || 0, .6); }
     this.view.fitStage = on ? this.fitSt || (this.fitSt = { a: 0, rot: 0 }) : null;
+    if (!f.pv && !this.modal && !this.panel && S.time > 6 && !(f.q && f.q.length)) { f.pv = 1; if (O.own(S)) { f.n = f.n || f.o[f.o.length - 1]; this.toast('每套造型多了永久提升，不用穿也有效', 'fit'); } }
     /* 解鎖畫面：獸王在場不跳；在前線要等這隻打完，最多等 25 秒 */
-    if ((f.q && f.q.length || f.gq && f.gq.length) && !this.modal && !this.panel && !this.title && !(this.nwq && this.nwq.length) && !(this.dn) && S.s.seen.move && !bossOn(S)) { this.fitW = (this.fitW || 0) + dt; if (this.fitW > (S.region(p.x, p.z) !== 0 || S.b.st === 'dead' ? .8 : 25)) { this.fitW = 0; const q = (f.q || []).slice(), g = (f.gq || []).slice(); f.q = f.gq = null; if (q.length) { f.n = (f.n || '') + q.map(k => O.by[k].c).join(''); const big = q.slice().sort((x, y) => O.by[y].lv - O.by[x].lv)[0]; this.modal = { k: 'fitNew', q, g, id: big, t: this.t }; this.fitSt = { a: 0, rot: 0, win: this.view.t + .1 }; this.act('fitShow'); } else for (const i of g) this.toast('集滿 ' + O.GOALS[i][0] + ' 套：' + O.GOALS[i][2], O.GOALS[i][3]); } }
+    if ((f.q && f.q.length || f.gq && f.gq.length) && this.calm && !this.modal && !this.panel && !this.title && !(this.nwq && this.nwq.length) && !(this.dn) && S.s.seen.move && !bossOn(S)) { this.fitW = (this.fitW || 0) + dt; if (this.fitW > (S.region(p.x, p.z) !== 0 || S.b.st === 'dead' ? .8 : 25)) { this.fitW = 0; const q = (f.q || []).slice(), g = (f.gq || []).slice(); f.q = f.gq = null; if (q.length) { f.n = (f.n || '') + q.map(k => O.by[k].c).join(''); const big = q.slice().sort((x, y) => O.by[y].lv - O.by[x].lv)[0]; this.modal = { k: 'fitNew', q, g, id: big, t: this.t }; this.fitSt = { a: 0, rot: 0, win: this.view.t + .1 }; this.act('fitShow'); } else for (const i of g) this.toast('集滿 ' + O.GOALS[i][0] + ' 套：' + O.GOALS[i][2], O.GOALS[i][3]); } }
   });
   W(Hud, 'move', function (o, a) {
     const d = this.dn; if (!d || !isM(this)) return o.apply(this, a); const [x, y] = a, dx = x - (d.lx === undefined ? d.x : d.lx); d.lx = x; d.moved = Math.max(d.moved, Math.hypot(x - d.x, y - d.y)); if (d.moved > 8) { this.hold = this.press = null; const R = this.fitR; if (R && d.x >= R[0] && d.x <= R[0] + R[2] && d.y >= R[1] && d.y <= R[1] + R[3]) this.fitSc = clamp((d.fs === undefined ? d.fs = this.fitSc : d.fs) - (y - d.y), 0, this.fitMx || 0); else if (this.fitSt) { this.fitSt.drag = true; this.fitSt.rot += dx * .012; } }
@@ -631,7 +645,7 @@ if (typeof Hud !== 'undefined') (() => {
   /* ---- 入口：右上，隊員人數下面 ---- */
   O.btnAt = (H, w) => { if (typeof MM !== 'undefined' && (H.sim.s.pads.store || H.sim.s.kills)) { const R = MM.spot(H, w, H.h); return [H.h < 560 ? R.x + 22 : R.x + R.w - 22, R.y + R.h + 32]; } /* 小地圖下面 */ const s = H.sim.s, cl = H.cloud, x0 = w >= 820 ? 16 : 10, y1 = (H.hits.find(q => q.w === 52 && q.h === 52) || { y: H.safe.t + 60 }).y + 8, tag = H.home === false || H.hits.some(q => q.id === 'cl' || q.id === 'bk' || q.id === 'mv'); if (H.h < 560) return [w - x0 - 132, y1 + 20]; /* 橫放的手機右邊放不下，移到齒輪左邊 */ return [w - x0 - 23, y1 + (s.pads.table ? 80 : 49) + (tag ? 40 : 0) + 22]; };
   const entry = (H, c, w) => {
-    const S = H.sim, f = S.s.fit; if (!f || !(S.s.pads.table || f.o)) return; const [x, y] = O.btnAt(H, w), r = H.press === 'fit' ? 20 : 22, L = O.look(S), q = L && thumb(H, L.id); c.fillStyle = 'rgba(53,47,99,.35)'; c.beginPath(); c.arc(x, y + 3, r, 0, 7); c.fill(); c.fillStyle = '#e9dcff'; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); if (q) c.drawImage(q, x - 18, y - 19, 36, 36); else H.I(c, 'fit', x, y - 1, 33); H.T(c, '造型', x, y + 25, 13, '#fff', 'center', 900, [INK, 4]);
+    const S = H.sim, f = S.s.fit; if (O.hide || !f || !(S.s.pads.table || f.o)) return; const [x, y] = O.btnAt(H, w), r = H.press === 'fit' ? 20 : 22, L = O.look(S), q = L && thumb(H, L.id); c.fillStyle = 'rgba(53,47,99,.35)'; c.beginPath(); c.arc(x, y + 3, r, 0, 7); c.fill(); c.fillStyle = '#e9dcff'; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); if (q) c.drawImage(q, x - 18, y - 19, 36, 36); else H.I(c, 'fit', x, y - 1, 33); H.T(c, '造型', x, y + 25, 13, '#fff', 'center', 900, [INK, 4]);
     if (f.n || (f.q && f.q.length)) { c.fillStyle = CORAL; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(x + 16, y - 16, 6.5, 0, 7); c.fill(); c.stroke(); } H.hit(x - 28, y - 26, 56, 60, () => open(H, f.n ? O.ch[f.n[f.n.length - 1]].id : undefined), { id: 'fit' });
   };
 
@@ -643,18 +657,20 @@ if (typeof Hud !== 'undefined') (() => {
   };
   const chipT = (H, c, s, x, y, col, tc = '#fff') => { H.font(c, 12.5, 900); const w = c.measureText(s).width + 14; c.fillStyle = col; rr(c, x, y - 10, w, 20, 10); c.fill(); H.T(c, s, x + w / 2, y + .5, 12.5, tc, 'center', 900); return w; };
 
+  /* 兩種提升：穿著時（黃）、永久（綠）。on＝已經拿到 */
+  const two = (H, c, x, y, w, o, on) => {
+    const S = H.sim; [['穿著時', O.bonT(o, S), on && S.s.fit.w === o.id, '#ffe39a', '#8a5a00'], ['永久', O.perT(o), on, '#bfeedd', '#0f6b5f']].forEach(([t, b, live, bg, fg], i) => { const Y = y + i * 32; c.fillStyle = live ? bg : '#f1ebfa'; rr(c, x, Y, w, 29, 10); c.fill(); H.T(c, t, x + 31, Y + 15, 13.5, live ? fg : SUBC, 'center', 900); H.I(c, b[2], x + 73, Y + 14.5, 23); H.font(c, 15, 900); const vw = Math.min(w * .45, c.measureText(b[1]).width); H.fit(c, b[0], x + 89, Y + 15, 14.5, INK, 'left', 800, w - 104 - vw); H.fit(c, b[1], x + w - 10, Y + 15, 15, live ? fg : '#15877a', 'right', 900, w * .45); });
+  };
   /* ---- 選到那套的說明卡 ---- */
   const card = (H, c, x, y, w, o) => {
     const S = H.sim, f = S.s.fit; if (!o) { H.I(c, 'cleaver', x + 18, y + 20, 30); H.T(c, '原本的樣子，最習慣', x + 40, y + 21, 17, INK, 'left', 900); if (f.w) H.btn(c, x, y + 58, w, 44, '穿回廚師服', true, () => put(H, ''), { size: 18, id: 'fput' }); else H.btn(c, x, y + 58, w, 44, '穿著中', false, null, { size: 18 }); return; }
-    const own = O.has(S, o.id), B = O.bonT(o), K = O.KIND[o.k];
+    const own = O.has(S, o.id), K = O.KIND[o.k];
     if (own) {
-      const cw = O.worn(S).includes(o.id), n = O.slots(S); H.I(c, B[2], x + 18, y + 19, 32); H.T(c, B[0], x + 42, y + 11, 16, INK, 'left', 900); H.fit(c, B[1], x + 42, y + 31, 16, '#15877a', 'left', 900, w - 50); const b1 = Math.round(w * .5) - 5;
-      if (f.w === o.id) H.btn(c, x, y + 50, b1, 44, '脫掉', true, () => put(H, ''), { size: 17, id: 'fput', col: '#8d83c9', sh: '#6a619e' }); else H.btn(c, x, y + 50, b1, 44, '穿上', true, () => put(H, o.id), { size: 19, id: 'fput' });
-      H.btn(c, x + b1 + 10, y + 50, w - b1 - 10, 44, cw ? '加成生效中' : '改帶這個加成', true, () => { O.carry(S, o.id); H.act('tap'); }, { size: 16, id: 'fcar', col: cw ? '#ffe9ac' : '#fff', sh: cw ? '#e2b84a' : '#cfc6ea', tc: INK, icon: cw ? 'star' : undefined }); H.fit(c, '外型和加成可以分開選，加成最多帶 ' + n + ' 種', x + w / 2, y + 113, 13, SUBC, 'center', 700, w); return;
+      two(H, c, x, y - 4, w, o, 1); if (f.w === o.id) H.btn(c, x, y + 66, w, 46, '脫掉', true, () => put(H, ''), { size: 18, id: 'fput', col: '#8d83c9', sh: '#6a619e' }); else H.btn(c, x, y + 66, w, 46, '穿上', true, () => put(H, o.id), { size: 20, id: 'fput' }); return;
     }
-    if (O.secret(S, o)) { H.T(c, '隱藏條件', x, y + 12, 14, '#a45be8', 'left', 900); H.fit(c, o.hide, x, y + 38, 17, INK, 'left', 900, w); H.fit(c, '做到一部分，條件就會寫出來', x, y + 66, 13.5, SUBC, 'left', 700, w); return; }
-    const v = O.val(S, o), g = O.prog(S, o); H.fit(c, K.t(o.n), x, y + 12, 18, INK, 'left', 900, w); bar(c, x, y + 30, w, 16, g, LC[o.lv]); H.T(c, num(o, v) + ' / ' + num(o, o.n), x, y + 62, 14.5, INK, 'left', 900); H.T(c, pct(g), x + w, y + 62, 14.5, LC[o.lv], 'right', 900);
-    H.I(c, B[2], x + 13, y + 88, 25); H.fit(c, '拿到後：' + B[0] + ' ' + B[1], x + 30, y + 89, 14.5, '#15877a', 'left', 800, w - 32); if (f.old && K.nw) H.fit(c, '以前沒有記這一項，從這次更新開始算', x, y + 112, 13, SUBC, 'left', 700, w);
+    if (O.secret(S, o)) { H.T(c, '隱藏條件', x, y + 8, 14, '#a45be8', 'left', 900); H.fit(c, o.hide, x, y + 32, 17, INK, 'left', 900, w); two(H, c, x, y + 58, w, o, 0); return; }
+    const v = O.val(S, o), g = O.prog(S, o); H.fit(c, K.t(o.n), x, y + 8, 18, INK, 'left', 900, w); bar(c, x, y + 22, w, 13, g, LC[o.lv]); H.T(c, num(o, v) + ' / ' + num(o, o.n), x, y + 48, 14, INK, 'left', 900); H.T(c, pct(g), x + w, y + 48, 14, LC[o.lv], 'right', 900); if (f.old && K.nw) H.fit(c, '從更新後開始算', x + w / 2, y + 48, 12.5, SUBC, 'center', 700, w * .4);
+    two(H, c, x, y + 62, w, o, 0);
   };
 
   /* ---- 衣帽間 ---- */
@@ -662,12 +678,18 @@ if (typeof Hud !== 'undefined') (() => {
     const S = H.sim, f = S.s.fit, id = o ? o.id : '', own = !o || O.has(S, id), sel = (H.fitId || '') === id, wearing = (f.w || '') === id; c.fillStyle = sel ? '#ffeab8' : own ? '#fff' : '#efe8f7'; rr(c, x, y, w, h, 14); c.fill(); if (sel) { c.strokeStyle = SUN; c.lineWidth = 3.5; c.stroke(); }
     const z = Math.min(w - 10, h - 30), q = thumb(H, id, !own); if (q) c.drawImage(q, x + (w - z) / 2, y + 4, z, z); const sec = o && O.secret(S, o); if (sec) H.T(c, '?', x + w / 2, y + 4 + z * .56, z * .5, '#fff', 'center', 900);
     if (own) H.fit(c, o ? o.name : '廚師服', x + w / 2, y + h - 13, 13.5, INK, 'center', 900, w - 8); else if (sec) H.T(c, '隱藏', x + w / 2, y + h - 13, 13, SUBC, 'center', 800); else { const g = O.prog(S, o); bar(c, x + 8, y + h - 18, w - 16, 9, g, LC[o.lv], '#d5cbe9'); }
-    if (wearing) { c.fillStyle = TEAL; rr(c, x + w - 40, y + 4, 36, 19, 9.5); c.fill(); H.T(c, '穿著', x + w - 22, y + 14, 12.5, '#fff', 'center', 900); } if (o && O.worn(S).includes(id)) H.I(c, 'star', x + 13, y + 14, 21); if (o && (f.n || '').includes(o.c)) { c.fillStyle = CORAL; c.beginPath(); c.arc(x + w - 9, y + (wearing ? 32 : 11), 5.5, 0, 7); c.fill(); }
+    if (wearing) { c.fillStyle = TEAL; rr(c, x + w - 40, y + 4, 36, 19, 9.5); c.fill(); H.T(c, '穿著', x + w - 22, y + 14, 12.5, '#fff', 'center', 900); } if (o && (f.n || '').includes(o.c)) { c.fillStyle = CORAL; c.beginPath(); c.arc(x + w - 9, y + (wearing ? 32 : 11), 5.5, 0, 7); c.fill(); }
     if (vis) H.hit(x, y, w, h, () => { H.fitId = id; if (H.fitSt) { H.fitSt.a = 0; H.fitSt.rot = 0; } if (o && f.n) f.n = f.n.replace(o.c, ''); H.act('tap'); }, { id: 'f' + id });
   };
+  const SHT = { pd: '你的攻擊', ad: '隊員攻擊', meat: '肉價', coin: '銀魚幣', wood: '木材', boss: '打獸王', crit: '爆擊機率', auto: '機器傷害', ahp: '隊員血量', acnt: '隊員名額', lure: '客人買更多', xgift: '獸王禮物', hare: '雪兔更常來', fish: '釣魚速度', spd: '走路速度', wspd: '工人速度', mag: '吸肉範圍', supcd: '補給等待', gcd: '敲鑼等待', need: '大招少砍', safe: '被打後無敵', brk: '破甲時間', bone: '掉獸骨機率', move: '搬營地獸骨', off: '離線收成' };
   const list = (H, c, x, y0, w, y1, y2) => { // 可以捲動的部分；回傳總高
     const S = H.sim, n = O.own(S), vis = (y, h) => y + h > y1 && y < y2, see = (y, h) => y + h / 2 > y1 && y + h / 2 < y2; let y = y0; const cols = Math.max(4, Math.floor(w / 104)), gp = 8, cw = (w - gp * (cols - 1)) / cols, ch = cw * .92 + 24;
-    if (vis(y, 60)) { const L = O.worn(S).map(k => { const b = O.bonT(O.by[k]); return b[0] + ' ' + b[1]; }); c.fillStyle = '#f3eefc'; rr(c, x, y, w, 54, 14); c.fill(); H.I(c, 'star', x + 20, y + 17, 23); H.fit(c, L.length ? L.join('、') : '還沒帶加成', x + 36, y + 17, 14.5, INK, 'left', 800, w - 46); H.I(c, 'fit', x + 20, y + 39, 23); H.fit(c, '收集 ' + n + ' 套：攻擊、肉價、銀魚幣各 +' + +(n * O.EACH * 100).toFixed(1) + '%', x + 36, y + 39, 14.5, INK, 'left', 800, w - 46); } y += 66;
+    { /* 永久提升的總和：一格一種，太多先收起來 */
+      const P = O.perList(S), pc = Math.max(2, Math.floor(w / 165)), pw = (w - 16 - (pc - 1) * 6) / pc, all = H.fitAll || P.length <= pc * 4, sh = all ? P : P.slice(0, pc * 3), ph = P.length ? 38 + Math.ceil(sh.length / pc) * 32 + (P.length > pc * 4 ? 32 : 4) : 62;
+      if (vis(y, ph)) { c.fillStyle = '#e2f6ee'; rr(c, x, y, w, ph, 14); c.fill(); H.T(c, '永久提升', x + 12, y + 19, 16, '#0f6b5f', 'left', 900); H.fit(c, '收集 ' + n + ' 套，不用穿就有效', x + w - 12, y + 19, 13, SUBC, 'right', 700, w - 100); if (!P.length) H.fit(c, '拿到第一套就開始累積，搬營地也帶著走', x + 12, y + 43, 14, INK, 'left', 800, w - 24);
+        sh.forEach((q, i) => { const X = x + 8 + (i % pc) * (pw + 6), Y = y + 36 + Math.floor(i / pc) * 32; c.fillStyle = '#fff'; rr(c, X, Y, pw, 28, 9); c.fill(); H.I(c, q[3], X + 15, Y + 14, 21); H.font(c, 14, 900); const vw = Math.min(pw * .5, c.measureText(q[0] === 'xgift' ? q[2].slice(3, -3) : q[2]).width), vt = q[0] === 'xgift' ? q[2].slice(3, -3) : q[2]; H.fit(c, SHT[q[0]] || q[1], X + 28, Y + 14.5, 13, INK, 'left', 800, pw - 40 - vw); H.fit(c, vt, X + pw - 7, Y + 14.5, 14, '#15877a', 'right', 900, pw * .5); });
+        if (P.length > pc * 4) { const Y = y + ph - 30; H.T(c, all ? '收起來' : '看全部 ' + P.length + ' 種', x + w / 2, Y + 13, 14, '#0f6b5f', 'center', 900); if (see(Y, 26)) H.hit(x, Y - 4, w, 34, () => { H.fitAll = !H.fitAll; H.act('tap'); }, { id: 'fall' }); } } y += ph + 12;
+    }
     const NR = near(S); if (NR.length) { H.T(c, '就快拿到', x + 2, y + 10, 17, INK, 'left', 900); y += 26; const nc = w > 620 ? 3 : 1, nw = (w - gp * (nc - 1)) / nc; NR.forEach((o, i) => { const X = x + (i % nc) * (nw + gp), Y = y + Math.floor(i / nc) * 66; if (!vis(Y, 60)) return; const g = O.prog(S, o); c.fillStyle = H.fitId === o.id ? '#ffeab8' : '#fff'; rr(c, X, Y, nw, 59, 14); c.fill(); if (H.fitId === o.id) { c.strokeStyle = SUN; c.lineWidth = 3; c.stroke(); } const q = thumb(H, o.id, true); if (q) c.drawImage(q, X + 6, Y + 4, 51, 51); H.fit(c, O.KIND[o.k].t(o.n), X + 64, Y + 16, 15, INK, 'left', 900, nw - 76); bar(c, X + 64, Y + 28, nw - 76, 9, g, LC[o.lv]); H.T(c, num(o, O.val(S, o)) + ' / ' + num(o, o.n), X + 64, Y + 48, 13, SUBC, 'left', 800); H.T(c, pct(g), X + nw - 12, Y + 48, 13, LC[o.lv], 'right', 900); if (see(Y, 59)) H.hit(X, Y, nw, 59, () => { H.fitId = o.id; if (H.fitSt) { H.fitSt.a = H.fitSt.rot = 0; } H.act('tap'); }, { id: 'n' + o.id }); }); y += Math.ceil(NR.length / nc) * 66 + 8; }
     for (let l = 1; l < 5; l++) { const A = O.LIST.filter(o => o.lv === l), k = A.filter(o => O.has(S, o.id)).length; if (l === 1) A.unshift(null); if (vis(y, 24)) { const cwid = chipT(H, c, LV[l], x, y + 11, LC[l]); H.T(c, k + ' / ' + (A.length - (l === 1 ? 1 : 0)), x + cwid + 8, y + 11.5, 14, SUBC, 'left', 800); } y += 28; A.forEach((o, i) => { const X = x + (i % cols) * (cw + gp), Y = y + Math.floor(i / cols) * (ch + gp); if (vis(Y, ch)) cell(H, c, X, Y, cw, ch, o, see(Y, ch)); }); y += Math.ceil(A.length / cols) * (ch + gp) + 8; }
     return y - y0;
@@ -678,7 +700,7 @@ if (typeof Hud !== 'undefined') (() => {
     const top = y + 112, low = h < 520, sy = wide ? h - (low ? 60 : 86) - sb : Math.round(clamp(h * .5, top + 200, 470)), ny = wide ? sy : sy - 58, R = [0, top, lw, Math.max(90, ny - top - 8)]; H.fitSt = H.fitSt || { a: 0, rot: 0 }; H.fitSt.id = o ? o.id : null; H.fitSt.dark = !own; H.fitSt.cam = { rect: [R[0] / w, R[1] / h, R[2] / w, R[3] / h], need: wide ? 3.7 : 3.3 };
     const sec = o && O.secret(S, o), nm = o ? sec ? '？？？' : o.name : '廚師服'; H.T(c, nm, lw / 2, ny + 14, 25, '#fff', 'center', 900, [INK, 6]); H.fit(c, o ? own ? '「' + o.say + '」' : LV[o.lv] : '「開飯了」', lw / 2, ny + 41, 14.5, '#e6dcff', 'center', 700, lw - 30);
     /* 米色的那塊 */
-    const cx = px + 16, cw = pw - 32, cy = wide ? st + 60 : sy; c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; if (wide) { rr(c, px + 4, st + 10, pw - 14, h - st - sb - 20, 24); c.fill(); c.stroke(); H.T(c, own ? '這套的加成' : '怎麼拿到', cx + 4, st + 38, 19, INK, 'left', 900); } else { rr(c, -2, sy, w + 4, h - sy + 40, 24); c.fill(); c.stroke(); }
+    const cx = px + 16, cw = pw - 32, cy = wide ? st + 60 : sy; c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; if (wide) { rr(c, px + 4, st + 10, pw - 14, h - st - sb - 20, 24); c.fill(); c.stroke(); H.T(c, own ? '這套的提升' : '怎麼拿到', cx + 4, st + 38, 19, INK, 'left', 900); } else { rr(c, -2, sy, w + 4, h - sy + 40, 24); c.fill(); c.stroke(); }
     const ccx = cx + (wide ? 4 : 0), ccw = cw - (wide ? 14 : 0), cyy = wide ? cy + 4 : sy + 16; card(H, c, ccx, cyy, ccw, o); const y1 = cyy + 126, y2 = h - (wide ? sb + 14 : 0); c.fillStyle = '#e8dcc9'; c.fillRect(ccx, y1 - 4, ccw, 2);
     c.save(); c.beginPath(); c.rect(px, y1, pw, y2 - y1); c.clip(); H.fitR = [px, y1, pw, y2 - y1]; const th = list(H, c, ccx, y1 + 8 - H.fitSc, ccw, y1, y2); H.fitMx = Math.max(0, th + 24 + (wide ? 0 : sb) - (y2 - y1)); H.fitSc = clamp(H.fitSc, 0, H.fitMx); if (H.fitMx > 0) { const k = (y2 - y1) / (y2 - y1 + H.fitMx), L = (y2 - y1 - 12) * k; c.fillStyle = '#d8cfee'; rr(c, px + pw - (wide ? 18 : 8), y1 + 6 + (y2 - y1 - 12 - L) * (H.fitSc / H.fitMx), 4, L, 2); c.fill(); } c.restore();
     const xx = w - 36, xy = wide ? st + 38 : y + 20; c.strokeStyle = wide ? INK : '#fff'; c.lineWidth = 5.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(xx - 9, xy - 9); c.lineTo(xx + 9, xy + 9); c.moveTo(xx + 9, xy - 9); c.lineTo(xx - 9, xy + 9); c.stroke(); H.hit(xx - 26, xy - 26, 54, 52, () => close(H), { id: 'fx' });
@@ -686,15 +708,19 @@ if (typeof Hud !== 'undefined') (() => {
 
   /* ---- 解鎖 ---- */
   const fresh = (H, c, w, h) => {
-    const S = H.sim, m = H.modal, f = S.s.fit, o = O.by[m.id], many = m.q.length > 1, st = H.safe.t || 0, sb = H.safe.b || 0, side = h < 560 && w > h, W2 = Math.min(side ? w / 2 : w, 440), X = side ? w * .72 - W2 / 2 : (w - W2) / 2, k = Math.min(1, (H.t - m.t) * 3), B = O.bonT(o), cols = m.q.length > 12 ? 8 : 6, rows = many ? Math.ceil(m.q.length / cols) : 0, note = f.old && !f.told && many, gl = (m.g || []).map(i => O.GOALS[i]), fx = 178 + (note ? 24 : 0) + (gl.length ? 30 : 0), tz = Math.max(28, Math.min(62, (W2 - 48 - cols * 4) / cols, rows ? (h - st - sb - (side ? 82 : 250) - fx) / rows - 6 : 62)), bh = fx + rows * (tz + 6), by = side ? Math.max(st + 70, h - sb - bh - 8) : h - sb - bh - 12;
+    const S = H.sim, m = H.modal, f = S.s.fit, o = O.by[m.id], many = m.q.length > 1, st = H.safe.t || 0, sb = H.safe.b || 0, side = h < 560 && w > h, W2 = Math.min(side ? w / 2 : w, 440), X = side ? w * .72 - W2 / 2 : (w - W2) / 2, k = Math.min(1, (H.t - m.t) * 3), side0 = h < 560 && w > h, cols = side0 && m.q.length > 6 ? 12 : m.q.length > 12 ? 8 : 6, rows = many ? Math.ceil(m.q.length / cols) : 0, note = f.old && !f.told && many && !side0, gl = (m.g || []).map(i => O.GOALS[i]), fx = 216 + (note ? 24 : 0) + (gl.length ? 30 : 0), tz = Math.max(28, Math.min(62, (W2 - 48 - cols * 4) / cols, rows ? (h - st - sb - (side ? 82 : 250) - fx) / rows - 6 : 62)), bh = fx + rows * (tz + 6), by = side ? Math.max(st + 70, h - sb - bh - 8) : h - sb - bh - 12;
     H.T(c, many ? '拿到 ' + m.q.length + ' 套造型！' : '拿到新造型！', side ? X + W2 / 2 : w / 2, st + 44, (many ? 32 : 34) * (1 + (1 - k) * .5), SUN, 'center', 900, [INK, 8]); if (!side) H.T(c, '總共 ' + O.own(S) + ' / ' + O.LIST.length, w / 2, st + 78, 17, '#fff', 'center', 900, [INK, 5]);
     const top = side ? st + 10 : st + 96, bot = side ? h - 10 : by - 12; H.fitSt = H.fitSt || { a: 0, rot: 0 }; H.fitSt.id = o.id; H.fitSt.dark = false; H.fitSt.cam = { rect: side ? [0, top / h, .46, (bot - top) / h] : [0, top / h, 1, (bot - top) / h], need: 3.4 };
-    c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, X + 10, by, W2 - 20, bh, 24); c.fill(); c.stroke(); let y = by + 28; const cx = X + W2 / 2, iw = W2 - 48; H.fit(c, o.name, cx, y, 25, INK, 'center', 900, iw); H.fit(c, '「' + o.say + '」', cx, y + 26, 14.5, SUBC, 'center', 700, iw); H.font(c, 16, 900); const tx = B[0] + ' ' + B[1], tw = Math.min(iw - 30, c.measureText(tx).width); H.I(c, B[2], cx - tw / 2 - 4, y + 52, 26); H.fit(c, tx, cx - tw / 2 + 14, y + 53, 16, '#15877a', 'left', 900, tw + 1); y += 76;
+    c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, X + 10, by, W2 - 20, bh, 24); c.fill(); c.stroke(); let y = by + 28; const cx = X + W2 / 2, iw = W2 - 48; H.fit(c, o.name, cx, y, 25, INK, 'center', 900, iw); H.fit(c, '「' + o.say + '」', cx, y + 26, 14.5, SUBC, 'center', 700, iw); two(H, c, X + 24, y + 42, iw, o, 1); y += 120;
     if (many) { m.q.forEach((id, i) => { const r = Math.floor(i / cols), nr = Math.min(cols, m.q.length - r * cols), x = cx - (nr * (tz + 4) - 4) / 2 + (i % cols) * (tz + 4), yy = y + r * (tz + 6), on = id === m.id; c.fillStyle = on ? '#ffeab8' : '#fff'; rr(c, x, yy, tz, tz, 12); c.fill(); if (on) { c.strokeStyle = SUN; c.lineWidth = 3; c.stroke(); } const q = thumb(H, id); if (q) c.drawImage(q, x + 3, yy + 3, tz - 6, tz - 6); H.hit(x, yy, tz, tz, () => { m.id = id; H.fitSt.a = H.fitSt.rot = 0; H.act('tap'); }, { id: 'q' + id }); }); y += rows * (tz + 6); }
-    if (note) { H.fit(c, '之前的進度已經算進來；以前沒記的從現在開始', cx, y + 9, 13, SUBC, 'center', 700, iw); y += 24; }
+    if (note) { H.fit(c, '每套的永久提升都生效了；以前沒記的從現在開始算', cx, y + 9, 13, SUBC, 'center', 700, iw); y += 24; }
     if (gl.length) { const g = gl[gl.length - 1]; H.font(c, 15, 900); const t = '集滿 ' + g[0] + ' 套：' + [...new Set(gl.map(g => g[1] === 'bone' && f.gb ? '獸骨 +' + fmt(f.gb) : g[2]))].join('、'), q = Math.min(iw - 30, c.measureText(t).width); H.I(c, g[3], cx - q / 2 - 3, y + 12, 25); H.fit(c, t, cx - q / 2 + 14, y + 13, 15, INK, 'left', 900, q + 1); y += 30; }
     const done = () => { f.told = 1; H.modal = null; H.act('close'); }, b1 = Math.round(iw * .6); y = by + bh - 60; H.btn(c, X + 24, y, b1, 46, '馬上換上', true, () => { O.wear(S, m.id); f.told = 1; f.n = f.n.replace(o.c, ''); H.modal = null; H.view.fitWT = H.view.t + .2; H.act('fitOn'); }, { size: 20, id: 'fgo' }); H.btn(c, X + 24 + b1 + 10, y, iw - b1 - 10, 46, '先收著', true, done, { size: 16.5, id: 'flat', col: '#fff', sh: '#cfc6ea', tc: INK });
   };
+
+  /* 選單的數值頁：分成永久和穿著兩個來源（沒有 menu.js 就沒事） */
+  (globalThis.NAVQ = globalThis.NAVQ || []).push(M => { if (!M.source) return; const off = q => S => { const f = S.s.fit; S.s.fit = { ...f, ...q(f) }; S.fitOff = q === W0; return () => { S.s.fit = f; S.fitOff = false; }; }, W0 = () => ({}), W1 = () => ({ w: '' });
+    M.source({ id: 'fit', name: '造型的永久提升', icon: 'fit', go: ['me/fit'], lv: S => S.s.fit ? O.own(S) : 0, lvT: v => v + ' 套', off: off(W0) }); M.source({ id: 'fitw', name: '身上的造型', icon: 'fit', go: ['me/fit'], lv: S => S.s.fit && O.look(S) ? 1 : 0, lvT: () => '穿著', off: off(W1) }); });
 
   /* ---- 事件和聲音 ---- */
   if (typeof Game !== 'undefined') W(Game, 'on', function (o, a) { const [e, d] = a, r = o.apply(this, a); if (!this.view) return r; const H = this.hud; if (e === 'fitNear' && !bossOn(this.sim)) H.toast((d.l > 1 ? '就差一點：' : '到一半了：') + O.KIND[d.o.k].t(d.o.n), 'fit'); if (e === 'fitNew' && this.dirty) this.dirty(); if (e === 'fitClean' && !O.has(this.sim, 'toilet') && !this.sim.s.fit.cl) { this.sim.s.fit.cl = 1; H.toast('整場沒被打到！造型裡有一套會記這個', 'fit'); } return r; });

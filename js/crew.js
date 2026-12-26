@@ -44,7 +44,7 @@ const CR = (() => {
   const place = S => {
     const M = MAP, k = [M.anvil, M.fire, M.beast, Object.keys(S.s.pads).length, S.s.shop.reduce((a, q) => a + q.o, 0)].join(); if (S._crK === k) return S._crP; S._crK = k;
     const U = [], at = (x, z, r, reg, R) => { let q = free(S, x, z, r, reg, U, R) || free(S, x, z, r, reg, U, 9); if (!q) { const p = { x, z }; if (L()) Lay.confine(p, S.s.pads, r + .2); q = [p.x, p.z]; } U.push([q[0], q[1], r]); return q; }, o = {}, b = M.beast, m = M.muster || [0, M.gateZ - 1.9];
-    const tz = Math.min(b[1] + 12.5, L() ? 1e9 : M.gateZ - 1.4);
+    if (CR.zone) U.push(...CR.zone.block(S)); const tz = Math.min(b[1] + 12.5, L() ? 1e9 : M.gateZ - 1.4);
     U.push([m[0], m[1], 1.9]); o.grind = at(M.anvil[0] + .3, M.anvil[1] - 1.6, .4, 1, 3); o.hone = [[o.grind[0] - .78, o.grind[1] + .05], [o.grind[0] + .78, o.grind[1] - .1]]; U.push([...o.hone[0], .4], [...o.hone[1], .4]);
     o.anv = [[-1.1, -.2], [-.82, .85], [.12, 1.2]].map(q => [M.anvil[0] + q[0], M.anvil[1] + q[1]]);
     o.res = [.44, -.44, .66, -.64, .9, -.86].map((a, i) => { const r = 11 + [0, .3, .5, -.2, -.4, .4][i], z = b[1] + Math.cos(a) * r; return at(b[0] + Math.sin(a) * r, L() ? z : Math.min(z, tz), .55, 0); }); // 後備散成一道弧，離巨獸夠遠
@@ -72,7 +72,7 @@ const CR = (() => {
     miner: S => S.s.stock.ore < E.ore, stoker: S => S.s.stock.fuel <= 24, hauler: S => meat(S) > 0,
   };
   const pick = (S, w) => {
-    const q = S.s.stock, c = S.s.crew, r = w.role; if (base[r](S)) return null; const P = S.s.pads;
+    if (CR.zone) return CR.zone.pick(S, w); const q = S.s.stock, c = S.s.crew, r = w.role; if (base[r](S)) return null; const P = S.s.pads;
     if (r === 'smith') { if (q.blade > 2 && c.sh < T.edge.max - 1 && jobs(S, 'hone') < (S.st.nsmith > 2 && c.sh < 5 ? 2 : 1)) return { k: 'hone', s: S.workers.some(v => v.job && v.job.k === 'hone' && v.job.s === 0) ? 1 : 0 }; if (q.ain > 0) return { k: 'forge', s: [0, 1, 2].find(i => !S.workers.some(v => v.job && v.job.k === 'forge' && v.job.s === i)) || 0 }; return rest(S, w); }
     if (r === 'courier') { if (c.sh > 0 && dull(S) > 0 && S.fighters.length) return { k: 'edge', q: Math.min(4, c.sh), ph: 0 }; if (P.tower && c.am < T.ammo.max * .6 && q.blade > 6 && !jobs(S, 'ammo')) return { k: 'ammo', ph: 0 }; }
     const cc = of(S), hot = P.hauler && S.b.st === 'on';
@@ -90,6 +90,7 @@ const CR = (() => {
 
   /* ---- 做事 ---- 回傳 false = 做完了 */
   const run = (S, w, dt) => {
+    if (CR.zone) { const r = CR.zone.run(S, w, dt); if (r !== undefined) return r; }
     const j = w.job, o = place(S), q = S.s.stock, c = S.s.crew, g = of(S), M = MAP, go = (p, sp = 1) => { const x = w.x, z = w.z, k = w.walk, r = S.go(w, p[0], p[1], dt, sp), d = Math.hypot(w.x - x, w.z - z), m = (BAL.jog || T.jog) * (S.frenzy > 0 ? 1.2 : 1) * dt; if (d > m) { const f = m / d; w.x = x + (w.x - x) * f; w.z = z + (w.z - z) * f; w.walk = k + (w.walk - k) * f; return false; } return r; }; w.t += dt;
     switch (j.k) {
       case 'hone': { // 砂輪：一把刀磨一秒半
@@ -133,7 +134,7 @@ const CR = (() => {
   /* 滿級以外，現在加了也幫不上忙的升級：說清楚，管家也先不買 */
   const NEED = { nsmith: 'smith', ncour: 'courier', nmine: 'miner', nhaul: 'hauler' };
   const idleUp = (S, id) => { const c = S.cw; if (!c || !S.s.crew || S.time < 45) return ''; const r = NEED[id]; if (r) { const b = c.busy[r]; return b !== undefined && b < .6 ? '人手夠了，先不用加' : ''; } if (id === 'smelt') { const q = S.s.stock; return q.blade >= E.blade && q.ain >= E.ain && q.fin > 30 ? '鐵錠和刀都夠用，先不用升' : ''; } return ''; };
-  return { T, KINDS, wallAt, L, inF, D, wrap, place, of, st0, full, jobs, pick, run, base, idleUp, slide, archer };
+  return { T, KINDS, wallAt, L, inF, D, wrap, place, of, st0, full, jobs, pick, run, base, idleUp, slide, archer, free, jobs, gap, hurtN, dull, meatN: meat, zone: null };
 })();
 
 /* ================= 規則 ================= */
@@ -382,8 +383,10 @@ if (typeof Sound !== 'undefined') CR.wrap(Sound.prototype, 'play', function (o, 
 {
   const { T, KINDS, wrap, of } = CR;
   const pct = v => Math.round(v * 100) + '%', ROLE = [['smith', '鐵匠', '打刀'], ['courier', '送刀工', '送刀給新兵'], ['miner', '礦工', '挖礦'], ['stoker', '添柴工', '顧爐火'], ['hauler', '搬肉工', '搬肉回來']];
-  const DO = { hone: () => '磨刀', forge: S => '打' + KINDS[S.s.crew.k % 3].name, edge: () => '送利刀', ammo: () => '送箭', goods: () => '幫忙補貨', ice: () => '搬冰磚', wall: () => '堆冰牆', brick: () => '送冰磚', soup: () => '端熱湯', rest: () => '休息' };
-  const doing = (S, r, base) => { const m = {}; let n = 0; for (const w of S.workers) if (w.role === r) { n++; const k = w.job ? DO[w.job.k](S) : base; m[k] = (m[k] || 0) + 1; } return [n, Object.keys(m).map(k => k + (n > 1 ? ' ' + m[k] : '')).join('、')]; };
+  /* 每種工作叫什麼。別的檔案（zones.js）用 Object.assign(CR.JOB, {…}) 補；沒寫到的一律叫「幫忙」，不會壞 */
+  const DO = CR.JOB = { hone: () => '磨刀', forge: S => '打' + KINDS[S.s.crew.k % 3].name, edge: () => '送利刀', ammo: () => '送箭', goods: () => '幫忙補貨', ice: () => '搬冰磚', wall: () => '堆冰牆', brick: () => '送冰磚', soup: () => '端熱湯', rest: () => '休息' };
+  CR.jobName = (S, j) => { const q = j && DO[j.k]; return (typeof q === 'function' ? q(S) : q) || '幫忙'; };
+  const doing = (S, r, base) => { const m = {}; let n = 0; for (const w of S.workers) if (w.role === r) { n++; const k = w.job ? CR.jobName(S, w.job) : base; m[k] = (m[k] || 0) + 1; } return [n, Object.keys(m).map(k => k + (n > 1 ? ' ' + m[k] : '')).join('、')]; };
   const num = (S, n) => S.fighters.filter(f => f.n === n).length;
   /* 最近一分鐘平均有幾成的人拿著利刀 */
   wrap(Sim.prototype, 'stepArmy', function (o, dt) { o.call(this, dt); const c = of(this); let a = 0, n = 0; for (const f of this.fighters) { n += f.n; if (f.edge > 0) a += f.n; } if (n) c.ea = (c.ea || 0) + (a / n - (c.ea || 0)) * Math.min(1, dt / 60); });

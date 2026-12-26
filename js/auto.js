@@ -301,10 +301,15 @@ if (typeof Hud !== 'undefined' && Hud.prototype.drawWeps) AUTO.wrap(Hud, 'drawWe
 });
 
 /* ---------- 提示字與圖示 ---------- */
+/* 一次架好或進化好幾台（舊進度剛讀進來、管家一口氣買）時，收成一行 */
+if (typeof Hud !== 'undefined') AUTO.wrap(Hud, 'update', function (o, a) {
+  o.apply(this, a); const Q = this.auQ; if (!Q || !Q.length || this.t - this.auT < 1.2) return; this.auQ = null; if (Q.length < 3) { for (const q of Q) this.toast(q[0], q[1]); return; }
+  const n = Q.filter(q => q[2] === 'new').length, e = Q.length - n; this.toast('自動機器：' + (n ? '架好 ' + n + ' 台' : '') + (n && e ? '、' : '') + (e ? '進化 ' + e + ' 次' : ''), Q[Q.length - 1][1]);
+});
 if (typeof Game !== 'undefined') AUTO.wrap(Game, 'on', function (o, a) {
   const [e, d] = a; o.apply(this, a); if (e !== 'au' || !this.view || !this.hud) return; const m = AUTO.by[d.id], H = this.hud; if (!m) return;
   if (d.k === 'ready') H.toast(d.T ? m.names[d.T - 1] + '可以進化成' + m.names[d.T] + '了' : '新機器：可以架' + m.names[0] + '了', 'm' + d.id);
-  if (d.k === 'evo') { H.toast('進化成' + m.names[d.T] + '：' + m.ev, 'm' + d.id); if (this.dirty) this.dirty(); } if (d.k === 'new') { H.toast(m.names[0] + '架好了：' + m.desc, 'm' + d.id); if (this.dirty) this.dirty(); }
+  if (d.k === 'evo' || d.k === 'new') { (H.auQ = H.auQ || []).push([d.k === 'evo' ? '進化成' + m.names[d.T] + '：' + m.ev : m.names[0] + '架好了：' + m.desc, 'm' + d.id, d.k]); H.auT = this.hud.t; if (this.dirty) this.dirty(); }
 });
 if (typeof ICO !== 'undefined') {
   const I = ICO, Y = '#ffc233'; Object.assign(ICO, {

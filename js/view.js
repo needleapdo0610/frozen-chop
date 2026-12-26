@@ -28,7 +28,7 @@ class View {
   /* ---- 粒子 ---- */
   part(o) { if (this.parts.length > 420) this.parts.shift(); this.parts.push({ vx: 0, vy: 0, vz: 0, g: 0, t: 0, life: .5, s: .3, k: 10, c: [1, 1, 1], a: 1, add: 0, rot: 0, sp: 0, grow: 0, ...o }); }
   burst(x, y, z, n, f) { for (let i = 0; i < n; i++) this.part({ x, y, z, ...f(i) }); }
-  text(x, y, z, s, col, size = 20, life = .8) { if (this.texts.length > 16) this.texts.shift(); this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 }); }
+  text(x, y, z, s, col, size = 20, life = .8) { if (size < 24 && life <= .8) { let n = 0; for (const q of this.texts) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return; } if (this.texts.length > 16) this.texts.shift(); this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 }); }
   on(e, d) {
     const S = this.sim, p = S.p;
     switch (e) {

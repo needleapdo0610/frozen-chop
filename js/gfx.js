@@ -175,7 +175,7 @@ class Gfx {
     const big = n > 65535, eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(g.i) : new Uint16Array(g.i), gl.STATIC_DRAW);
     const m = { vb, eb, ct: g.i.length, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, a: new Float32Array(16 * 8), n: 0, off: 0, cast: opt.cast !== false, ground: !!opt.ground, r: 0, cx: 0, cy: 0, cz: 0 };
     { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = g.p[i * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } m.cx = (lo[0] + hi[0]) / 2; m.cy = (lo[1] + hi[1]) / 2; m.cz = (lo[2] + hi[2]) / 2; m.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; }
-    this.meshes.push(m); return m;
+    if (m.r < .5) m.cast = false; /* 帽子、肉片這麼小的影子看不出來，手機少畫一輪 */ this.meshes.push(m); return m;
   }
   /* 不在畫面裡（連影子也照不進來）的東西就不送去畫 */
   draw(m, x, r = 1, g = 1, b = 1, glow = 0) {

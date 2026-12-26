@@ -21,9 +21,10 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#cbd7f5;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#cbd7f5;color:#352f63;font:800 18px GoRound,"PingFang TC","Noto Sans TC",sans-serif}
 #load[hidden]{display:none}
+#load button{min-height:48px;padding:10px 26px;border:2.5px solid #2c2658;border-radius:24px;background:#ffc21a;color:#352f63;font:inherit;font-weight:900;touch-action:manipulation}#load button[hidden]{display:none}
 #load h1{margin:0;font-size:clamp(34px,11vw,56px);font-weight:900;line-height:1.1}
 #load img{width:148px;height:148px;border-radius:34px}
 /* 齒輪畫在畫布上，這顆看不見的按鈕給螢幕報讀和鍵盤用 */
@@ -46,6 +47,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .sv-box .sv-x{border-color:transparent;background:none;color:#5b5488;min-height:44px}
 .sv-box button:focus-visible,.sv-box a:focus-visible,.sv-code:focus-visible{outline:3px solid #2f9e78;outline-offset:2px}
 .sv-box .sv-key{margin:0;padding:12px 8px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 2.5px #2f9e78;color:#352f63;font:800 clamp(15px,4.9vw,20px)/1.4 ui-monospace,Menlo,monospace;text-align:center;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}
+.sv-box .sv-row{padding:8px 14px;border-radius:16px;text-align:left;font-size:14px;font-weight:700;color:#5b5488}.sv-row b,.sv-row span{display:block}.sv-row b{font-size:19px;font-weight:900;color:#352f63}
+.sv-box button:disabled{opacity:.55}
 .sv-code{width:100%;padding:10px 12px;border:2.5px solid #cbbdea;border-radius:14px;background:#fff;color:#352f63;font:16px/1.35 ui-monospace,Menlo,monospace;resize:none;word-break:break-all;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}
 </style>
 </head>
@@ -55,7 +58,22 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <button id="setb" type="button" aria-label="設定"></button>
 <div id="safe"></div>
 <div id="sv" hidden></div>
-<div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div></div>
+<div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div><button id="again" type="button" hidden>再試一次</button></div>
+<script>
+/* 換版那一分鐘可能抓到缺檔或新舊混在一起：還沒開起來就出錯時，隔幾秒自己重開；重開四次還不行才請玩家按 */
+window.VER = '20261226221323';
+window.BOOT = (function () {
+  var K = 'chop-again', n = 9, t = 0, up = false, $ = function (i) { return document.getElementById(i); };
+  try { n = +sessionStorage.getItem(K) || 0; } catch (e) { /* 記不住次數就不自動重開 */ }
+  function go() { try { sessionStorage.setItem(K, n + 1); } catch (e) { /* 無妨 */ } location.reload(); }
+  function btn(m) { $('msg').textContent = m; $('again').hidden = false; }
+  function bad() { if (up || t) return; if (n < 4 && /github\.io$/.test(location.hostname)) { $('msg').textContent = '正在換新版，馬上自己重開…'; t = setTimeout(go, [2500, 6000, 15000, 30000][n]); } else { t = 1; btn('還沒開起來，進度都還在'); } }
+  addEventListener('error', function (e) { if (!up && (e.message || (e.target && e.target.tagName === 'SCRIPT'))) bad(); }, true);
+  setTimeout(function () { if (!up && !t) btn('網路有點慢，再等一下，或按這裡'); }, 20000);
+  $('again').onclick = go;
+  return { bad: bad, up: function () { up = true; if (t > 1) clearTimeout(t); try { sessionStorage.removeItem(K); } catch (e) { /* 無妨 */ } } };
+})();
+</script>
 <script src="js/gfx.js"></script>
 <script src="js/data.js"></script>
 <script src="js/layout.js"></script>
@@ -67,6 +85,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script src="js/sound.js"></script>
 <script src="js/save.js"></script>
 <script src="js/cloud.js"></script>
+<script src="js/keep.js"></script>
 <script src="js/game.js"></script>
 <script src="js/freeze.js"></script>
 <script src="js/crew.js"></script>
@@ -76,10 +95,15 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script src="js/auto.js"></script>
 <script src="js/camps.js"></script>
 <script src="js/wonders.js"></script>
+<script src="js/sky.js"></script>
 <script src="js/looks.js"></script>
 <script src="js/outfits.js"></script>
 <script src="js/minimap.js"></script>
 <script src="js/hints.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/fish.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/slim.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
