@@ -67,3 +67,13 @@ test('獸王殺傷力慢慢變高，不是指數；血量可以一直升', () =>
   const { beastPow } = require('./bot.js'); const P = [4, 24, 49, 99, 199].map(q => beastPow(q)); for (let i = 1; i < 5; i++) assert.ok(P[i] > P[i - 1]); assert.ok(P[0] < 1.15 && P[3] < 5.5 && P[4] / P[3] < 2.4); assert.ok(beastPow(48, 0, false) < beastPow(49));
   const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 99; s.s.up.ahp = 20; s.load(s.s); const f = s.addFighter(true); f.st = 'run'; s.hitFighter(f, {}); assert.ok(f.max === 22 && f.hp < 18 && f.hp > 15);
 });
+test('難度：獸王冰甲要親手砍破，血打光會回營地，存檔不會卡住', () => {
+  const ev = []; const s = new Sim(null, (e, d) => ev.push(e)); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 24; s.load(s.s); s.b.max = s.b.hp = 1e6; s.b.cd = 99; s.hurt(4e5, 0, 0, 1); assert.ok(s.b.sh > 0 && ev.includes('armor')); const h = s.b.hp; s.hurt(1000, 0, 0, 1); assert.ok(h - s.b.hp <= 301, '冰甲沒擋住隊員');
+  s.p.z = s.p.pz = -19 + 3 * s.b.size + 1.2; s.p.x = s.p.px = 0; for (let i = 0; i < 300 && s.b.sh > 0; i++) { s.b.cd = 9; s.p.z = -19 + 3 * s.b.size + 1.2; s.step(1 / 30, { x: 0, z: 0 }); } assert.ok(ev.includes('armorBreak')); assert.ok(s.b.brk > 0);
+  s.b.sh = 5; s.b.shM = 5; s.b.sht = 1; s.p.x = 0; s.p.z = 5; for (let i = 0; i < 60; i++) { s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } assert.equal(s.b.sh, 0); // 不打也會自己化掉
+  s.p.x = s.p.px = 0; s.p.z = s.p.pz = -11; s.p.stack = Array(200).fill(5); for (let i = 0; i < 5 && !ev.includes('down'); i++) s.hitPlayer({}); assert.ok(ev.includes('down')); assert.ok(s.p.z > 0 && s.p.hp === s.st.php && s.p.stack.length < 120); assert.equal(new Sim(JSON.parse(JSON.stringify(s.save()))).p.hp, 3);
+});
+test('林場：伐木工雇滿、玩家一直砍，永遠有樹', () => {
+  const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.up = { njack: 5, wspd: 16, wcap: 12, cleave: 10, dmg: 30 }; s.load(s.s); s.s.wep = 'axe'; s.p.x = s.p.px = -14; s.p.z = s.p.pz = 1; let mn = 99;
+  for (let i = 0; i < 30 * 90; i++) { let b = null, bd = 99; for (const t of s.trees) if (t.st === 'up' && t.hp > 0) { const d = Math.hypot(t.x - s.p.x, t.z - s.p.z); if (d < bd) { bd = d; b = t; } } s.p.logs.length = 0; s.step(1 / 30, b && bd > 1.6 ? { x: (b.x - s.p.x) / bd, z: (b.z - s.p.z) / bd } : { x: 0, z: 0 }); mn = Math.min(mn, s.trees.filter(t => t.st === 'up' && t.hp > 0).length); } assert.ok(mn >= 8, '最少只剩 ' + mn);
+});

@@ -25,6 +25,7 @@ class Game {
     if (e === 'work') { H.toast(d.name + ' ' + S.wl(d.id) + ' 級，' + d.eff, d.icon); if (this.dirty) this.dirty(); }
     if (e === 'migReady') H.toast('這座營地練成了，可以搬去下一座', 'camp');
     if (e === 'coins') H.toast('獸王賞金 +' + fmt(d), 'coin');
+    if (e === 'down') H.toast('被抬回營地了，掉了 ' + d.n + ' 片肉', 'heart'); if (e === 'armor' && !S.s.seen.arm) { S.s.seen.arm = 1; H.toast('獸王結冰甲了，你親手砍才會破', 'cleaver'); } if (e === 'ouch' && !S.s.seen.hp) { S.s.seen.hp = 1; H.toast('看到紅圈就跑開，血打光會被抬回營地', 'heart'); }
     if (e === 'stall') H.open(); if (e === 'ouch' && d) H.toast('掉了 ' + d + ' 片肉，快撿', 'meat');
     if (e === 'migrate') { this.view.env = null; this.view.pops = {}; this.lastZone = 0; H.shown = 0; H.shownC = 0; H.title = { t: 0, a: '第 ' + (S.s.camp + 1) + ' 座營地', b: S.camp.name + '：' + S.camp.note }; this.bonesAt = 2.6; if (this.dirty) this.dirty(); }
   }

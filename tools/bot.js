@@ -7,7 +7,7 @@ class Bot{constructor(sim,o={}){this.s=sim;this.o=o;this.buyT=0;this.stuck=0;}
   const a=s.region(p.x,p.z),b=s.region(g.x,g.z);if(a!==b){let tx,tz;const w=a===1?b:a,k=a===1?-1:1;if(w===0){tx=Math.max(-1.6,Math.min(1.6,p.x));tz=-7+1.4*k}else if(w===4){tx=2.7;tz=14.4-1.3*k;if(k<0&&Math.abs(p.x-2.7)>.6)tz=p.z<11.2?11.2:p.z>13?13.2:p.z;else if(k>0&&Math.abs(p.x-2.7)>.6)tz=15.3}else{const gx=w===2?7.5:-7.9,o=(w===2?-1:1)*k,gz=w===2?2.6:.1;tx=Math.abs(p.z-gz)>.9&&Math.abs(p.x-gx)<1.6?gx-1.7*o:gx+1.4*o;tz=gz}dx=tx-p.x;dz=tz-p.z}
   let d=Math.hypot(dx,dz);
   // 閃避危險圈
-  if(this.o.dodge!==false)for(const h of s.hazards)if(!h.done&&h.T-h.t<.9){const q=Math.hypot(p.x-h.x,p.z-h.z);if(q<h.r+.3){return{x:(p.x-h.x)/(q||1),z:(p.z-h.z)/(q||1)+.3}}}
+  if(this.o.dodge!==false)for(const h of s.hazards)if(!h.done&&h.T-h.t<(this.o.rt||.9)){const q=Math.hypot(p.x-h.x,p.z-h.z);if(q<h.r+.3){return{x:(p.x-h.x)/(q||1),z:(p.z-h.z)/(q||1)+.3}}}
   const near=g.k==='beast'?.25:g.k==='item'?.3:.35;let x=0,z=0;if(d>near){x=dx/d;z=dz/d;if(a===b)for(const c of s.cols()){const q=Math.hypot(p.x-c[0],p.z-c[1]);if(q<c[2]+.7&&d>c[2]*.6){const nx=(p.x-c[0])/q,nz=(p.z-c[1])/q;if(x*nx+z*nz<-.2){const sd=(x*nz-z*nx)>0?1:-1;x=nz*sd+nx*.2;z=-nx*sd+nz*.2}}}}
   if(s.s.pick&&s.s.offer)s.takeBoon(s.s.offer[0]);
   this.buyT-=dt;if(this.buyT<0&&s.s.pads.stall){this.buyT=this.o.buy||6;for(const cur of['meat','coin','wood'])for(let k=0;k<6;k++){let b=null,bc=s.has(cur)*(cur==='meat'?.5:.8);for(const u of UPS)if((u.cur||'meat')===cur&&s.canUp(u)){const w={dmg:1,adm:1.2,val:.8,acnt:.8}[u.id]||.5;const c=s.cost(u);if(c<s.has(cur)*.6&&c/w<bc){bc=c/w;b=u}}if(b)s.buy(b);else break}}

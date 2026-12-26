@@ -18,8 +18,8 @@ const MAP = {
   /* 南邊商店街：櫃台一字排開，客人從鏡頭這邊來 */
   southZ: 14.4, gateSX: 2.7, gateSW: 1.1, stX0: -11.6, stX1: 17, stZ1: 26.4, shopZ: 19.2, bank: [-1.5, 15.25], light: [-10.9, 17.4],
   /* 西邊林場 */
-  westX: -7.9, westZ0: -1.7, westZ1: 1.9, lotX: -21, lotZ0: -6.2, lotZ1: 10.6, shed: [-10.8, -3.4], shedIn: [-10.0, -1.5], fuelIn: [-1.7, 10.6], fuel: [-2.1, 13.1], totem: [3.0, 4.9],
-  trees: [[-13.6, -4.2], [-16.6, -4.6], [-19.4, -3.6], [-15.2, -1.3], [-12.4, 4.4], [-15.6, 4.6], [-10.6, 7.2], [-14.0, 7.4], [-17.4, 7.6], [-12.2, 9.8], [-15.8, 9.9], [-19.8, 9.4], [-18.6, 1.4]],
+  westX: -7.9, westZ0: -1.7, westZ1: 1.9, lotX: -28, lotZ0: -6.2, lotZ1: 13.4, shed: [-10.8, -3.4], shedIn: [-10.0, -1.5], fuelIn: [-1.7, 10.6], fuel: [-2.1, 13.1], totem: [3.0, 4.9],
+  trees: [[-13.6, -4.2], [-16.6, -4.6], [-19.4, -3.6], [-15.2, -1.3], [-12.4, 4.4], [-15.6, 4.6], [-10.6, 7.2], [-14.0, 7.4], [-17.4, 7.6], [-12.2, 9.8], [-15.8, 9.9], [-19.8, 9.4], [-22.4, -4.8], [-25.4, -4.0], [-21.8, -1.4], [-21.7, 2.2], [-23.2, 4.8], [-26.5, 4.0], [-20.4, 5.6], [-22.6, 8.0], [-25.6, 7.2], [-26.4, 10.4], [-23.4, 11.0], [-20.6, 12.2], [-17.6, 12.2], [-14.7, 12.4], [-12.0, 12.4], [-18.6, 1.4, 1], [-25.2, .4, 1]], /* 第三個數字 1 = 大樹 */
 };
 
 /* 強度曲線：等級的 1.2 ~ 1.4 次方，慢慢往上彎，不用每級乘倍數，才不會越滾越爆炸 */
@@ -128,6 +128,7 @@ const UPS = [
   { id: 'combo', tab: 0, name: '連砍', eff: '提高菜刀連砍傷害', desc: '連續砍就一直疊', icon: 'cleaver', base: 60, g: 1.7, max: 12, f: l => .3 + .08 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
   { id: 'multi', tab: 0, name: '霰彈', eff: '增加獵槍子彈', desc: '每槍更多發，傷害也更高', icon: 'gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun },
   { id: 'spd', tab: 0, name: '雪靴', eff: '提高移動速度', desc: '你走路更快', icon: 'boot', base: 40, g: 1.7, max: 14, f: l => 1 + .045 * l, show: pct },
+  { id: 'php', tab: 0, name: '厚圍裙', eff: '提高主角血量', desc: '血打光會被抬回營地，掉一半的肉', icon: 'heart', base: 150, c: [1.2, 3.2], max: 5, f: l => 3 + l, show: v => v + ' 顆心' },
   { id: 'mag', tab: 0, name: '吸肉圍巾', eff: '擴大吸肉範圍', desc: '更遠的肉自己飛過來', icon: 'magnet', base: 35, g: 1.8, max: 10, f: l => 3.0 + .35 * l, show: v => v.toFixed(1) + ' 步' },
   { id: 'adm', tab: 1, name: '軍刀', eff: '提高隊員攻擊力', desc: '全隊每個人都算', icon: 'blade', base: 32, c: [.15, 3.8], f: grow(.16), show: mul },
   { id: 'acnt', tab: 1, name: '營帳', eff: '增加隊員上限', desc: '隊伍能帶更多人', icon: 'tent', base: 80, g: 1.5, max: 26, f: l => 4 + l, show: v => v + ' 名' },
@@ -203,16 +204,18 @@ const PRE = ['', '冰霜', '紫晶', '翡翠', '黃金', '熔岩', '暗夜', '�
 const BLADES = [0xcfd8e6, 0xa9c6ff, 0xffd166, 0x7ff0ff, 0xff8a5c, 0xd59bff, 0x8affc1, 0xff6fae];
 
 const BAL = {
-  hp0: 24, hpC: [.07, 5], n0: 26, nPer: 2, nMax: 64, valC: [.16, 1.2], logC: [.1, 1.1], boneC: [6, .05, 1.8], bossHp: 2.6, bossN: 1.8,
-  chop: .46, army: 1.0, armyT: .85, atkCd: [5.2, 3.6], tele: 1.35,
+  hp0: 24, hpC: [.07, 5], n0: 26, nPer: 2, nMax: 64, valC: [.16, 1.2], logC: [.1, 1.1], boneC: [6, .05, 1.8], bossHp: 3, bossN: 1.8,
+  chop: .46, army: 1.0, armyT: .85, atkCd: [2.4, 2.8], tele: [.8, .55], mine: .002,
 };
+/* 預警時間：越後面越短，最快 .8 秒 */
+const teleOf = (st, boss) => (BAL.tele[0] + BAL.tele[1] / (1 + st / 45)) * (boss ? .94 : 1);
 /* 殺傷力：獸王照隻數的 1.25 次方慢慢變痛，普通巨獸只漲四成；每搬一次營地多算 20 隻 */
 const beastPow = (st, camp = 0, boss = true) => 1 + .012 * Math.pow(st + 20 * camp, 1.25) * (boss ? 1 : .4);
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 const beastInfo = (st) => {
   const b = BEASTS[st % BEASTS.length], cyc = Math.floor(st / BEASTS.length), boss = st % 5 === 4;
   return { ...b, boss, cyc, tint: cyc ? TINT2[(cyc - 1) % (TINT2.length - 1) + 1] : b.tint, name: (PRE[cyc % PRE.length] || '') + b.name + (cyc >= PRE.length ? ' ' + (Math.floor(cyc / PRE.length) + 1) + ' 代' : ''),
-    hp: BAL.hp0 * Math.pow(1 + BAL.hpC[0] * st, BAL.hpC[1]) * (boss ? BAL.bossHp : 1), n: Math.round(Math.min(BAL.nMax, BAL.n0 + st * BAL.nPer) * (boss ? BAL.bossN : 1)), val: Math.pow(1 + BAL.valC[0] * st, BAL.valC[1]), size: Math.min(1.36, 1.0 + st * .015) * (boss ? 1.14 : 1) };
+    hp: BAL.hp0 * Math.pow(1 + BAL.hpC[0] * st, BAL.hpC[1]) * (1 + st / (st + 25)) * (boss ? BAL.bossHp : 1), n: Math.round(Math.min(BAL.nMax, BAL.n0 + st * BAL.nPer) * (boss ? BAL.bossN : 1)), val: Math.pow(1 + BAL.valC[0] * st, BAL.valC[1]), size: Math.min(1.36, 1.0 + st * .015) * (boss ? 1.14 : 1) };
 };
 /* 舊存檔（指數型曲線）換算用：等級全部照舊，素材換成買得到差不多東西的量，難度維持在原地 */
 const OLD = {

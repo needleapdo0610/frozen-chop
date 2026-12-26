@@ -47,6 +47,7 @@ class Sound {
       case 'kill': this.last.hit = this.ac ? this.ac.currentTime : 0; if (this.ok('kill', .3)) { this.tone(130, 28, .7, .8); this.noise(900, 80, .6, .45, .6, 'lowpass'); [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, .3, .14, 'triangle', .18 + i * .075)); } break;
       case 'recruit': if (this.ok('rec', .15)) { this.tone(520, 780, .1, .1, 'square'); this.tone(780, 1040, .12, .08, 'square', .09); } break;
       case 'ko': if (this.ok('ko', .12)) this.tone(420, 1500, .4, .09); break;
+      case 'armor': if (this.ok('arm', .3)) { [1568, 1319, 1976].forEach((f, i) => this.tone(f, f * .97, .2, .14, 'triangle', i * .07)); this.noise(3000, 1200, .3, .15); } break; case 'armorBreak': if (this.ok('armb', .3)) { this.noise(5000, 700, .45, .5); [2093, 1568, 2637].forEach((f, i) => this.tone(f, f * .6, .25, .14, 'triangle', i * .04)); this.tone(120, 40, .4, .6); } break; case 'down': if (this.ok('down', .3)) [440, 330, 220, 147].forEach((f, i) => this.tone(f, f * .9, .2, .2, 'square', i * .12)); break;
       case 'ouch': if (this.ok('ouch', .2)) { this.tone(500, 130, .3, .25, 'square'); this.noise(900, 200, .2, .3); } break;
       case 'gong': if (this.ok('gong', .5)) { for (const [f, v] of [[110, .4], [164, .25], [221, .2], [331, .12], [467, .07]]) this.tone(f, f * .985, 2.2, v); this.noise(1800, 500, .3, .12); } break;
       case 'full': case 'no': if (this.ok('no', .25)) { this.tone(220, 180, .1, .15, 'square'); this.tone(180, 150, .12, .13, 'square', .1); } break;

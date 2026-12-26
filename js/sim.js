@@ -30,10 +30,10 @@ class Sim {
     if (s.hv !== 3) s = this.fromOld(s);
     const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate } }; this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
     this.time = 0; this.inAir = 0; this.bankPop = 0; this._c = null; this.pw = null; this.bowT = 0; this.items = []; this.logs = []; this.logAir = 0; this.inW = 0; this.flyers = []; this.hazards = []; this.fighters = []; this.workers = []; this.recruits = []; this.cust = []; this.shots = []; this.gone = []; this.bonesD = []; this.pets = {}; this.supCd = {}; this.fs = { st: 0, t: 0, near: false }; this.fh = 3; this.wh = { a: 0, st: 0, t: 0, cd: 0 }; this.might = 0; this.rush = 0; this.rushT = 100; this.vipT = 60;
-    this.p = { x: 0, z: 1.2, vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0 };
+    this.p = { x: 0, z: 1.2, vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0, hp: 3, rg: 0 };
     this.frenzy = 0; this.gongCd = 0; this.hare = null; this.hareT = 70; this.recT = 0; this.custT = 0; this.cataT = 4; this.buyT = 0; this.furT = 0; this.griT = 0; this.sellT = 0; this.inM = 0; this.inC = 0; this.rateT = 0; this.built = {}; this.stallIn = false;
-    this.trees = MAP.trees.map((q, i) => ({ x: q[0], z: q[1], i, big: i === MAP.trees.length - 1, st: 'up', t: 9, hp: 0, max: 0, shake: 0, dir: 0 })); for (const t of this.trees) t.hp = t.max = t.big ? 26 : 4;
-    this.recalc(); this.spawnBeast(true); this.syncWorkers();
+    this.trees = MAP.trees.map((q, i) => ({ x: q[0], z: q[1], i, big: !!q[2], st: 'up', t: 9, hp: 0, max: 0, shake: 0, dir: 0 })); for (const t of this.trees) t.hp = t.max = t.big ? 26 : 4;
+    this.recalc(); this.p.hp = this.st.php; this.spawnBeast(true); this.syncWorkers();
     for (let i = 0; i < Math.min(this.s.fighters, this.st.acnt); i++) this.addFighter(true);
     for (let i = 0; i < 4; i++) this.addRecruit(true);
   }
@@ -160,7 +160,7 @@ class Sim {
   }
   cols() { // 建築碰撞圓
     let kn = Object.keys(this.s.pads).length; for (const q of this.s.shop) kn += q.o * 100; if (this.colN === kn && this._c) return this._c; const P = this.s.pads, M = MAP, o = [[...M.fire, 1.0], [...M.vein, 1.9]]; this.colN = kn; SHOPS.forEach((q, i) => { if (this.s.shop[i].o) for (const e of [-.85, 0, .85]) o.push([q.x + e, M.shopZ, .42]); });
-    if (P.store) o.push([...M.store, 1.75]); if (P.furnace) o.push([...M.furnace, 1.45]); if (P.anvil) o.push([...M.anvil, .75], [M.rack[0] + .4, M.rack[1], .7]); if (P.table) o.push([M.table[0] - .7, M.table[1], .75], [M.table[0] + .7, M.table[1], .75]); if (P.stall) o.push([...M.stall, 1.25]); if (P.gong) o.push([...M.gong, .55]); if (P.cata) o.push([...M.cata, 1.1]); if (P.butler) o.push([...M.butler, 1.2]); if (P.gun) o.push([...M.gun, 1.0]); if (P.forest) o.push([...M.shed, 1.15], [M.trees[M.trees.length - 1][0], M.trees[M.trees.length - 1][1], .85]); if (P.tower && P.jack) o.push([...M.totem, .5]); if (P.street) o.push([...M.light, 1.05]); if (P.tower) o.push([M.tower[0], M.tower[1], .9]);
+    if (P.store) o.push([...M.store, 1.75]); if (P.furnace) o.push([...M.furnace, 1.45]); if (P.anvil) o.push([...M.anvil, .75], [M.rack[0] + .4, M.rack[1], .7]); if (P.table) o.push([M.table[0] - .7, M.table[1], .75], [M.table[0] + .7, M.table[1], .75]); if (P.stall) o.push([...M.stall, 1.25]); if (P.gong) o.push([...M.gong, .55]); if (P.cata) o.push([...M.cata, 1.1]); if (P.butler) o.push([...M.butler, 1.2]); if (P.gun) o.push([...M.gun, 1.0]); if (P.forest) o.push([...M.shed, 1.15], ...M.trees.filter(q => q[2]).map(q => [q[0], q[1], .85])); if (P.tower && P.jack) o.push([...M.totem, .5]); if (P.street) o.push([...M.light, 1.05]); if (P.tower) o.push([M.tower[0], M.tower[1], .9]);
     if (P.market) o.push([M.grill[0], M.grill[1], 1.25], [M.counter[0], M.counter[1] - .8, .75], [M.counter[0], M.counter[1] + .8, .75]); if (P.pond) o.push([...M.pond, 1.4]); if (P.wheel) o.push([...M.wheel, .7]); return this._c = o;
   }
   face(w, x, z, dt) { w.rot = angLerp(w.rot, Math.atan2(x - w.x, z - w.z), Math.min(1, dt * 10)); w.spd = 0; }
@@ -210,7 +210,7 @@ class Sim {
       }
       case 'jack': {
         if (w.st === 0) {
-          if (!w.tg || w.tg.st !== 'up' || w.tg.hp <= 0) { let b = null, bd = 1e9; for (const t of this.trees) if (t.st === 'up' && t.hp > 0 && (!t.by || t.by === w || t.big)) { const d = dist(w.x, w.z, t.x, t.z) + (t.big ? 5 : 0); if (d < bd) { bd = d; b = t; } } if (w.tg && w.tg.by === w) w.tg.by = null; w.tg = b; if (b && !b.big) b.by = w; }
+          if (!w.tg || w.tg.st !== 'up' || w.tg.hp <= 0) { let b = null, bd = 1e9; for (const t of this.trees) if (t.st === 'up' && t.hp > 0 && (!t.by || t.by === w || t.big)) { const d = dist(w.x, w.z, t.x, t.z) + (t.big ? 5 : 0) + (dist(this.p.x, this.p.z, t.x, t.z) < 3.4 ? 7 : 0); /* 玩家身邊的樹留給玩家 */ if (d < bd) { bd = d; b = t; } } if (w.tg && w.tg.by === w) w.tg.by = null; w.tg = b; if (b && !b.big) b.by = w; }
           const g = w.tg; if (!g) { w.n ? w.st = 1 : idle(-10.6, .6 + w.i * .4); break; } const a = g.big ? 1.2 + w.i * .8 : 1.1, r2 = g.big ? 1.45 : 1.05;
           if (this.go(w, g.x + Math.sin(a) * r2, g.z + Math.cos(a) * r2 * .8, dt)) { this.face(w, g.x, g.z, dt); w.t += wk; if (w.t > .8) { w.t = 0; w.act = .3; const n = this.chopTree(g, w); for (let i = 0; i < n && w.n < cap; i++) { w.n++; this.fly('log', [g.x, 1.4 + R(), g.z], [w.x, 1, w.z], { d: .3 }); } if (w.n >= cap) { w.st = 1; if (g.by === w) g.by = null; w.tg = null; } } }
         } else if (this.go(w, M.shedIn[0] - w.i % 3 * .45, M.shedIn[1] + (w.i % 2) * .4, dt)) { this.face(w, ...M.shed, dt); w.t += dt; if (w.t > .07) { w.t = 0; w.n--; const v = this.logVal(); this.s.wood += v; this.gainW(v); this.fly('log', [w.x, 1, w.z], [M.shed[0], 1, M.shed[1]]); if (w.n <= 0) { w.n = 0; w.st = 0; } } }
@@ -261,9 +261,15 @@ class Sim {
   /* ---- 巨獸 ---- */
   sliceVal() { return Math.min(1e290, this.b.info.val * this.st.meatMul); }
   spawnBeast(now) { const i = beastInfo(this.s.stage); i.hp *= this.st.hpM; this.b = { info: i, size: i.size, hp: i.hp * (now ? clamp(this.s.hpFrac, .02, 1) : 1), max: i.hp, acc: 0, st: now ? 'on' : 'enter', t: 0, z: now ? MAP.beast[1] : -36, cd: 4.5, flash: 0, punch: 0, atk: 0, lean: 0, step: 0, name: i.name }; this.hazards = []; this.ev(now ? 'beastNow' : 'beastIn', i); }
+  /* 獸王冰甲：只有主角親手打得破，打破會暈 2.5 秒、全隊傷害 ×1.5；太久沒打破會自己化掉 */
+  armor() {
+    const b = this.b, st = this.s.stage; if (!b.info.boss || st < 9) return; const L = st >= 40 ? [.75, .5, .25] : [.66, .33], i = b.ai || 0; if (b.sh > 0 || i >= L.length || b.hp > b.max * L[i]) return;
+    b.hp = Math.max(b.hp, b.max * (L[i] - .04)); b.ai = i + 1; b.brk = 0; b.sh = b.shM = 4 + Math.min(4, st * .03); b.sht = 14; this.ev('armor', b);
+  }
+  chip(v) { const b = this.b; if (!(b.sh > 0)) return; b.sh -= v; if (b.sh > 0) return; b.sh = 0; b.brk = 2.5; b.cd = Math.max(b.cd, 2.7); b.ch = 0; this.hazards = []; for (let i = 0; i < 10; i++) this.dropSlice(this.p.x, this.p.z, this.sliceVal(), 0); this.ev('armorBreak', b); }
   hurt(d, x, z, kind, far) {
-    const b = this.b; if (b.st !== 'on') return; let cr = false; d *= (1 + this.st.powl) * (this.might > 0 ? 1.5 : 1); if (R() < this.st.crit) { d *= 3; cr = true; }
-    b.hp -= d; b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
+    const b = this.b; if (b.st !== 'on') return; let cr = false; d *= (1 + this.st.powl) * (this.might > 0 ? 1.5 : 1); if (R() < this.st.crit) { d *= 3; cr = true; } if (b.sh > 0) d *= kind === 0 ? .5 : .1; else if (b.brk > 0) d *= 1.5;
+    b.hp -= d; this.armor(); b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
     b.acc += Math.min(d, b.max) / b.max * b.info.n; const c = Math.min(Math.floor(b.acc), 14); if (b.acc >= 1) { const v = Math.floor(b.acc) * this.sliceVal() / c; b.acc -= Math.floor(b.acc); for (let i = 0; i < c; i++) { this.dropSlice(x, z, v, kind); if (this.st.twin && R() < this.st.twin) this.dropSlice(x, z, v, kind); } }
     this.ev('hit', { d, x, z, kind, cr, far }); if (b.hp <= 0) this.killBeast();
   }
@@ -289,13 +295,15 @@ class Sim {
     if (b.st === 'enter') { const k = clamp(b.t / 1.7, 0, 1); b.z = lerp(-36, MAP.beast[1], 1 - Math.pow(1 - k, 1.6)); const s = Math.floor(b.t / .34); if (s !== b.step) { b.step = s; this.ev('stomp', .35); } if (k >= 1) { b.st = 'on'; b.t = 0; this.ev('roar', b.info); } return; }
     this.s.hpFrac = b.hp / b.max; b.cd -= dt;
     if (b.cd <= 0 && (this.fighters.length || this.p.z < MAP.gateZ - 1)) {
-      const dif = clamp(this.s.stage / 30, 0, 1); b.cd = (lerp(BAL.atkCd[0], BAL.atkCd[1], dif) + R()) * this.st.spike; b.atk = BAL.tele + .35; const A = [], add = (x, z, r, d = 0) => A.push({ x, z, r, t: 0, T: BAL.tele + d, ice: b.info.atk !== 'stomp' });
+      const st = this.s.stage, dif = clamp(st / 30, 0, 1), TT = b.tl = teleOf(st, b.info.boss), inF = this.p.z < MAP.gateZ - 1; b.cd = (BAL.atkCd[0] + BAL.atkCd[1] / (1 + st / 30) + R()) * this.st.spike; b.atk = TT + .35; b.ch = inF && st >= 6 ? Math.min(4, 1 + Math.floor(st / 35)) + (b.info.boss ? 1 : 0) : 0; b.cht = .7; /* 追擊：接著往主角腳下砸 */ const A = [], add = (x, z, r, d = 0) => A.push({ x, z, r, t: 0, T: TT + d, ice: b.info.atk !== 'stomp' });
       const cx = MAP.beast[0], cz = MAP.beast[1], s = b.size;
       if (b.info.atk === 'stomp') { const n = 3 + Math.round(dif * 5); for (let i = 0; i < n; i++) { const f = this.fighters[Math.floor(R() * this.fighters.length)], a = (R() - .5) * 2.4; const x = f && R() < .7 ? f.x + (R() - .5) * .8 : cx + Math.sin(a) * (3.4 * s + R() * 2.5), z = f && R() < .7 ? f.z + (R() - .5) * .8 : cz + Math.cos(a) * (3.6 * s + R() * 2.5); add(x, z, 1.05 + R() * .3, i * .06); } if (this.p.z < MAP.gateZ - 1) add(this.p.x, this.p.z, 1.15, .1); }
       else if (b.info.atk === 'line') { const lanes = 1 + Math.round(dif * 2), pl = this.p.z < MAP.gateZ - 1; for (let l = 0; l < lanes; l++) { const a = l === 0 && pl ? Math.atan2(this.p.x - cx, this.p.z - cz) : (R() - .5) * 1.9; for (let i = 0; i < 5; i++) { const r = 3.2 * s + i * 1.55; add(cx + Math.sin(a) * r, Math.min(-8.6, cz + Math.cos(a) * r), .95, i * .12); } } }
       else { const n = 7 + Math.round(dif * 3), r = 3.5 * s + .5, gap = Math.floor(R() * n); for (let i = 0; i < n; i++) if (i !== gap && i !== gap + 1) { const a = -1.35 + 2.7 * i / (n - 1); add(cx + Math.sin(a) * r, cz + Math.cos(a) * r, .95, i * .05); } }
       this.hazards.push(...A); this.ev('warn');
     }
+    if (b.sh > 0) { b.sht -= dt; if (b.sht <= 0) { b.sh = 0; this.ev('armorOff', b); } } b.brk = Math.max(0, (b.brk || 0) - dt);
+    if (b.ch > 0 && (b.cht -= dt) <= 0) { b.ch--; b.cht = .62; const p = this.p; if (p.z < MAP.gateZ - 1 && p.stun <= 0) { this.hazards.push({ x: p.x + p.vx * .3, z: Math.min(-8.2, p.z + p.vz * .3), r: 1.1, t: 0, T: b.tl * .85, ice: b.info.atk !== 'stomp' }); this.ev('chase'); } }
     let any = false;
     for (const h of this.hazards) { h.t += dt; if (h.t >= h.T && !h.done) { h.done = true; any = true; this.ev('boom', h); for (const f of this.fighters) if (f.st !== 'gear' && dist(f.x, f.z, h.x, h.z) < h.r + .1) this.hitFighter(f, h); if (this.p.stun <= 0 && this.p.safe <= 0 && dist(this.p.x, this.p.z, h.x, h.z) < h.r) this.hitPlayer(h); } }
     if (any) this.ev('stomp', .5); this.hazards = this.hazards.filter(h => h.t < h.T + .55);
@@ -303,7 +311,12 @@ class Sim {
   get pow() { return beastPow(this.s.stage, this.s.camp, this.b.info.boss); }
   hitFighter(f, h) { const a = Math.atan2(f.x - MAP.beast[0], f.z - MAP.beast[1]); if (f.inv > this.time) return; f.inv = this.time + .5; f.hp -= this.pow; f.hit = 1; f.kx = Math.sin(a) * 5; f.kz = Math.cos(a) * 5; if (f.hp <= 0) { f.dead = true; this.gone.push({ x: f.x, y: .3, z: f.z, vx: Math.sin(a) * 5 + (R() - .5) * 3, vy: 11 + R() * 4, vz: 5 + R() * 4, t: 0, c: f.c }); this.ev('ko', f); } }
   hitPlayer() {
-    const p = this.p, w = this.pow; p.stun = Math.min(1.4, .7 + .12 * (w - 1)); p.safe = p.stun + .9; p.hurt = 1; const n = Math.min(80, Math.floor(24 * w), Math.floor(p.stack.length * Math.min(.6, .25 + .05 * (w - 1)))); for (let i = 0; i < n; i++) { const a = R() * TAU; this.item(p.x, 1.6 + i * .06, p.z, Math.sin(a) * 3, 4 + R() * 2, Math.cos(a) * 2 + 1, p.stack.pop()); } this.ev('ouch', n);
+    const p = this.p, w = this.pow; p.stun = Math.min(1.4, .7 + .12 * (w - 1)); p.safe = p.stun + .9; p.hurt = 1; const n = Math.min(80, Math.floor(24 * w), Math.floor(p.stack.length * Math.min(.6, .25 + .05 * (w - 1)))); for (let i = 0; i < n; i++) { const a = R() * TAU; this.item(p.x, 1.6 + i * .06, p.z, Math.sin(a) * 3, 4 + R() * 2, Math.cos(a) * 2 + 1, p.stack.pop()); } p.hp -= w >= 5 ? 3 : w >= 2.6 ? 2 : 1; p.rg = 9; if (p.hp <= 0) this.down(); else this.ev('ouch', n);
+  }
+  /* 血打光：被抬回營火邊，背上的肉掉一半，巨獸趁機喘口氣 */
+  down() {
+    const p = this.p, b = this.b, m = Math.floor(p.stack.length / 2), n = Math.min(40, m); let v = 0; for (let i = 0; i < m; i++) v += p.stack.pop(); for (let i = 0; i < n; i++) { const a = R() * TAU; this.item(p.x, 1.6, p.z, Math.sin(a) * 3, 4 + R() * 3, Math.cos(a) * 2 + .5, v / n); }
+    this.ev('down', { n: m, x: p.x, z: p.z }); b.hp = Math.min(b.max, b.hp + b.max * (b.info.boss ? .15 : .1)); b.ch = 0; p.x = p.px = 0; p.z = p.pz = 5.1; p.vx = p.vz = 0; p.stun = 2; p.safe = 4; p.hp = this.st.php; p.heat = p.rage = p.combo = 0;
   }
   /* ---- 玩家 ---- */
   clampPlayer(p) {
@@ -335,11 +348,12 @@ class Sim {
     const p = this.p, S = this.s.stock, P = this.s.pads, M = MAP; p.px = p.x; p.pz = p.z; p.stun = Math.max(0, p.stun - dt); p.safe = Math.max(0, (p.safe || 0) - dt); p.hurt = Math.max(0, p.hurt - dt * 2); p.bump = Math.max(0, p.bump - dt * 5); p.full = Math.max(0, p.full - dt);
     let mg = Math.min(1, Math.hypot(inp.x, inp.z)); const v = p.stun > 0 ? 0 : 4.7 * this.st.spd * mg, l = Math.hypot(inp.x, inp.z) || 1, tx = inp.x / l * v, tz = inp.z / l * v, k = 1 - Math.exp(-dt * 14); p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
     p.x += p.vx * dt; p.z += p.vz * dt; this.clampPlayer(p); p.walk += Math.hypot(p.vx, p.vz) * dt; const moving = mg > .12 && p.stun <= 0; if (moving) p.rot = angLerp(p.rot, Math.atan2(inp.x, inp.z), Math.min(1, dt * 14));
+    if (p.hp < this.st.php && (p.rg -= dt * (p.z > M.gateZ ? 3 : 1)) <= 0) { p.hp++; p.rg = 5; }
     /* 揮刀 */
     const b = this.b, s = b.size, W = this.wep(), gun = W.id === 'gun', cdW = BAL.chop * W.cd, ex = (p.x - M.beast[0]) / (2.5 * s + W.reach), ez = (p.z - M.beast[1]) / (3.0 * s + W.reach), near = b.st === 'on' && ex * ex + ez * ez < 1; p.near = near;
     if (p.rage > 0) { p.rage -= dt; if (p.rage <= 0) { p.rage = 0; p.heat = 0; this.ev('rageEnd'); } } p.swT += dt * this.st.aspd * (this.frenzy > 0 ? 1.8 : 1) * (p.rage > 0 ? RAGE.rate : 1); p.swing = Math.max(0, p.swing - dt * (gun ? 5.5 : W.id === 'axe' ? 3 : 4.2) * this.st.aspd ** .5); p.comT -= dt; if (p.comT <= 0) p.combo = 0;
     const face = (x, z) => !gun || Math.cos(p.rot - Math.atan2(x - p.x, z - p.z)) > .94; // 槍口轉到位才開火
-    p.aim = null; if (near && p.stun <= 0) { p.aim = 'beast'; if (!moving || gun) p.rot = angLerp(p.rot, Math.atan2(M.beast[0] - p.x, M.beast[1] - p.z), Math.min(1, dt * (gun ? 22 : 12))); if (p.swT >= cdW && face(M.beast[0], M.beast[1])) { p.swT = 0; p.swing = 1; p.hits++; let pw = this.power(W), sup = false; if (W.id === 'blade') { p.combo++; p.comT = 1.5; } const a = Math.atan2(p.x - M.beast[0], p.z - M.beast[1]), hx = M.beast[0] + Math.sin(a) * 2.4 * s, hz = M.beast[1] + Math.cos(a) * 2.9 * s; if (p.rage > 0) pw *= RAGE.dmg; if (gun) { sup = this.shot(hx, 2.1 * s, hz); if (sup) { pw *= 3; b.cd = Math.max(b.cd, .3) + (p.rage > 0 ? .15 : .5); for (let i = 0; i < 4; i++) this.dropSlice(p.x, p.z, this.sliceVal() * .5, 0); } } else { const ax = W.id === 'axe'; sup = p.hits % (ax ? 3 : 6) === 0; if (sup) { pw *= ax ? 2.2 : 1.8; if (ax) b.cd = Math.max(b.cd, .3) + (p.rage > 0 ? .15 : .5); for (let i = 0; i < (ax ? 3 : 2); i++) this.dropSlice(p.x, p.z, this.sliceVal() * .5, 0); } this.ev('slash', { x: p.x, z: p.z, rot: a + Math.PI, k: W.id, sup, rage: p.rage > 0, hx, hz, gap: this.gap(W) }); this.charge(W); } this.hurt(this.st.pd * pw, p.x, p.z, 0, gun || sup ? { hx, hz, sup } : null); } }
+    p.aim = null; if (near && p.stun <= 0) { p.aim = 'beast'; if (!moving || gun) p.rot = angLerp(p.rot, Math.atan2(M.beast[0] - p.x, M.beast[1] - p.z), Math.min(1, dt * (gun ? 22 : 12))); if (p.swT >= cdW && face(M.beast[0], M.beast[1])) { p.swT = 0; p.swing = 1; p.hits++; let pw = this.power(W), sup = false; if (W.id === 'blade') { p.combo++; p.comT = 1.5; } const a = Math.atan2(p.x - M.beast[0], p.z - M.beast[1]), hx = M.beast[0] + Math.sin(a) * 2.4 * s, hz = M.beast[1] + Math.cos(a) * 2.9 * s; if (p.rage > 0) pw *= RAGE.dmg; if (gun) { sup = this.shot(hx, 2.1 * s, hz); if (sup) { pw *= 3; b.cd = Math.max(b.cd, .3) + (p.rage > 0 ? .15 : .5); for (let i = 0; i < 4; i++) this.dropSlice(p.x, p.z, this.sliceVal() * .5, 0); } } else { const ax = W.id === 'axe'; sup = p.hits % (ax ? 3 : 6) === 0; if (sup) { pw *= ax ? 2.2 : 1.8; if (ax) b.cd = Math.max(b.cd, .3) + (p.rage > 0 ? .15 : .5); for (let i = 0; i < (ax ? 3 : 2); i++) this.dropSlice(p.x, p.z, this.sliceVal() * .5, 0); } this.ev('slash', { x: p.x, z: p.z, rot: a + Math.PI, k: W.id, sup, rage: p.rage > 0, hx, hz, gap: this.gap(W) }); this.charge(W); } this.chip(cdW * (sup ? 2 : 1)); this.hurt(this.st.pd * pw + b.max * BAL.mine * W.cd * (gun ? .7 : 1) * (sup ? 2 : 1), p.x, p.z, 0, gun || sup ? { hx, hz, sup } : null); } }
     /* 砍樹 */
     if (P.forest && !near && p.x < M.westX && p.stun <= 0) {
       const L = []; for (const t of this.trees) if (t.st === 'up' && t.hp > 0) { const d = dist(p.x, p.z, t.x, t.z) - (t.big ? .7 : 0); if (d < (gun ? 4.8 : 2.7)) L.push([d, t]); } L.sort((q, r) => q[0] - r[0]);
@@ -395,7 +409,7 @@ class Sim {
   chopTree(t, w) { t.hp--; t.shake = 1; t.dir = Math.atan2(t.x - w.x, t.z - w.z); this.ev('chopTree', t); if (t.hp > 0) return t.big ? 2 : 1; t.st = 'fall'; t.t = 0; t.by = null; this.ev('timber', t); return t.big ? 14 : 4; }
   dropLog(t, w, v) { if (this.logs.length > 90) { this.logs[0].val += v; return; } const y = 1 + R() * 1.5, vy = 3.5 + R() * 2.5, k = (vy + Math.sqrt(vy * vy + 34 * y)) / 17, a = R() * TAU, r = .3 + R() * 1.1; this.logs.push({ x: t.x, y, z: t.z, vx: (w.x + Math.sin(a) * r - t.x) / k, vy, vz: (w.z + Math.cos(a) * r - t.z) / k, val: v, t: 0, rot: R() * 6, sp: (R() - .5) * 12, rest: false }); }
   stepForest(dt) {
-    for (const t of this.trees) { t.t += dt; t.shake = Math.max(0, t.shake - dt * 3.2); if (t.st === 'fall' && t.t > .85) { t.st = 'gone'; t.t = 0; this.ev('thud', t); } else if (t.st === 'gone' && t.t * this.st.grow > (t.big ? 26 : 9)) { t.st = 'up'; t.t = 0; t.hp = t.max; } }
+    for (const t of this.trees) { t.t += dt; t.shake = Math.max(0, t.shake - dt * 3.2); if (t.st === 'fall' && t.t > .85) { t.st = 'gone'; t.t = 0; this.ev('thud', t); } else if (t.st === 'gone' && t.t * this.st.grow > (t.big ? 18 : 5.5)) { t.st = 'up'; t.t = 0; t.hp = t.max; } }
     const p = this.p, cap = this.logCap(); let free = cap - p.logs.length - this.logAir;
     for (const it of this.logs) {
       it.t += dt; if (it.fly) { it.ft += dt / .24; const k = Math.min(1, it.ft); it.x = lerp(it.fx, p.x, k * k); it.z = lerp(it.fz, p.z, k * k); it.y = lerp(it.fy, 1.3, k) + Math.sin(k * Math.PI) * 1.1; it.rot += dt * 10; if (k >= 1) { it.dead = true; this.logAir--; p.logs.push(it.val); this.gainW(it.val); p.bump = .7; this.ev('pickLog', p.logs.length); } continue; }
