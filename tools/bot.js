@@ -1,6 +1,6 @@
 // 機器人照著遊戲的指引箭頭玩，快轉量節奏
 const fs=require('fs'),vm=require('vm');const D=require('path').join(__dirname,'..','js')+'/';
-vm.runInThisContext(fs.readFileSync(D+'data.js','utf8')+';'+fs.readFileSync(D+'sim.js','utf8')+';globalThis.X={Sim,UPS,PERKS,PADS,fmt,beastInfo,beastPow,freshState}');
+vm.runInThisContext(fs.readFileSync(D+'data.js','utf8')+';'+fs.readFileSync(D+'sim.js','utf8')+';'+fs.readFileSync(D+'save.js','utf8')+';globalThis.X={SaveCode,SAVE_HOME,Sim,UPS,PERKS,PADS,fmt,beastInfo,beastPow,freshState}');
 const {Sim,UPS,PERKS,fmt}=X;
 class Bot{constructor(sim,o={}){this.s=sim;this.o=o;this.buyT=0;this.stuck=0;}
  input(dt){const s=this.s,g=s.goal();this.g=g;const p=s.p;let dx=g.x-p.x,dz=g.z-p.z;

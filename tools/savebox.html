@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>進度視窗預覽（開發用）</title>
+<body><div id="sv"></div><script src="../js/data.js"></script><script src="../js/sim.js"></script><script src="../js/save.js"></script><script>
+/* 開發用：不開遊戲，直接看進度視窗長什麼樣。#old 舊網址 #home 新網址 #ask 確認 #bad 壞掉的碼 */
+fetch('../index.html').then(r => r.text()).then(t => { const s = document.createElement('style'); s.textContent = /<style>([\s\S]*?)<\/style>/.exec(t)[1].replace(/url\(fonts/g, 'url(../fonts'); document.head.append(s); const mk = (n, k, m) => { const q = new Sim(null).save(); q.stage = n; q.kills = k; q.time = m * 60; return q; }, st = mk(86, 86, 154); let cur = mk(3, 3, 6), pv = st; const go = () => { const h = location.hash, b = new SaveBox(document.getElementById('sv'), { home: h !== '#old', get: () => h === '#ask' || h === '#home' ? cur : st, prev: () => pv, use: (s) => { pv = cur; cur = s; } }); h === '#ask' ? b.ask(st, '帶過來的進度') : h === '#bad' ? b.bad() : b.main(); }; addEventListener('hashchange', go); go(); });
+</script></body></html>

@@ -77,3 +77,19 @@ test('林場：伐木工雇滿、玩家一直砍，永遠有樹', () => {
   const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.up = { njack: 5, wspd: 16, wcap: 12, cleave: 10, dmg: 30 }; s.load(s.s); s.s.wep = 'axe'; s.p.x = s.p.px = -14; s.p.z = s.p.pz = 1; let mn = 99;
   for (let i = 0; i < 30 * 90; i++) { let b = null, bd = 99; for (const t of s.trees) if (t.st === 'up' && t.hp > 0) { const d = Math.hypot(t.x - s.p.x, t.z - s.p.z); if (d < bd) { bd = d; b = t; } } s.p.logs.length = 0; s.step(1 / 30, b && bd > 1.6 ? { x: (b.x - s.p.x) / bd, z: (b.z - s.p.z) / bd } : { x: 0, z: 0 }); mn = Math.min(mn, s.trees.filter(t => t.st === 'up' && t.hp > 0).length); } assert.ok(mn >= 8, '最少只剩 ' + mn);
 });
+
+test('進度碼：早期、中期、後期、舊版存檔都能原封不動搬過去', () => {
+  const { SaveCode, SAVE_HOME } = require('./bot.js'), L = [];
+  for (const m of [.3, 8, 25]) { const s = new Sim(null), b = new Bot(s, { buy: 1 }); for (let t = 0; t < m * 60; t += .05) s.step(.05, b.input(.05)); L.push(s.save()); }
+  const late = new Sim(JSON.parse(JSON.stringify(L[2]))); for (const p of PADS) if (!p.max || p.max > 0) late.s.pads[p.id] = late.s.pads[p.id] || 1; for (const u of UPS) late.s.up[u.id] = u.max ? u.max : 137; Object.assign(late.s, { stage: 400, best: 999, kills: 123456, meat: 9.87e15, coin: 1.23e11, bone: 4567 }); L.push(late.save());
+  const old = JSON.parse(JSON.stringify(L[1])); delete old.hv; L.push(old);
+  for (const st of L) {
+    const code = SaveCode.encode(st), url = SaveCode.link(st), J = JSON.stringify(st, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(7)) : v); assert.ok(url.startsWith(SAVE_HOME + '#CHOP1.')); assert.ok(url.length < 3000, '網址太長 ' + url.length); assert.match(code, /^[\w.-]+$/);
+    for (const t of [code, url, '幫你存好了：\n' + url + '\n快來玩', url.replace(/(.{60})/g, '$1\n')]) assert.equal(JSON.stringify(SaveCode.decode(t)), J);
+    const a = new Sim(JSON.parse(J)), b = new Sim(SaveCode.decode(url)); assert.equal(a.s.stage, b.s.stage); assert.equal(a.s.kills, b.s.kills); assert.deepEqual(b.s.pads, a.s.pads); assert.deepEqual(b.s.up, a.s.up); assert.equal(b.s.meat, a.s.meat); assert.equal(b.s.hv, 3);
+    for (let i = 1; i < 40; i++) assert.equal(SaveCode.decode(url.slice(0, Math.floor(url.length * i / 40))), null);
+    for (let i = 0; i < 60; i++) { const k = SAVE_HOME.length + 7 + Math.floor((code.length - 16) * i / 60), c = url[k] === 'A' ? 'B' : 'A'; assert.equal(SaveCode.decode(url.slice(0, k) + c + url.slice(k + 1)), null); }
+  }
+  for (const t of ['', null, 'CHOP1..', 'CHOP1.AAAA.0000000', SAVE_HOME]) assert.equal(SaveCode.decode(t), null);
+  const fake = SaveCode.encode({ v: 1, stage: 3 }), nan = SaveCode.encode({ ...L[1], meat: 'x' }); assert.equal(SaveCode.decode(fake), null); assert.equal(SaveCode.decode(nan), null);
+});
