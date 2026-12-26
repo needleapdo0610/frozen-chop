@@ -1,12 +1,17 @@
 const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS } = require('./bot.js');
-test('照著指引玩 45 分鐘，流程不會卡住', () => {
+test('照著指引玩 54 分鐘，流程不會卡住', () => {
   const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
-  for (let t = 0; t < 45 * 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20));
+  for (let t = 0; t < 54 * 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20));
   for (const p of PADS) assert.ok(built[p.id] !== undefined, p.name + ' 沒蓋到'); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
   const s = JSON.parse(JSON.stringify(sim.save())), b = new Sim(s); assert.equal(b.s.stage, sim.s.stage); assert.deepEqual(b.s.up, sim.s.up); assert.ok(Math.abs(b.wealth / sim.wealth - 1) < 1e-9);
   const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(Math.abs(sim.s.bone - b0 - g) < 1e-6); assert.equal(sim.s.stage, 0); for (let t = 0; t < 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0);
 });
 test('打到很遠數字也不會壞掉', () => { const s = new Sim(null); s.s.stage = 6000; Object.assign(s.s.up, { dmg: 3000, adm: 3000, val: 4000 }); s.s.fighters = 9; s.load(s.s); for (let i = 0; i < 2000; i++) s.step(1 / 20, { x: 0, z: -1 }); assert.ok(Number.isFinite(s.wealth) && Number.isFinite(s.b.max) && Number.isFinite(s.b.hp)); });
+test('血條一條一條打：每條都有獎勵，多的傷害接著算，中途存檔讀回來一樣', () => {
+  let n = 0, meat = 0; const s = new Sim(null, (e, d) => { if (e === 'layer') n += d.n; }); s.s.stage = 49; s.s.pads.street = 1; s.load(s.s); s.recalc(); const N = s.b.info.bars, one = s.b.max / N; assert.ok(N >= 20 && N <= 30, 'N ' + N); assert.equal(s.b.ly, N);
+  s.st.crit = 0; s.b.ai = 99; s.b.st = 'on'; const c0 = s.s.coin; s.hurt(one * 2.5, 0, -12, 0); assert.equal(n, 2); assert.equal(s.b.ly, N - 2); assert.ok(s.s.coin > c0); s.stepBeast(1 / 60); const b = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(b.b.ly, N - 2); assert.ok(Math.abs(b.b.hp / b.b.max - s.b.hp / s.b.max) < 1e-6);
+  s.hurt(s.b.max * .5, 0, -12, 0); assert.ok(s.b.half && s.b.mv); s.hurt(s.b.max, 0, -12, 0); assert.equal(n, N); assert.equal(s.s.stage, 50); void meat;
+});
 test('還沒有林場時的舊進度讀得回來，也不會突然變難', () => {
   const old = { v: 1, meat: 5000, coin: 80, bone: 7, stage: 26, hpFrac: .5, pads: Object.fromEntries(PADS.filter(p => !['forest', 'jack', 'stoker', 'butler'].includes(p.id)).map(p => [p.id, 1])), paid: { tower: 3 }, up: { dmg: 20, adm: 18, acnt: 9, mag: 2 }, perk: { pdmg: 2 }, pot: 3, stock: { ore: 3, fin: 2, ain: 1, blade: 4, tbl: 5, raw: 2, dish: 1, cnt: 3, cash: 9 }, fighters: 9, made: 40, sold: 50, kills: 40, camp: 1, best: 30, time: 2000, earned: 9e5, bonesEver: 7, rate: { m: 40, c: 2 }, set: { snd: false, auto: true }, seen: { move: 1 }, t: 1 };
   const s = new Sim(JSON.parse(JSON.stringify(old))); assert.equal(s.s.stage, 26); assert.ok(s.s.wood < 3); assert.equal(s.s.set.snd, false); assert.equal(s.s.hv, 3); assert.deepEqual(s.s.up, old.up); assert.deepEqual(s.s.perk, old.perk); assert.deepEqual(s.s.pads, old.pads); assert.equal(s.s.pot, 3); assert.equal(s.s.bone, 7); assert.ok(s.s.meat > 0 && s.s.meat <= 5000 && s.s.coin > 0 && s.s.coin <= 80); const twice = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(twice.s.meat, s.s.meat); assert.equal(twice.s.adj, s.s.adj);

@@ -66,9 +66,9 @@ const SHOPS = [
 ];
 /* 任務：完成一個得一顆星，星星集滿就升階選獎勵。n=基本數量, g=每階多要幾成 */
 const QUESTS = {
-  kill: { t: n => `打倒 ${n} 隻巨獸`, icon: 'cleaver', n: 6, g: .08 }, boss: { t: n => `打倒 ${n} 隻獸王`, icon: 'bone', n: 1, g: .05 }, slice: { t: n => `親手撿 ${n} 片肉`, icon: 'meat', n: 120, g: .08 },
+  kill: { t: n => `打掉 ${n} 條血`, icon: 'cleaver', n: 8, g: .08 }, boss: { t: n => `獸王血條打 ${n} 條`, icon: 'bone', n: 10, g: .05 }, slice: { t: n => `親手撿 ${n} 片肉`, icon: 'meat', n: 120, g: .08 },
   rage: { t: n => `放 ${n} 次大招`, icon: 'fire', n: 3, g: .08 }, up: { t: n => `買 ${n} 次升級`, icon: 'up', n: 12, g: .1 }, hare: { t: () => '抓到金毛雪兔', icon: 'coin', n: 1, g: 0, req: s => s.pads.table },
-  tree: { t: n => `砍倒 ${n} 棵樹`, icon: 'tree', n: 6, g: .06, req: s => s.pads.forest }, sale: { t: n => `賣出 ${n} 份商品`, icon: 'shop', n: 60, g: .15, req: s => s.pads.street }, shop: { t: n => `店鋪擴店 ${n} 次`, icon: 'market', n: 3, g: .06, req: s => s.shop[0].h }, cash: { t: n => `親手收 ${n} 疊銀魚幣`, icon: 'coin', n: 40, g: .06, req: s => s.pads.street }, fish: { t: n => `釣到 ${n} 條魚`, icon: 'fish', n: 8, g: .06, req: s => s.pads.pond }, vip: { t: n => `招待 ${n} 位貴客`, icon: 'crown', n: 1, g: .04, req: s => s.shop[0].h },
+  tree: { t: n => `砍倒 ${n} 棵樹`, icon: 'tree', n: 6, g: .06, req: s => s.pads.forest }, sale: { t: n => `賣出 ${n} 份商品`, icon: 'shop', n: 60, g: .15, req: s => s.pads.street }, shop: { t: n => `店鋪擴店 ${n} 次`, icon: 'market', n: 3, g: .06, req: s => s.shop[0].h }, cash: { t: n => `親手收 ${n} 疊錢`, icon: 'coin', n: 40, g: .06, req: s => s.pads.street }, fish: { t: n => `釣到 ${n} 條魚`, icon: 'fish', n: 8, g: .06, req: s => s.pads.pond }, vip: { t: n => `招待 ${n} 位貴客`, icon: 'crown', n: 1, g: .04, req: s => s.shop[0].h },
 };
 /* 升階獎勵：三選一，可以一直疊，搬營地也帶著走 */
 const BOONS = [
@@ -174,7 +174,7 @@ const UPS = [
 ];
 /* 補給：花銀魚幣立刻生效。價格跟著收入走，sec=幾秒的收入 */
 const SUPPLY = [
-  { id: 'bomb', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, note: '直接炸掉巨獸一截血' }, { id: 'wind', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, note: '滿地的肉一次收光，再多五成' },
+  { id: 'bomb', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, note: '直接炸掉巨獸一條血' }, { id: 'wind', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, note: '滿地的肉一次收光，再多五成' },
   { id: 'ad', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, note: '客人馬上湧進來 22 秒' }, { id: 'feast', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, note: '大家加速 15 秒' },
 ];
 /* 升級的用途與份量：推薦清單和管家的方向看這裡。a 攻擊、m 賺錢、u 其他；數字是它大約影響整體的多少 */
@@ -216,17 +216,19 @@ const BLADES = [0xcfd8e6, 0xa9c6ff, 0xffd166, 0x7ff0ff, 0xff8a5c, 0xd59bff, 0x8a
 
 const BAL = {
   hp0: 24, hpC: [.07, 5], n0: 26, nPer: 2, nMax: 64, valC: [.16, 1.2], logC: [.1, 1.1], boneC: [6, .05, 1.8], bossHp: 3, bossN: 1.8,
-  chop: .46, army: 1.0, armyT: .85, atkCd: [2.4, 2.8], tele: [.8, .55], mine: .002,
+  chop: .46, army: 1.0, armyT: .85, atkCd: [2.4, 2.8], tele: [.8, .55], mine: .0006, rx: .4,
 };
 /* 預警時間：越後面越短，最快 .8 秒 */
 const teleOf = (st, boss) => (BAL.tele[0] + BAL.tele[1] / (1 + st / 45)) * (boss ? .94 : 1);
 /* 殺傷力：獸王照隻數的 1.25 次方慢慢變痛，普通巨獸只漲四成；每搬一次營地多算 20 隻 */
 const beastPow = (st, camp = 0, boss = true) => 1 + .012 * Math.pow(st + 20 * camp, 1.25) * (boss ? 1 : .4);
+/* 血量倍數：前幾隻從 2 倍慢慢加到 10 倍，之後都是 10 倍。血條分成好幾條，一條大約是以前的一隻 */
+const hpX = st => [2, 3, 4, 6, 7, 9][st] || 10, hpN = (st, boss) => Math.round(hpX(st) * (1 + Math.min(1, st / 60)) * (boss ? 1.5 : 1));
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
 const beastInfo = (st) => {
   const cyc = Math.floor(st / BEASTS.length), boss = st % 5 === 4, b0 = BEASTS[boss ? BOSSES[cyc % 5] : st % BEASTS.length], b = boss && b0.id !== 'deer' ? { ...b0, name: b0.name + '王' } : b0; // 獸王輪流當，不會永遠是鹿
   return { ...b, boss, cyc, tint: cyc ? TINT2[(cyc - 1) % (TINT2.length - 1) + 1] : b.tint, name: (PRE[cyc % PRE.length] || '') + b.name + (cyc >= PRE.length ? ' ' + (Math.floor(cyc / PRE.length) + 1) + ' 代' : ''),
-    hp: BAL.hp0 * Math.pow(1 + BAL.hpC[0] * st, BAL.hpC[1]) * (1 + st / (st + 25)) * (boss ? BAL.bossHp : 1), n: Math.round(Math.min(BAL.nMax, BAL.n0 + st * BAL.nPer) * (boss ? BAL.bossN : 1)), val: Math.pow(1 + BAL.valC[0] * st, BAL.valC[1]), size: Math.min(1.36, 1.0 + st * .015) * (boss ? 1.14 : 1) };
+    x: hpX(st), rx: Math.pow(hpX(st), BAL.rx), bars: hpN(st, boss), hp: BAL.hp0 * hpX(st) * Math.pow(1 + BAL.hpC[0] * st, BAL.hpC[1]) * (1 + st / (st + 25)) * (boss ? BAL.bossHp : 1), n: Math.round(Math.min(BAL.nMax, BAL.n0 + st * BAL.nPer) * (boss ? BAL.bossN : 1)), val: Math.pow(1 + BAL.valC[0] * st, BAL.valC[1]), size: Math.min(1.36, 1.0 + st * .015) * (boss ? 1.14 : 1) };
 };
 /* 舊存檔（指數型曲線）換算用：等級全部照舊，素材換成買得到差不多東西的量，難度維持在原地 */
 const OLD = {

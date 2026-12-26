@@ -41,6 +41,7 @@ class Sound {
       case 'clink': if (this.ok('clink', .1)) { this.tone(1900, 1850, .16, .07, 'triangle'); this.tone(2870, 2800, .1, .04); this.noise(4000, 3000, .03, .12); } break;
       case 'mine': if (this.ok('mine', .12)) { this.noise(3200, 1500, .05, .14, 2); this.tone(700, 420, .05, .06, 'square'); } break;
       case 'forge': if (this.ok('forge', .1)) this.tone(1320, 1980, .12, .07); break;
+      case 'layer': if (this.ok('layer', .12)) { this.noise(3600, 500, .22, .4, .7); this.tone(130, 45, .28, .6); [784, 1047, 1319].forEach((f, i) => this.tone(f, f * 1.02, .1, .13, 'triangle', .03 + i * .045)); } break; case 'newMove': case 'mad': if (this.ok('mad', .4)) { this.tone(110, 210, .5, .3, 'sawtooth'); this.tone(220, 70, .6, .3, 'sawtooth', .35); this.noise(400, 1800, .5, .25, 1); } break;
       case 'warn': if (this.ok('warn', .3)) { this.tone(170, 240, .22, .16, 'sawtooth'); } break;
       case 'stomp': if (this.ok('stomp', .1)) { this.tone(95, 32, .32, .7 * Math.min(1, d + .3)); this.noise(300, 60, .25, .3, .7, 'lowpass'); } break;
       case 'roar': if (this.ok('roar', .5)) { this.tone(150, 62, .7, .22, 'sawtooth'); this.noise(500, 160, .7, .22, 1.2); } break;
