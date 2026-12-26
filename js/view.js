@@ -183,7 +183,8 @@ class View {
     for (const q of this.sl) q.t += dt; if (this.sl.length) this.sl = this.sl.filter(q => q.t < q.T);
     for (const q of this.trac) q.t += dt; if (this.trac.length) this.trac = this.trac.filter(q => q.t < (q.T || .11)); for (const q of this.wv) q.t += dt; if (this.wv.length) this.wv = this.wv.filter(q => q.t < .34); for (const q of this.cut) q.t += dt; if (this.cut.length) this.cut = this.cut.filter(q => q.t < .16); for (const q of this.crk) q.t += dt; if (this.crk.length) this.crk = this.crk.filter(q => q.t < .5);
     this.t += dt; const c = this.cam, S = this.sim, p = S.p; const fk = 1 - Math.exp(-dt * 5); /* 寬螢幕原本站得太近，巨獸的頭會被切掉：到戰場就退遠一點、往前看 */ const wd = clamp(42 / Math.max(5.7 / (.2867 * (this.asp || .46)), 31), 1, 1.36), wk = (wd - 1) / .36, inF = clamp((MAP.gateZ + 1.5 + 2.2 * wk - p.z) / 4, 0, 1); let tx = p.x * .92, tz = p.z - lerp(.6, 3.1 + 1.6 * wk, inF); if (this.look) { this.look.t -= dt; tx = this.look.x; tz = this.look.z; if (this.look.t <= 0) this.look = null; }
-    c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(1, 1.16 * wd, inF) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2);
+    { /* 獸王太高就退遠一點、往前看，但主角不能跑到按鈕後面 */ let e = this.ex || 0; if (this.bTop && inF > .5 && this.g.VP[15] !== undefined) { const lim = 1 - 2 * (this.barB || .16), a = this.g.project(0, this.bTop[0], this.bTop[1])[1] - lim, u = -.42 - this.g.project(p.x, 0, p.z)[1]; e += (u > 0 ? -u : a > .02 ? a : a < -.1 ? (a + .1) * .5 : 0) * dt * 2.2; } else e -= dt * .4; this.ex = e = clamp(e, 0, .42); tz -= e * 9; }
+    c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(1, 1.16 * wd, inF) * (1 + (this.ex || 0) * .8) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2);
     const b = this.bend, h = p.stack.length; const ax = -p.vx * .16, az = -p.vz * .16, K = 60 / (1 + h * .012), D = 7; b.vx += ((ax - b.x) * K - b.vx * D) * dt; b.vz += ((az - b.z) * K - b.vz * D) * dt; b.x += b.vx * dt; b.z += b.vz * dt;
     for (const q of this.parts) { q.t += dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rot += q.sp * dt; q.s += q.grow * dt; if (!q.g) { q.vx *= 1 - 2.5 * dt; q.vz *= 1 - 2.5 * dt; } else if (q.y < .05) { q.y = .05; q.vy *= -.3; } } this.parts = this.parts.filter(q => q.t < q.life);
     for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } this.texts = this.texts.filter(q => q.t < q.life);
@@ -192,6 +193,8 @@ class View {
     // 地區色調
     const zi = zoneOf(S.s.stage), Z = ZONES[zi % ZONES.length], k = this.env ? 1 - Math.exp(-dt * .9) : 1, E = this.env || (this.env = {}); for (const f of ['sun', 'amb', 'sky', 'fog']) E[f] = E[f] ? E[f].map((v, i) => lerp(v, Z[f][i], k)) : Z[f].slice(); for (const f of ['snow', 'tree']) { const h2 = hex(Z[f]); E[f] = E[f] ? E[f].map((v, i) => lerp(v, h2[i], k)) : h2; } E.night = lerp(E.night || 0, zi % 4 === 1 ? 1 : .35, k);
   }
+  /* 畫巨獸，順便記下皇冠在哪：鏡頭用它把整隻留在血條下面 */
+  drawTop(vis) { const G = this.g, b = this.sim.b, od = G.draw; let y = 0, z = MAP.beast[1]; if (!b.info.boss) { this.bTop = null; return this.drawBeast(vis); } G.draw = function (m, X, ...a) { if (m === this._crown) { const q = X.pt(0, .9, 0); if (q[1] > y) { y = q[1]; z = q[2]; } } return od.call(this, m, X, ...a); }; G._crown = this.M.crown; try { this.drawBeast(vis); } finally { delete G.draw; } this.bTop = b.st === 'on' || b.st === 'enter' && b.t > 1 ? [y || 5 * b.size, z] : null; }
   render(w, h) {
     const G = this.g, M = this.M, X = this.x, S = this.sim, s = S.s, P = s.pads, p = S.p, t = this.t, c = this.cam, E = this.env, asp = this.asp = w / h, D = Math.max(5.7 / (.2867 * asp), 31) * c.d * this.zoom; const one = [1, 1, 1];
     const sx = c.shake ? Math.sin(t * 71) * c.shake * .22 : 0, sy = c.shake ? Math.cos(t * 83) * c.shake * .22 : 0, kx = this.kick.x, kz = this.kick.z; const dMod = D;
@@ -240,7 +243,7 @@ class View {
     /* 倒下的隊員留下頭盔和插在雪裡的刀，幾秒後沉進雪裡 */
     for (const q of S.fell) { if (!vis(q.x, q.z)) continue; const dn = q.t < .45 ? (.45 - q.t) * 5 : -Math.max(0, q.t - 5.5) * .9, X = this.x; X.reset().move(q.x, dn - .52, q.z).ry(q.r).rz(.22).scale(.92); G.draw(M.hatHelm, X, 1, 1, 1, 0); const b = this.bc; X.reset().move(q.x + .42, dn + .95, q.z - .1).ry(q.r).rx(3.3); G.draw(M.clB, X, b[0], b[1], b[2], 0); G.draw(M.clH, X, 1, 1, 1, 0); G.dec(q.x, .03, q.z, 1.1, 1.1, 0, 0, .3, .3, .55, .25 * Math.min(1, 7 - q.t), 0); }
     for (const g of S.gone) this.peng(g.x, g.y, g.z, g.t * 3, { tint: PG[Math.floor(g.c * 6)], hat: 'hatHelm', scarf: [.2, .78, .72], tum: g.t * 11, flap: true });
-    if (P.market) this.drawFun(s, t, B); this.drawPets(s, t); this.drawBeast(vis);
+    if (P.market) this.drawFun(s, t, B); this.drawPets(s, t); this.drawTop(vis);
     /* 玩家 */
     const sp = Math.hypot(p.vx, p.vz), sn = Math.sin(p.rot), cs = Math.cos(p.rot), PS = 1.24, H = p.hand; const W = S.wep(), wid = W.id, K = W.kind, wT = S.wtier(wid), wC = TCOL[wid][wT], tool = p.ham ? 'hammer' : p.mine ? 'pick' : null, busy = !!(H || S.fs.near), gn = K === 'gun' && !H && !tool, wp = clamp((t - this.wepT) * 4, 0, 1), big = wp < 1 ? 1 + Math.sin(wp * 3.14) * .5 : 1, rg = p.rage > 0 && !H, spin = rg && wid === 'axe' && p.near, sw = p.swing;
     let ar = this.swingArm(sw), al = null, push = 0, tilt = 0, mesh = busy || tool ? null : M.weapon(wid, wT, S.pk(W, 0) + S.pk(W, 1)), mesh2 = null;

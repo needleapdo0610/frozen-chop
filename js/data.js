@@ -74,7 +74,7 @@ const QUESTS = {
 const BOONS = [
   { id: 'dmg', eff: '提高全隊攻擊力', icon: 'cleaver', per: '+15%', show: n => '×' + (1 + .15 * n).toFixed(2) }, { id: 'meat', eff: '提高肉價', icon: 'meat', per: '+20%', show: n => '×' + (1 + .2 * n).toFixed(2) }, { id: 'coin', eff: '提高銀魚幣收入', icon: 'coin', per: '+20%', show: n => '×' + (1 + .2 * n).toFixed(2) }, { id: 'wood', eff: '提高木材價值', icon: 'log', per: '+25%', show: n => '×' + (1 + .25 * n).toFixed(2) },
   { id: 'rage', eff: '延長大招時間', icon: 'fire', per: '+1 秒', max: 6, show: n => (5 + n) + ' 秒' }, { id: 'crit', eff: '提高爆擊機率', icon: 'eye', per: '+3%', max: 10, show: n => '+' + 3 * n + '%' }, { id: 'work', eff: '提高工人速度', icon: 'skate', per: '+8%', max: 10, show: n => '+' + 8 * n + '%' }, { id: 'spd', eff: '提高移動速度', icon: 'boot', per: '+5%', max: 6, show: n => '+' + 5 * n + '%' },
-  { id: 'cust', eff: '客人每次多買', icon: 'shop', per: '+1 份', max: 6, show: n => '+' + n + ' 份', req: s => s.pads.street }, { id: 'bone', eff: '提高獸骨掉落機率', icon: 'bone', per: '+6%', max: 8, show: n => 35 + 6 * n + '%' }, { id: 'twin', eff: '肉片多掉一片的機率', icon: 'bag', per: '+6%', max: 10, show: n => 6 * n + '%' }, { id: 'gong', eff: '敲鑼冷卻縮短', icon: 'gong', per: '-4 秒', max: 6, show: n => (38 - 4 * n) + ' 秒', req: s => s.pads.gong },
+  { id: 'cust', eff: '客人每次多買', icon: 'shop', per: '+1 份', max: 6, show: n => '+' + n + ' 份', req: s => s.pads.street }, { id: 'bone', eff: '提高獸骨掉落機率', icon: 'bone', per: '+3%', max: 8, show: n => 20 + 3 * n + '%' }, { id: 'twin', eff: '肉片多掉一片的機率', icon: 'bag', per: '+6%', max: 10, show: n => 6 * n + '%' }, { id: 'gong', eff: '敲鑼冷卻縮短', icon: 'gong', per: '-4 秒', max: 6, show: n => (38 - 4 * n) + ' 秒', req: s => s.pads.gong },
 ];
 /* 大工程：要同時投入兩三種素材，沒有上限。base=第一級要多少, WORKC=價格曲線 */
 const WORKC = [1, 4];

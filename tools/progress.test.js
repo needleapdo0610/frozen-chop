@@ -77,7 +77,7 @@ test('獸王殺傷力慢慢變高，不是指數；血量可以一直升', () =>
   const { beastPow } = require('./bot.js'); const P = [4, 24, 49, 99, 199].map(q => beastPow(q)); for (let i = 1; i < 5; i++) assert.ok(P[i] > P[i - 1]); assert.ok(P[0] < 1.15 && P[3] < 5.5 && P[4] / P[3] < 2.4); assert.ok(beastPow(48, 0, false) < beastPow(49));
   const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 99; s.s.up.ahp = 20; s.load(s.s); const f = s.addFighter(true); f.st = 'run'; s.hitFighter(f, {}); assert.ok(f.max === 22 && f.hp < 19 && f.hp > 13);
   const n = (l, st) => { const q = new Sim(null); for (const p of PADS) q.s.pads[p.id] = 1; q.s.stage = st; q.s.up.ahp = l; q.load(q.s); return q.st.ahp / q.fpow; }; assert.ok(n(400, 104) < 13, '血升再多也會倒'); assert.ok(n(20, 104) > n(2, 104) * 2, '升血要有感'); // 挨幾下會倒
-  const w = new Sim(null); for (const p of PADS) w.s.pads[p.id] = 1; w.s.set.auto = false; w.s.stage = 99; Object.assign(w.s.up, { acnt: 20, ahp: 11 }); w.s.fighters = 24; w.load(w.s); w.s.stock.tbl = 60; let lo = 99; for (let i = 0; i < 30 * 45; i++) { w.b.hp = w.b.max * .4; w.b.ai = 9; w.b.sh = 0; w.step(1 / 30, { x: 0, z: 0 }); lo = Math.min(lo, w.fighters.length); } assert.ok(lo < 20, '獸王戰最少剩 ' + lo); w.s.stage = 100; w.spawnBeast(true); w.s.stock.tbl = 60; for (let i = 0; i < 30 * 60; i++) { w.b.hp = w.b.max * .9; w.step(1 / 30, { x: 0, z: 0 }); } assert.ok(w.fighters.length > 20, '補得回來');
+  const w = new Sim(null); for (const p of PADS) w.s.pads[p.id] = 1; w.s.set.auto = false; w.s.stage = 99; Object.assign(w.s.up, { acnt: 20, ahp: 11 }); w.s.fighters = 24; w.load(w.s); w.s.stock.tbl = 60; let lo = 99; for (let i = 0; i < 30 * 45; i++) { w.b.hp = w.b.max * .4; w.b.ai = 9; w.b.sh = 0; w.step(1 / 30, { x: 0, z: 0 }); lo = Math.min(lo, w.fighters.length); } assert.ok(lo < 20, '獸王戰最少剩 ' + lo); w.s.stage = 100; w.spawnBeast(true); w.s.stock.tbl = 60; for (let i = 0; i < 30 * 60; i++) { if (i % 540 === 539) w.killBeast(); if (w.b.info.boss) w.s.stage++, w.spawnBeast(true); w.step(1 / 30, { x: 0, z: 0 }); } assert.ok(w.fighters.length > 20, '補得回來');
 });
 test('難度：獸王冰甲要親手砍破，血打光會回營地，存檔不會卡住', () => {
   const ev = []; const s = new Sim(null, (e, d) => ev.push(e)); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 24; s.load(s.s); s.b.max = s.b.hp = 1e6; s.b.cd = 99; s.hurt(4e5, 0, 0, 1); assert.ok(s.b.sh > 0 && ev.includes('armor')); const h = s.b.hp; s.hurt(1000, 0, 0, 1); assert.ok(h - s.b.hp <= 301, '冰甲沒擋住隊員');
@@ -119,4 +119,10 @@ test('管家：會留一份給玩家，踩踏板時不搶錢，可以指定先�
 test('收帳：一趟收好幾家；滿級裝上收帳管，錢自己進錢箱', () => {
   const mk = n => { const s = new Sim(null); for (const p of ['store', 'furnace', 'anvil', 'table', 'stall', 'street', 'cashier', 'porter']) s.s.pads[p] = 1; s.s.up.ncol = n; s.s.shop.forEach((q, i) => { q.o = 1; q.cash = s.shopVal(i) * 60; }); s.recalc(); s.syncWorkers(); s.p.z = 0; return s; };
   for (const [n, sec] of [[0, 45], [3, 6]]) { const s = mk(n); for (let t = 0; t < sec; t += .05) s.step(.05, { x: 0, z: 0 }); assert.ok(s.s.shop.every((q, i) => s.bundles(i) < 25), n + ' ' + s.s.shop.map((q, i) => s.bundles(i))); assert.ok(s.s.coin > 0); }
+});
+
+test('隨身三把：自己排、換武器會留在格子裡、舊存檔照最近用的', () => {
+  const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.kills = 60; s.s.wq = ['bow', 'gun']; s.s.wep = 'bow'; s.load(s.s); assert.deepEqual(s.slots(), ['bow', 'gun', 'blade']);
+  assert.ok(s.putSlot('staff', 2)); assert.deepEqual(s.slots(), ['bow', 'gun', 'staff']); s.setWep('hammer'); assert.deepEqual(s.slots(), ['hammer', 'gun', 'staff']); s.setWep('gun'); assert.deepEqual(s.slots(), ['hammer', 'gun', 'staff']);
+  s.putSlot('twin', 1); assert.equal(s.wep().id, 'twin'); assert.deepEqual(new Sim(JSON.parse(JSON.stringify(s.save()))).slots(), ['hammer', 'twin', 'staff']);
 });
