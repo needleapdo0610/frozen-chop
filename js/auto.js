@@ -53,8 +53,18 @@ Object.assign(AUTO, {
   tier(S, id) { return Math.min(3, S.lv('e' + id)); },
   /* 位置：MAP.auto 有指定就用；沒有就排在巨獸南邊兩側（跟著 MAP.beast 走），碰到踏板、建築或出了戰場就往旁邊讓 */
   spot(m) {
-    const o = MAP.auto && MAP.auto[m.id]; if (o) return o; const B = MAP.beast, k = AUTO._k; if (!k || k[0] !== B[0] || k[1] !== B[1] || k[2] !== MAP.gateZ || k[3] !== MAP.cata[0] || k[4] !== MAP.tower[0]) AUTO.place(); return AUTO._at[m.id];
+    if (AUTO.ring()) return MAP.auto[m.id]; const o = MAP.auto && MAP.auto[m.id]; if (o) return o; const B = MAP.beast, k = AUTO._k; if (!k || k[0] !== B[0] || k[1] !== B[1] || k[2] !== MAP.gateZ || k[3] !== MAP.cata[0] || k[4] !== MAP.tower[0]) AUTO.place(); return AUTO._at[m.id];
   },
+  /* 有幾台就平均分成幾份，圍在圓形戰場邊上。讓開路口、巨獸進場的路、瞭望塔、投石機和建築 */
+  ring() {
+    const S = AUTO.S; if (!S || typeof Lay === 'undefined' || !Lay.now || !MAP.gates || MAP.gi === undefined) return false; const P = S.s.pads, own = AUTO.list.filter(m => S.lv('m' + m.id) > 0), key = [Lay.ver, MAP.gi, !!P.tower, !!P.cata, own.map(m => m.id)].join(); if (MAP.auto && MAP.auto._k === key) return true;
+    const g = MAP.gates[MAP.gi], q = Lay.now.cells[g.cell], B = MAP.beast, d = (a, x, z) => Math.hypot(a[0] - x, a[1] - z), F = Object.values(Lay.now.fac || {}).flatMap(v => typeof v[0] === 'number' ? [v] : v), W = [...Lay.now.links.filter(l => l.a === g.cell || l.b === g.cell), ...Lay.roadsOf(Lay.now)], at = a => [q.x + Math.sin(a) * (q.w / 2 - 2.7), q.z + Math.cos(a) * (q.h / 2 - 2.7)];
+    const ok = a => { const [x, z] = at(a); return !(z < B[1] && Math.abs(x - B[0]) < 3.6) && d(MAP.tower, x, z) > 2.7 && d(MAP.cata, x, z) > 3 && d(MAP.muster, x, z) > 2.4 && F.every(v => d(v, x, z) > 2.9) && PADS.every(p => d(p.at, x, z) > 2) && W.every(l => Lay.sl(l, x, z) > 1.3); };
+    const N = 180, st = TAU / N, free = Array.from({ length: N }, (_, i) => ok(i * st)), n = Math.max(1, own.length); let best = null, bs = 1e9;
+    for (let o = 0; o < Math.ceil(N / n); o++) { let s = 0; const L = []; for (let i = 0; i < n; i++) { const c = o + i * N / n; let f = null; for (let k = 0; k < N / n * .48 && f === null; k++) for (const e of [1, -1]) if (free[((Math.round(c + e * k) % N) + N) % N]) { f = Math.round(c + e * k); s += k * k; break; } if (f === null) { f = Math.round(c); s += 4000; } L.push(f * st); } /* 兩側對稱好看一點；只有一兩台時放在前面，看得到 */ s += n < 3 ? L.reduce((a, v) => a + (1 - Math.cos(v)) * 40, 0) : Math.abs(L.reduce((a, v) => a + Math.sin(v), 0)) * 6; if (s < bs) { bs = s; best = L; } }
+    best.sort((a, b) => Math.cos(b) - Math.cos(a)); const A = { _k: key }; AUTO.list.forEach(m => { const i = own.indexOf(m); A[m.id] = at(best[i < 0 ? 0 : i]).map(v => Math.round(v * 20) / 20); }); Object.defineProperty(A, '_k', { enumerable: false }); MAP.auto = A; S._ac = null; return true;
+  },
+  side(m) { return AUTO.spot(m)[0] >= MAP.beast[0] ? 1 : -1; },
   place() {
     const B = MAP.beast, put = [], own = typeof Lay !== 'undefined' && Lay.region, bad = [...PADS.map(p => [...p.at, 1.1]), [...MAP.cata, 1.9], [...MAP.tower, 1.7]]; AUTO._k = [B[0], B[1], MAP.gateZ, MAP.cata[0], MAP.tower[0]]; AUTO._at = {};
     const ok = (x, z) => bad.every(q => Math.hypot(q[0] - x, q[1] - z) >= q[2]) && put.every(q => Math.hypot(q[0] - x, q[1] - z) >= 1.95) && Math.hypot(x - B[0], z - B[1]) > 6.6 && (!own || [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(e => Lay.region(x + e[0], z + e[1]) === 0));
@@ -65,8 +75,8 @@ Object.assign(AUTO, {
   lead(S) { return S.time - AUTO.of(S).last < AUTO.back && AUTO.front(S.p); },
   /* 一份傷害：你的攻擊力和隊員攻擊力各算一半（相乘開根號），升哪邊都有用 */
   unit(S) { return AUTO.power * Math.sqrt(S.st.pd * S.ad()) * (AUTO.lead(S) ? 1 : AUTO.away); },
-  /* 打在巨獸朝機器那一側的側面，不從你面前掃過去 */
-  aim(S, m, j = .3) { const s = S.b.size, a = m.spot[0] * (.95 + (R() - .5) * j); return [MAP.beast[0] + Math.sin(a) * 2.8 * s, (2.2 + (R() - .5) * j * 2) * s, MAP.beast[1] + Math.cos(a) * 3.1 * s]; },
+  /* 打在巨獸朝機器那一側 */
+  aim(S, m, j = .3) { const s = S.b.size, p = AUTO.spot(m), a = Math.atan2(p[0] - MAP.beast[0], p[1] - MAP.beast[1]) + (R() - .5) * j; return [MAP.beast[0] + Math.sin(a) * 2.8 * s, (2.2 + (R() - .5) * j * 2) * s, MAP.beast[1] + Math.cos(a) * 3.1 * s]; },
   muz(m, y = 1.35, d = 1.1) { const [x, z] = AUTO.spot(m), a = Math.atan2(MAP.beast[0] - x, MAP.beast[1] - z); return [x + Math.sin(a) * d, y, z + Math.cos(a) * d]; },
   /* 小傷害不讓巨獸一直閃白、一直縮，出手動作和紅圈才看得清楚 */
   hit(S, id, d, at, soft) {
@@ -110,6 +120,7 @@ AUTO.wrap = (C, k, f) => { const o = C.prototype[k]; if (typeof o !== 'function'
 AUTO.wrap(Sim, 'load', function (o, a) { this.au = null; const r = o.apply(this, a); this.au = null; return r; });
 AUTO.wrap(Sim, 'stepPets', function (o, a) { o.apply(this, a); AUTO.step(this, a[0]); });
 AUTO.wrap(Sim, 'hurt', function (o, a) { if (a[3] === 0 && this.b.st === 'on') { const A = AUTO.of(this); A.last = this.time; if (A.frz > 0 && this.st.mfro) a[0] *= 1 + this.st.mfro; } return o.apply(this, a); }); // a = [傷害, x, z, 誰打的]；0 = 主角親手
+AUTO.wrap(Sim, 'load', function (o, a) { AUTO.S = this; return o.apply(this, a); }); AUTO.wrap(Sim, 'step', function (o, a) { AUTO.S = this; return o.apply(this, a); });
 AUTO.wrap(Sim, 'hitPlayer', function (o, a) { AUTO.of(this).hush = AUTO.hush; return o.apply(this, a); });
 AUTO.wrap(Sim, 'buy', function (o, a) { const u = a[0], ok = o.apply(this, a); if (ok && u.au) { const l = this.lv(u.id); if (u.evo || l === 1) this.ev('au', { k: u.evo ? 'evo' : 'new', id: u.au, T: AUTO.tier(this, u.au) }); } return ok; });
 AUTO.wrap(Sim, 'cols', function (o, a) { const c = o.apply(this, a); let n = 0; for (const m of AUTO.list) if (this.lv('m' + m.id)) n++; if (!n) return c; if (this._ac && this._ac.c === c && this._ac.n === n) return this._ac.r; const r = c.concat(AUTO.list.filter(m => this.lv('m' + m.id)).map(m => [...AUTO.spot(m), .95])); this._ac = { c, n, r }; return r; });
@@ -209,7 +220,7 @@ if (typeof View !== 'undefined') {
           if (d.glow) G.draw(pm('glow'), X, br, br, br, 1);
           if (d.spin) { const o = d.spin; q.ang = (q.ang || 0) + dt * (gun ? q.sp * (T === 3 ? 26 : 9) : (o[5] || 6) * 3 * (q.rec < 1.2 || q.f > 0 ? 2.5 : 1)); pose().move(o[1], o[2], o[3]); if (o[4] === 'z') X.rz(q.ang); else if (o[4] === 'y') X.ry(q.ang); else X.rx(q.ang); const w = gun && T === 3 ? q.h * q.h : 0, gl = m.id === 'fro' && T === 3 ? .45 : m.id === 'bal' || m.id === 'las' ? 1 : w * .55; G.draw(pm('spin'), X, 1, 1 - w * .42, 1 - w * .6, hd || gl); }
         }
-        { const sd = m.spot[0], ox = sd * 1.12, oz = -.42, c = Math.cos(yaw), n = Math.sin(yaw), a = d.still ? Math.atan2(B[0] - x, B[1] - z) : yaw, wk = q.rec < .35 || q.f > 0, dk = A.hush > 0; V.peng(x + ox * c + oz * n, 0, z + oz * c - ox * n, a, { s: .8, tint: PG[(AUTO.list.indexOf(m) + 2) % 6], hat: m.hat, hc: m.id === 'fro' ? hex(0x9fe6ff) : null, scarf: col, ph: x * 3 + z, ar: [wk ? -1.5 : -1.05, -.15], al: [wk ? -1.5 : -1.05, -.15], sq: dk ? -.3 : 0, lean: wk ? .12 : 0, flash: hd }); }
+        { const sd = AUTO.side(m), ox = sd * 1.12, oz = -.42, c = Math.cos(yaw), n = Math.sin(yaw), a = d.still ? Math.atan2(B[0] - x, B[1] - z) : yaw, wk = q.rec < .35 || q.f > 0, dk = A.hush > 0; V.peng(x + ox * c + oz * n, 0, z + oz * c - ox * n, a, { s: .8, tint: PG[(AUTO.list.indexOf(m) + 2) % 6], hat: m.hat, hc: m.id === 'fro' ? hex(0x9fe6ff) : null, scarf: col, ph: x * 3 + z, ar: [wk ? -1.5 : -1.05, -.15], al: [wk ? -1.5 : -1.05, -.15], sq: dk ? -.3 : 0, lean: wk ? .12 : 0, flash: hd }); }
         /* 光束 */
         if (m.id === 'las' && q.f > 0 && q.to) {
           const w = Math.min(1, q.f * 5) * (1 + .12 * Math.sin(t * 50)), L = [[.035, .07, 0], [.05, .1, 0], [.06, .13, 0], [.075, .16, 1]][T], a = AUTO.muz(m, py + [.1, .1, .16, .12][T], [.3, .72, 1.12, .8][T]), b = q.to; if (L[2]) for (let i = 0; i < 3; i++) { const e = i * 2.094 + q.ang * .2, u = [Math.cos(yaw) * Math.sin(e) * .55, Math.cos(e) * .5, -Math.sin(yaw) * Math.sin(e) * .55], v = Math.sin(t * 11 + e) * .3; AUTO.beam(V, [a[0] + u[0], a[1] + u[1], a[2] + u[2]], [b[0] + v, b[1] + Math.cos(t * 9 + e) * .35, b[2] + .1], .035 * w, [[1, .45, .8], [.45, .9, 1], [1, .85, .4]][i]); }

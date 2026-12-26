@@ -33,7 +33,7 @@ class Sim {
     this.p = { x: MAP.home[0], z: MAP.home[1], vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0, hp: 3, rg: 0 };
     this.frenzy = 0; this.gongCd = 0; this.hare = null; this.hareT = 70; this.recT = 0; this.custT = 0; this.cataT = 4; this.buyT = 0; this.furT = 0; this.griT = 0; this.sellT = 0; this.inM = 0; this.inC = 0; this.rateT = 0; this.built = {}; this.stallIn = false;
     this.trees = MAP.trees.map((q, i) => ({ x: q[0], z: q[1], i, big: !!q[2], st: 'up', t: 9, hp: 0, max: 0, shake: 0, dir: 0 })); for (const t of this.trees) t.hp = t.max = t.big ? 26 : 4;
-    this.recalc(); this.p.hp = this.st.php; this.spawnBeast(true); this.syncWorkers();
+    this.recalc(); this.p.hp = this.st.php; this.dE = this.dA = this.dN = 0; { const q = this.s, m = this.might0() * 2; if ((q.pk || 0) > m) { q.pk = m; q.bm = null; } } /* 火力紀錄不能遠超過這座營地練得出來的，搬營地後才不會遇到打不完的王 */ this.spawnBeast(true); this.syncWorkers();
     for (let i = 0; i < Math.min(this.s.fighters, this.st.acnt); i++) this.addFighter(true);
     for (let i = 0; i < 4; i++) this.addRecruit(true);
   }
