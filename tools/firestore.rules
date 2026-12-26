@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 《砍到天荒地凍》雲端存檔：一個救援碼 = 一份進度
+    match /saves/{code} {
+      // 救援碼：20 個字，不含容易看錯的 I、L、O、U
+      function codeOk() {
+        return code.matches('^[0-9A-HJKMNP-TV-Z]{20}$');
+      }
+
+      // 只收這三個欄位：d 進度、k 打倒幾隻、at 伺服器時間
+      function saveOk() {
+        let s = request.resource.data;
+        return s.keys().hasAll(['d', 'k', 'at'])
+          && s.keys().hasOnly(['d', 'k', 'at'])
+          && s.d is string && s.d.size() >= 60 && s.d.size() <= 8000
+          && s.d.matches('^CHOP1[.][A-Za-z0-9_-]+[.][a-z0-9]{7}$')
+          && s.k is int && s.k >= 1 && s.k <= 1000000000
+          && s.at == request.time;
+      }
+
+      // 知道完整的碼才讀得到那一份；不能列出別人的
+      allow get: if codeOk();
+      allow list: if false;
+
+      allow create: if codeOk() && saveOk();
+
+      // 只能往前，不能退回比較舊的進度；同一個碼每分鐘最多寫一次
+      allow update: if codeOk() && saveOk()
+        && request.resource.data.k >= resource.data.k
+        && request.time > resource.data.at + duration.value(60, 's');
+
+      allow delete: if false;
+    }
+
+    // 其他地方全部不能讀寫
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

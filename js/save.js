@@ -38,9 +38,9 @@ class SaveBox {
   btn(txt, fn, cls = '') { const b = this.el('button', cls, txt); b.type = 'button'; b.addEventListener('click', fn); return b; }
   card(st, head, on) { const i = SaveCode.info(st), d = this.el('div', 'sv-card' + (on ? ' on' : '')); d.append(this.el('span', 'sv-h', head), this.el('b', '', i.beast), this.el('span', '', i.camp + '，' + i.kills), this.el('span', '', i.time)); return d; }
   page(title, ...kids) { const b = this.el('div', 'sv-box'); b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', title); b.append(this.el('h2', '', title), ...kids); this.r.textContent = ''; this.r.append(b); this.r.hidden = false; this.open = true; }
-  copy(text, note) {
+  copy(text, note, ok) {
     const ta = this.el('textarea', 'sv-code'); ta.readOnly = true; ta.value = text; ta.rows = 3; ta.setAttribute('aria-label', '帶著進度的網址'); ta.addEventListener('focus', () => ta.select()); const old = this.r.querySelector('.sv-code[readonly]'); if (old) old.remove();
-    const done = () => { note.textContent = '複製好了'; }, manual = () => { note.after(ta); ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } note.textContent = ok ? '複製好了' : '這裡不能自動複製。按住下面的文字，選「全選」再「拷貝」'; };
+    const done = () => { note.textContent = '複製好了'; if (ok) ok(); }, manual = () => { note.after(ta); ta.focus(); ta.select(); let did = false; try { did = document.execCommand('copy'); } catch (e) { did = false; } if (did && ok) ok(); note.textContent = did ? '複製好了' : '這裡不能自動複製。按住下面的文字，選「全選」再「拷貝」'; };
     try { navigator.clipboard.writeText(text).then(done, manual); } catch (e) { manual(); }
   }
   main() {
@@ -53,9 +53,10 @@ class SaveBox {
       const a = this.el('a', 'sv-go', '帶著進度打開新網址'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
       this.page('現在就把進度搬走', this.el('p', 'sv-warn', 'iPhone 上，關掉這個頁面或 App，這裡的進度可能會被清掉。請現在就搬，搬好之前先不要關。'), this.card(st, '你現在的進度', 1), a, this.el('p', '', '打開後按「用這份進度」就搬好了。'), this.el('p', 'sv-sub', '按了沒反應，就複製網址，貼到 Safari 或 Chrome 打開：'), this.btn('複製帶著進度的網址', () => this.copy(url, note)), note, this.btn('先不搬', () => this.close(), 'sv-x')); return;
     }
-    const ta = this.el('textarea', 'sv-code'); ta.rows = 3; ta.placeholder = '把備份的網址貼在這裡'; ta.setAttribute('aria-label', '貼上備份'); const bad = this.el('p', 'sv-note bad', ''); bad.setAttribute('aria-live', 'polite');
-    const kids = [this.card(st, '你現在的進度', 1), this.btn('複製備份', () => this.copy(url, note), 'sv-go'), note, this.el('p', '', this.c.icon ? '貼到 LINE 或備忘錄存起來。要拿回來的時候，在圖示裡的這個畫面貼上，按「讀取」。刪掉圖示會連進度一起刪掉，先備份再刪。' : '貼到 LINE 或備忘錄存起來。之後打開那個網址，就能拿回這份進度，換手機也可以。'), ...(this.c.icon ? [] : [this.el('p', '', 'Safari 可能會清掉一週沒打開的網站資料。加入主畫面玩，或常常備份，比較保險。')]), this.el('p', 'sv-sub', '有備份要讀回來：'), ta, this.btn('讀取', () => { const s = SaveCode.decode(ta.value); if (s) this.ask(s, '備份的進度'); else bad.textContent = ta.value.trim() ? '這段不完整或打錯了，請重新複製一次。你的進度沒有變。' : '先把備份貼上來'; }), bad];
-    const pv = this.c.prev(); if (pv) kids.push(this.btn('換回之前收起來的進度（' + SaveCode.info(pv).beast + '）', () => this.ask(pv, '收起來的進度'))); kids.push(this.btn('關閉', () => this.close(), 'sv-x')); this.page('進度備份', ...kids);
+    const ta = this.el('textarea', 'sv-code'); ta.rows = 3; ta.placeholder = this.c.cloud ? '救援碼，或備份的網址' : '把備份的網址貼在這裡'; ta.setAttribute('aria-label', this.c.cloud ? '貼上救援碼或備份' : '貼上備份'); const bad = this.el('p', 'sv-note bad', ''); bad.setAttribute('aria-live', 'polite');
+    const cl = this.c.cloud; if (cl && cl.other) { this.conflict(); return; }
+    const kids = [this.card(st, '你現在的進度', 1), ...(cl ? this.cloudPart(cl, st) : []), ...(cl ? [this.btn('複製完整備份（不靠雲端）', () => this.copy(url, note)), note] : [this.btn('複製備份', () => this.copy(url, note), 'sv-go'), note]), ...(cl ? [] : [this.el('p', '', this.c.icon ? '貼到 LINE 或備忘錄存起來。要拿回來的時候，在圖示裡的這個畫面貼上，按「讀取」。刪掉圖示會連進度一起刪掉，先備份再刪。' : '貼到 LINE 或備忘錄存起來。之後打開那個網址，就能拿回這份進度，換手機也可以。')]), ...(this.c.icon || (cl && cl.on) ? [] : [this.el('p', '', 'Safari 可能會清掉一週沒打開的網站資料。加入主畫面玩，或常常備份，比較保險。')]), this.el('p', 'sv-sub', cl ? '有救援碼或備份，貼在這裡讀回來：' : '有備份要讀回來：'), ta, this.btn('讀取', () => { const s = SaveCode.decode(ta.value), rc = cl && !s && ta.value.indexOf('CHOP1') < 0 ? Rescue.read(ta.value) : null; if (s) this.ask(s, '備份的進度'); else if (rc) this.fetch(rc, bad); else bad.textContent = ta.value.trim() ? '這段不完整或打錯了，請重新複製一次。你的進度沒有變。' : cl ? '先把救援碼貼上來' : '先把備份貼上來'; }), bad]; if (cl && cl.s.old) kids.push(this.el('p', '', '之前的救援碼：' + Rescue.show(cl.s.old)));
+    const pv = this.c.prev(); if (pv) kids.push(this.btn('換回之前收起來的進度（' + SaveCode.info(pv).beast + '）', () => this.ask(pv, '收起來的進度'))); kids.push(this.btn('關閉', () => this.close(), 'sv-x')); this.page(cl ? '雲端存檔' : '進度備份', ...kids);
   }
   /* 在舊網址一打開就先說清楚：這裡的進度可能會被清掉 */
   hello() {
@@ -63,10 +64,31 @@ class SaveBox {
     const a = this.el('a', 'sv-go', '到新網址玩'); a.href = SAVE_HOME; a.target = '_blank'; a.rel = 'noopener';
     this.page('請到新網址玩', this.el('p', 'sv-warn', '這個頁面在 iPhone 上關掉後，進度可能會被清掉。新網址是同一個遊戲，進度會留著。'), a, this.el('p', '', '按了沒反應，就用 Safari 或 Chrome 打開 needleapdo0610.github.io/frozen-chop'), this.btn('先在這裡試玩', () => this.close(), 'sv-x'));
   }
-  ask(st, head) {
-    const now = this.c.get(), fresh = !now || (!now.kills && !now.stage && !(now.time > 20)), kids = [this.card(st, head, 1)]; if (!fresh) kids.push(this.card(now, '這裡現在的進度')); kids.push(this.btn('用這份進度', () => { this.c.use(st, fresh); this.done(st, fresh); }, 'sv-go'));
-    if (!fresh) kids.push(this.el('p', '', '現在的進度會先收起來，到設定的「進度備份」就能換回來。')); kids.push(this.btn(fresh ? '不要，從頭玩' : '不要，留現在的', () => this.close(), 'sv-x')); this.page('要用這份進度嗎？', ...kids);
+  /* 雲端存檔的那一塊：還沒開就一顆按鈕，開了就是救援碼 */
+  cloudPart(cl, st) {
+    const n = this.el('p', 'sv-note', ''); n.setAttribute('aria-live', 'polite');
+    if (!cl.on) {
+      if (!(st.kills >= 1)) return []; const b = this.btn('開雲端存檔，拿救援碼', async () => { b.disabled = true; n.textContent = '正在傳到雲端…'; const ok = await cl.start(); if (!this.open) return; if (ok) this.main(); else { b.disabled = false; n.textContent = '連不上雲端，等一下再試。你的進度還在這裡，沒有變。'; } }, 'sv-go');
+      return [this.el('p', '', '進度會自動傳到雲端。瀏覽器的資料被清掉，或換手機、換電腦，輸入救援碼就能拿回來。'), b, n];
+    }
+    const m = Math.floor((Date.now() - (cl.s.at || 0)) / 6e4), k = this.el('p', 'sv-key', Rescue.show(cl.code)); k.setAttribute('aria-label', '救援碼');
+    return [k, this.btn('複製救援碼', () => this.copy(Rescue.text(cl.code), n, () => { cl.s.cp = 1; cl.keep(); n.textContent = '複製好了，貼到 LINE 或備忘錄存起來'; }), 'sv-go'), n, this.el('p', '', '拿到這個碼的人都能讀取和覆蓋這份進度，不要公開貼出來。'), this.el('p', '', cl.st === 'fail' ? '這次沒傳到雲端，等一下會自己再試。進度還在這裡。' : '每十分鐘自動傳一次。上次：' + (m < 1 ? '剛剛' : m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.floor(m / 60) + ' 小時前' : Math.floor(m / 1440) + ' 天前'))];
   }
-  done(st) { this.page('搬好了', this.card(st, '接著從這裡玩', 1), ...(this.c.ios ? [this.el('p', '', '想放到主畫面：現在按分享 →「加入主畫面」。圖示裡沒看到進度的話，到設定的「進度備份」貼上同一個網址。')] : []), this.btn('開始玩', () => this.close(), 'sv-go')); }
+  /* 用救援碼到雲端拿，拿到一樣先比較再換 */
+  async fetch(code, note) {
+    if (note) note.textContent = '正在找…'; else this.page('正在找你的進度', this.el('p', '', '從雲端讀取中…'), this.btn('先不要', () => this.close(), 'sv-x')); const mark = this.r.firstChild, g = await this.c.cloud.read(code); if (!this.open || this.r.firstChild !== mark) return;
+    if (!g.err) { this.ask(g.st, '雲端的進度', { code, got: g }); return; } const t = { none: '找不到這個救援碼。看看有沒有少一個字。你這裡的進度沒有變。', net: '連不上雲端，等一下再試。你這裡的進度沒有變。', bad: '雲端這份進度讀不出來。你這裡的進度沒有變。' }[g.err]; if (note) note.textContent = t; else this.page('沒有讀到進度', this.el('p', '', t), this.btn('再試一次', () => this.fetch(code), 'sv-go'), this.btn('關閉', () => this.close(), 'sv-x'));
+  }
+  /* 同一個碼，別的裝置也玩過：兩份並排，玩家自己選，不會偷偷蓋掉 */
+  conflict() {
+    const cl = this.c.cloud, o = cl.other, st = this.c.get(), more = Math.floor(st.kills) >= o.k, n = this.el('p', 'sv-note bad', ''); n.setAttribute('aria-live', 'polite');
+    this.page('雲端有另一份進度', this.el('p', '', '同一個救援碼在別的裝置也玩過，要用哪一份？'), this.card(o.st, '雲端的進度', !more), this.card(st, '這裡現在的進度', more), this.btn('用雲端的', () => { this.c.use(o.st, false, { code: cl.code, got: o }); this.done(o.st); }, more ? '' : 'sv-go'),
+      this.btn('留這裡的', async () => { n.textContent = '正在傳到雲端…'; const r = await cl.mineWins(); if (!this.open) return; if (r) this.main(); else n.textContent = '連不上雲端，等一下再試。兩份進度都沒有變。'; }, more ? 'sv-go' : ''), n, this.el('p', '', more ? '選「用雲端的」，這裡的會先收起來，之後還能換回來。選「留這裡的」，雲端那份會換成這一份。' : '選「用雲端的」，這裡的會先收起來，之後還能換回來。選「留這裡的」，會拿到新的救援碼，雲端那份不動。'), this.btn('先不選', () => this.close(), 'sv-x'));
+  }
+  ask(st, head, src) {
+    const now = this.c.get(), fresh = !now || (!now.kills && !now.stage && !(now.time > 20)), kids = [this.card(st, head, 1)]; if (!fresh) kids.push(this.card(now, '這裡現在的進度')); kids.push(this.btn('用這份進度', () => { this.c.use(st, fresh, src); this.done(st, fresh); }, 'sv-go'));
+    if (!fresh) kids.push(this.el('p', '', '現在的進度會先收起來，到設定的「' + (this.c.cloud ? '雲端存檔' : '進度備份') + '」就能換回來。')); kids.push(this.btn(fresh ? '不要，從頭玩' : '不要，留現在的', () => this.close(), 'sv-x')); this.page('要用這份進度嗎？', ...kids);
+  }
+  done(st) { this.page(this.c.cloud ? '拿回來了' : '搬好了', this.card(st, '接著從這裡玩', 1), ...(this.c.ios ? [this.el('p', '', '想放到主畫面：現在按分享 →「加入主畫面」。圖示裡沒看到進度的話，到設定的「進度備份」貼上同一個網址。')] : []), this.btn('開始玩', () => this.close(), 'sv-go')); }
   bad() { this.page('這份進度讀不到', this.el('p', '', '網址可能少了一截。請回到原本的遊戲，重新按一次「帶著進度打開新網址」，或用「複製」的方式。你這裡的進度沒有變。'), this.btn('知道了', () => this.close(), 'sv-go')); }
 }
