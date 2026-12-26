@@ -186,7 +186,7 @@ const UPS = [
 ];
 /* 補給：花銀魚幣立刻生效。價格跟著收入走，sec=幾秒的收入 */
 const SUPPLY = [
-  { id: 'bomb', key: 'E', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, s: '炸一條血', note: '直接炸掉巨獸一條血', len: '馬上' }, { id: 'wind', key: 'R', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, s: '收光地上肉', note: '滿地的肉一次收光，再多給五成', len: '馬上' },
+  { id: 'bomb', key: 'E', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, s: '炸一條血', note: '直接炸掉巨獸一條血', len: '馬上' }, { id: 'icy', key: 'R', name: '冰封巨獸', icon: 'iceb', base: 90, sec: 24, cd: 50, at: 0, s: '凍住巨獸', note: '巨獸結冰不能動，全隊傷害 ×1.5', len: '6 秒' },
   { id: 'ad', key: 'C', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, s: '客人湧進', note: '客人馬上湧進商店街', len: '22 秒' }, { id: 'feast', key: 'F', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, s: '全員加速', note: '你、隊員和工人全部加速', len: '15 秒' },
 ];
 /* 升級的用途與份量：推薦清單和管家的方向看這裡。a 攻擊、m 賺錢、u 其他；數字是它大約影響整體的多少 */
@@ -228,7 +228,7 @@ const PRE = ['', '冰霜', '紫晶', '翡翠', '黃金', '熔岩', '暗夜', '�
 const BLADES = [0xcfd8e6, 0xa9c6ff, 0xffd166, 0x7ff0ff, 0xff8a5c, 0xd59bff, 0x8affc1, 0xff6fae];
 
 const BAL = {
-  jog: 4.4, // 工人看得見的走路速度上限，超過的變成一趟搬更多
+  jog: 5, // 工人看得見的走路速度上限，超過的變成一趟搬更多
   mix: [1, .2, -.75, -.5], // 主角、隊員、弩和投石機、夥伴：到第 40 隻時比原本多或少幾成
   hp0: 24, hpC: [.07, 5], n0: 26, nPer: 2, nMax: 64, valC: [.16, 1.2], logC: [.1, 1.1], boneC: [6, .05, 1.8], bossHp: 3, bossN: 1.8,
   chop: .46, army: 1.0, armyT: .85, atkCd: [2.4, 2.8], tele: [.8, .55], mine: .0006, rx: .4,

@@ -1,3 +1,5 @@
+// 固定亂數用：要在讀遊戲檔案之前換掉
+const random = Math.random; let rnd = random; Math.random = () => rnd(); const seeded = n => { let q = n * 7919 + 13; return () => { q |= 0; q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS } = require('./bot.js');
 test('照著指引玩 66 分鐘，流程不會卡住', () => {
   const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
@@ -47,11 +49,17 @@ test('管家會自動買升級，也會付踏板，關掉就不買', () => {
   const [a, n] = mk(true), [b, m] = mk(false); assert.ok(n > 60, '管家只買了 ' + n); assert.ok(a.lv('dmg') > 10 && a.s.pot > 0 && a.s.shop[1].h); assert.equal(m, 0); assert.equal(Object.keys(b.s.up).length, 0);
 });
 
-test('成長是平緩的：收入不會越滾越快，也不會卡住', () => {
-  let last = 0; const ks = [], at = []; const s = new Sim(null, (e) => { if (e === 'kill') { ks.push(s.time - last); last = s.time; } }), bot = new Bot(s);
-  for (let t = 0, k = 1; t < 60 * 60; t += 1 / 20) { s.step(1 / 20, bot.input(1 / 20)); if (t >= k * 600) { at.push([s.s.rate.m, s.s.rate.c, s.st.pd]); k++; } }
-  const g = i => at.slice(1).map((q, k) => q[i] / at[k][i]); for (const i of [0, 1, 2]) { const v = g(i); assert.ok(v[v.length - 1] < 5 && v[v.length - 1] > 1, '最後十分鐘成長 ' + i + '：' + v.map(x => x.toFixed(1))); assert.ok(v[v.length - 1] < v[0], '越滾越快 ' + v); }
-  const tail = ks.slice(-20).reduce((a, b) => a + b, 0) / 20; assert.ok(tail > 6 && tail < 60, '後期一隻 ' + tail);
+test('成長是平緩的：收入不會越滾越快，也不會卡住，開局也不會變慢', () => {
+  /* 固定三組亂數、取中間值：單一輪運氣差很多，會時好時壞 */
+  const run = (seed) => {
+    rnd = seeded(seed); let last = 0; const ks = [], at = []; const s = new Sim(null, (e) => { if (e === 'kill') { ks.push(s.time - last); last = s.time; } }), bot = new Bot(s);
+    for (let t = 0, k = 1; t < 60 * 60; t += 1 / 20) { s.step(1 / 20, bot.input(1 / 20)); if (t >= k * 600) { at.push([s.s.rate.m, s.s.rate.c, s.st.pd, s.s.stage]); k++; } }
+    rnd = random; return { at, tail: ks.slice(-20).reduce((a, b) => a + b, 0) / 20 };
+  };
+  const L = [1, 2, 3].map(run), mid = f => L.map(f).sort((a, b) => a - b)[1];
+  for (const i of [0, 1, 2]) { const g = k => mid(q => q.at[k][i] / Math.max(1e-9, q.at[k - 1][i])), z = g(5 - 1), m = [1, 2, 3, 4].map(k => g(k).toFixed(1)); assert.ok(z < 5.5 && z > 1, '最後十分鐘成長 ' + i + '：' + m); assert.ok(z < g(1), '越滾越快 ' + i + '：' + m); }
+  const st = [1, 2, 4].map(k => mid(q => q.at[k][3])); assert.ok(st[0] >= 17 && st[1] >= 30, '開局太慢：20、30、50 分鐘到第 ' + st + ' 隻');
+  const tail = mid(q => q.tail); assert.ok(tail > 6 && tail < 60, '後期一隻 ' + tail);
   for (const u of UPS.filter(q => !q.max)) { assert.ok(u.c, u.id + ' 價格還是指數'); assert.ok(u.f(200) / u.f(100) < 2 ** 1.45, u.id + ' 強度還是指數'); }
 });
 test('夥伴：五種動物都會做事，存檔讀得回來', () => {

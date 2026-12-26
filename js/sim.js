@@ -298,7 +298,7 @@ class Sim {
   bones() { const n = Math.max(1, Math.round(this.boneAt() * .05)) * this.st.boneN, k = Math.min(5, n); for (let j = 0; j < k; j++) { const a = (j - (k - 1) / 2) * .5; this.bonesD.push({ x: MAP.beast[0] + Math.sin(a), y: 3, z: MAP.beast[1] + 2, vx: Math.sin(a) * 4, vy: 9, vz: 4 + R() * 2, n: n / k, t: 0, rot: R() * 6, rest: false }); } this.ev('boneDrop', n); }
   chip(v) { const b = this.b; if (!(b.sh > 0)) return; b.sh -= v; if (b.sh > 0) return; b.sh = 0; b.brk = 2.5; b.cd = Math.max(b.cd, 2.7); b.ch = 0; this.hazards = []; for (let i = 0; i < 10; i++) this.dropSlice(this.p.x, this.p.z, this.sliceVal(), 0); this.ev('armorBreak', b); }
   hurt(d, x, z, kind, far) {
-    const b = this.b; if (b.st !== 'on') return; let cr = false; d *= (1 + this.st.powl) * (this.might > 0 ? 1.5 : 1) * (kind !== 0 && this.frostT > 0 ? 1.15 : 1); if (R() < this.st.crit) { d *= 3; cr = true; } if (b.info.hp0 && !this.noD) this.dA = (this.dA || 0) + d * (kind === 0 ? 1 - (this.mS || 0) : 1); if (b.sh > 0) d *= kind === 0 ? .5 : .1; else if (b.brk > 0) d *= 1.5;
+    const b = this.b; if (b.st !== 'on') return; let cr = false; d *= (1 + this.st.powl) * (this.might > 0 ? 1.5 : 1) * (kind !== 0 && this.frostT > 0 ? 1.15 : 1); if (R() < this.st.crit) { d *= 3; cr = true; } if (b.info.hp0 && !this.noD) this.dA = (this.dA || 0) + d * (kind === 0 ? 1 - (this.mS || 0) : 1); if (b.ice > 0) d *= 1.5; if (b.sh > 0) d *= kind === 0 ? .5 : .1; else if (b.brk > 0) d *= 1.5;
     b.hp -= d; this.armor(); b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
     b.acc += Math.min(d, b.max) / b.max * b.info.n * b.info.rx; const c = Math.min(Math.floor(b.acc), 14); if (b.acc >= 1) { const v = Math.floor(b.acc) * this.sliceVal() / c; b.acc -= Math.floor(b.acc); for (let i = 0; i < c; i++) { this.dropSlice(x, z, v, kind); if (this.st.twin && R() < this.st.twin) this.dropSlice(x, z, v, kind); } }
     this.ev('hit', { d, x, z, kind, cr, far }); { const l = this.layers(), n = b.ly - l; b.ly = l; if (n > 0) this.breakBars(n); } if (b.hp <= 0) this.killBeast();
@@ -313,7 +313,7 @@ class Sim {
     this.items.push({ x, y, z, vx, vy, vz, val, gold, rest: false, t: 0, rot: R() * 6, sp: (R() - .5) * 14, tilt: R() * 6 });
   }
   killBeast() {
-    const b = this.b, i = b.info; for (const f of this.fighters) f.hp = f.max; /* 打贏了，活著的隊員補滿血 */ this.lost = 0; b.hp = 0; b.st = 'dead'; b.t = 0; this.hazards = []; const n = Math.round(i.n * .4), v = this.sliceVal(); for (let k = 0; k < n; k++) { const a = (R() - .5) * 2.6; this.item(MAP.beast[0] + Math.sin(a) * 1.5, 1.5 + R() * 3, MAP.beast[1] + 1.4 + R() * 2, Math.sin(a) * (2 + R() * 4), 5 + R() * 6, 2 + R() * 5.5, v); }
+    const b = this.b, i = b.info; for (const f of this.fighters) f.hp = f.max; /* 打贏了，活著的隊員補滿血 */ this.lost = 0; if (b.ice > 0) { b.ice = 0; this.ev('iceOut', b); } b.hp = 0; b.st = 'dead'; b.t = 0; this.hazards = []; const n = Math.round(i.n * .4), v = this.sliceVal(); for (let k = 0; k < n; k++) { const a = (R() - .5) * 2.6; this.item(MAP.beast[0] + Math.sin(a) * 1.5, 1.5 + R() * 3, MAP.beast[1] + 1.4 + R() * 2, Math.sin(a) * (2 + R() * 4), 5 + R() * 6, 2 + R() * 5.5, v); }
     if (i.boss) { const c = this.bounty(i.pay || 1); if (c) this.ev('coins', c); if (R() < this.st.boneP || this.s.miss >= 4) { this.s.miss = 0; this.bones(); } else this.s.miss++; } // 獸骨只在打倒獸王時抽一次，連四隻沒掉，第五隻一定掉
     { const k0 = this.weps().length; this.s.kills++; if (this.weps().length > k0) this.ev('newWep', WEAPONS.find(w => w.k0 === this.s.kills)); } this.s.stage++; this.s.best = Math.max(this.s.best, this.s.stage); this.s.hpFrac = 1; this.ev('kill', i);
   }
@@ -324,6 +324,7 @@ class Sim {
     /* 真的在打的時候才計時：20 秒左右的平均，記住最高的，慢慢才忘掉，換掉武器騙不到 */
     { const s = this.s, k = Math.min(1, dt / 20); this.dE = (this.dE || 0) * (1 - k) + (this.dA || 0) / 20; this.dA = 0; this.dN = Math.min(1, (this.dN || 0) + k * 1.6); s.pk = Math.max((s.pk || 0) * (1 - dt / 900), this.dN >= 1 ? this.dE : 0); }
     this.s.hpFrac = b.hp / b.max; b.cd -= dt * (this.frostT > 0 ? .8 : 1);
+    if (b.ice > 0) { b.cd = Math.max(b.cd, 1); b.ch = 0; b.sht += dt; if ((b.ice -= dt) <= 0) this.ev('iceOut', b); }
     if (b.cd <= 0 && (this.fighters.length || Lay.inF(this.p))) {
       const st = this.s.stage, dif = clamp(st / 30, 0, 1), TT = b.tl = teleOf(st, b.info.boss), inF = Lay.inF(this.p); b.cd = (b.mad ? .72 : 1) * (BAL.atkCd[0] + BAL.atkCd[1] / (1 + st / 30) + R()) * this.st.spike; b.atk = TT + .35; b.ch = inF && st >= 6 ? Math.min(4, 1 + Math.floor(st / 35)) + (b.info.boss ? 1 : 0) : 0; b.cht = .7; /* 追擊：接著往主角腳下砸 */ const A = [], add = (x, z, r, d = 0) => A.push({ x, z, r, t: 0, T: TT + d, ice: (b.mv || b.info.atk) !== 'stomp' });
       const cx = MAP.beast[0], cz = MAP.beast[1], s = b.size;
@@ -522,11 +523,11 @@ class Sim {
   supList() { const s = this.s; if (!s.pads.street || !s.shop[0].h) return []; const r = this.region(this.p.x, this.p.z); return SUPPLY.filter(q => q.at === undefined || (q.at === 4 ? r === 4 || r === 2 : r !== 4 && r !== 2)); }
   supCost(q) { return Math.ceil(Math.max(q.base, this.s.rate.c * q.sec)); }
   /* 現在為什麼不能用；能用就回傳 null */
-  supWhy(q) { const cd = this.supCd[q.id] || 0, c = this.supCost(q); return cd > 0 ? '還要等 ' + Math.ceil(cd) + ' 秒' : q.id === 'bomb' && this.b.st !== 'on' ? '巨獸還沒到，等牠站好再丟' : q.id === 'wind' && !this.items.some(i => !i.dead && !i.fly) ? '地上現在沒有肉' : this.s.coin < c ? '還差 ' + fmt(Math.ceil(c - this.s.coin)) + ' 銀魚幣' : null; }
+  supWhy(q) { const cd = this.supCd[q.id] || 0, c = this.supCost(q); return cd > 0 ? '還要等 ' + Math.ceil(cd) + ' 秒' : q.id === 'bomb' && this.b.st !== 'on' ? '巨獸還沒到，等牠站好再丟' : q.id === 'icy' && this.b.st !== 'on' ? '巨獸還沒到，等牠站好再凍' : this.s.coin < c ? '還差 ' + fmt(Math.ceil(c - this.s.coin)) + ' 銀魚幣' : null; }
   supply(id) {
-    const q = SUPPLY.find(k => k.id === id), c = this.supCost(q); if ((this.supCd[id] || 0) > 0 || this.s.coin < c) return false; const L = this.items.filter(i => !i.dead && !i.fly); if (id === 'bomb' && this.b.st !== 'on' || id === 'wind' && !L.length) return false; this.spend('coin', c); this.supCd[id] = q.cd; const p = this.p;
+    const q = SUPPLY.find(k => k.id === id), c = this.supCost(q); if ((this.supCd[id] || 0) > 0 || this.s.coin < c) return false; if ((id === 'bomb' || id === 'icy') && this.b.st !== 'on') return false; this.spend('coin', c); this.supCd[id] = q.cd; const p = this.p;
     if (id === 'bomb') this.shots.push({ k: 'barrel', a: [p.x, 2.4, p.z], b: [MAP.beast[0], 3, MAP.beast[1] + 1.5], t: 0, d: .8, h: 5, dmg: this.b.max / this.b.info.bars * 1.05 / (1 + this.st.powl) });
-    if (id === 'wind') L.forEach((it, i) => { it.val *= 1.5; it.fly = true; it.ft = -Math.min(1.2, i * .02); it.fd = .35; it.fx = it.x; it.fy = it.y; it.fz = it.z; this.inAir = (this.inAir || 0) + 1; if (it.claim) it.claim.tg = null; });
+    if (id === 'icy') { const b = this.b; b.ice = 6; b.atk = 0; b.ch = 0; b.cd = Math.max(b.cd, 1); this.hazards = []; } /* 結冰：不出手、紅圈全消，全隊傷害 ×1.5（不算進下一隻獸王的血量） */
     if (id === 'feast') this.frenzy = Math.max(this.frenzy, 15); if (id === 'ad') { this.rush = 22; this.ev('rush'); } this.ev('supply', q); return true;
   }
   stepBones(dt) {

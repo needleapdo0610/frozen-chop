@@ -39,7 +39,7 @@ AUTO.tab = Math.max(3, TABS.indexOf('武器')); // 還沒有「武器」分頁�
     const gate = s => AUTO.open(s, m), f = m.id === 'fro' ? l => l ? .3 + .04 * Math.pow(l - 1, 1.2) : 0 : lift(m.a, m.p);
     const show = m.id === 'fro' ? v => v ? '你的傷害 +' + Math.round(v * 100) + '%' : '還沒架' : m.id === 'hok' ? v => v ? '每片肉 ×' + v.toFixed(2) : '還沒架' : v => v ? '傷害 ' + mul(v) : '還沒架';
     UPS.push({ id: 'm' + m.id, au: m.id, sec: 'auto', tab: AUTO.tab, cur: 'coin', name: m.names[0], eff: m.eff, desc: m.desc, icon: 'm' + m.id, get base() { return m.base * AUTO.price; }, c: [.5, 3.5], f, show, req: gate });
-    UPS.push({ id: 'e' + m.id, au: m.id, evo: true, sec: 'auto', tab: AUTO.tab, cur: 'coin', name: m.names[0] + '進化', eff: '進化：' + m.ev, desc: '換新造型', icon: 'e' + m.id, get base() { return m.eb[0] * AUTO.price; }, g: m.eb[1], max: 3, f: l => l, show: v => m.names[v], req: s => gate(s) && !!s.up['m' + m.id] && ((s.up['e' + m.id] || 0) >= 3 || s.stage >= m.need[(s.up['e' + m.id] || 0) + 1]) });
+    UPS.push({ id: 'e' + m.id, au: m.id, evo: true, one: 1, sec: 'auto', tab: AUTO.tab, cur: 'coin', name: m.names[0] + '進化', eff: '進化：' + m.ev, desc: '換新造型', icon: 'e' + m.id, get base() { return m.eb[0] * AUTO.price; }, g: m.eb[1], max: 3, f: l => l, show: v => m.names[v], req: s => gate(s) && !!s.up['m' + m.id] && ((s.up['e' + m.id] || 0) >= 3 || s.stage >= m.need[(s.up['e' + m.id] || 0) + 1]) });
     const w = TABS[AUTO.tab] === '武器' ? 3.3 : 1; /* 推薦會把「武器」分頁裡沒拿在手上的打三折，這裡補回來 */ GAIN['m' + m.id] = [m.id === 'hok' ? 'm' : 'a', .14 * w]; GAIN['e' + m.id] = [m.id === 'hok' ? 'm' : 'a', .2 * w];
     for (const k of ['m', 'e']) upById[k + m.id] = UPS.find(u => u.id === k + m.id);
   }
@@ -283,7 +283,7 @@ if (typeof Hud !== 'undefined' && Hud.prototype.drawWeps) AUTO.wrap(Hud, 'drawWe
     tag(tx2, y + 38, '強', m.good, TEAL, w); tag(tx2, y + 56, '弱', m.bad, CORAL, w);
     const line = (yy, q, t1, t2, on) => { this.fit(c, t1, ix + 14, yy + 9, 14, INK, 'left', 900, iw - 28 - 104); this.fit(c, t2, ix + 14, yy + 28, 13.5, on ? '#15877a' : '#8a82b3', 'left', 900, iw - 28 - (on ? 104 : 0)); if (on) this.upBtn(c, q, ix + iw - 106, yy); };
     if (!l) { this.fit(c, '還沒架，花銀魚幣就能架起來', ix + 14, y + 83, 13.5, '#15877a', 'left', 900, iw - 28 - 104); this.upBtn(c, u, ix + iw - 106, y + 60); y += H + 6; continue; }
-    line(y + 67, u, u.eff.replace(m.names[0], m.names[T]), u.show(u.f(l)) + ' → ' + u.show(u.f(l + 1)), true); if (T >= 3) line(y + 114, e, '進化到頂了', m.names[3], false); else { const rd = s.stage >= m.need[T + 1]; line(y + 114, e, '進化：' + m.ev, rd ? '變成' + m.names[T + 1] : '第 ' + m.need[T + 1] + ' 隻巨獸後可以變成' + m.names[T + 1], rd); } y += H + 6;
+    line(y + 67, u, u.eff.replace(m.names[0], m.names[T]), this.stepTx(u, l, this.bulk(u).n), true); if (T >= 3) line(y + 114, e, '進化到頂了', m.names[3], false); else { const rd = s.stage >= m.need[T + 1]; line(y + 114, e, '進化：' + m.ev, rd ? '變成' + m.names[T + 1] : '第 ' + m.need[T + 1] + ' 隻巨獸後可以變成' + m.names[T + 1], rd); } y += H + 6;
   }
   if (next) { const pad = PADS.find(p => p.id === (next.spot[0] > 0 ? 'tower' : 'cata')), t = !s.pads[pad.id] ? '先蓋「' + pad.name + '」' : '再打 ' + (next.need[0] - s.stage) + ' 隻巨獸就能架'; c.fillStyle = 'rgba(255,255,255,.6)'; rr(c, ix, y, iw, 50, 16); c.fill(); c.globalAlpha = .4; this.I(c, 'm' + next.id, ix + 33, y + 25, 36); c.globalAlpha = 1; this.T(c, '下一台：' + next.names[0], ix + 64, y + 17, 15, INK, 'left', 900); this.fit(c, t, ix + 64, y + 36, 13, '#6d659a', 'left', 800, iw - 100); this.lock(c, ix + iw - 20, y + 27); y += 56; }
   return y + 4;
