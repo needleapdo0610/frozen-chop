@@ -149,7 +149,7 @@ const UPS = [
   { id: 'adm', tab: 1, name: '軍刀', eff: '提高隊員攻擊力', desc: '全隊每個人都算', icon: 'blade', base: 32, c: [.15, 3.8], f: grow(.16), show: mul },
   { id: 'acnt', tab: 1, name: '營帳', eff: '增加隊員上限', desc: '隊伍能帶更多人', icon: 'tent', base: 80, g: 1.5, max: 26, f: l => 4 + l, show: v => v + ' 名' },
   { id: 'agun', tab: 1, name: '獵槍隊', eff: '增加獵槍隊員', desc: '站在後面遠遠打', icon: 'gun', base: 260, g: 1.9, max: 10, f: l => l, show: v => v + ' 名', req: s => s.pads.gun },
-  { id: 'ahp', tab: 1, name: '鍋蓋盾', eff: '提高隊員血量', desc: '巨獸越打越痛，血多才撐得住', icon: 'shield', base: 90, c: [1.1, 3.1], f: l => 2 + l, show: v => v + ' 滴血' },
+  { id: 'ahp', tab: 1, name: '鍋蓋盾', eff: '提高隊員血量', desc: '獸王一次會掃倒好幾個人，血多才撐得住', icon: 'shield', base: 90, c: [1.1, 3.1], f: l => 2 + l, show: v => v + ' 滴血' },
   { id: 'arate', tab: 1, name: '戰吼', eff: '提高隊員攻擊速度', desc: '全隊每個人都算', icon: 'shout', base: 160, g: 1.95, max: 12, f: l => 1 + .06 * l, show: pct },
   { id: 'val', tab: 2, name: '祕製醃料', eff: '提高肉價', desc: '每片肉都更值錢', icon: 'spice', base: 70, c: [.2, 4], f: grow(.05), show: mul },
   { id: 'wspd', tab: 2, name: '工人溜冰鞋', eff: '提高工人速度', desc: '所有工人走路和做事都算', icon: 'skate', base: 110, g: 1.62, max: 16, f: l => 1 + .055 * l, show: pct },
@@ -186,8 +186,8 @@ const UPS = [
 ];
 /* 補給：花銀魚幣立刻生效。價格跟著收入走，sec=幾秒的收入 */
 const SUPPLY = [
-  { id: 'bomb', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, note: '直接炸掉巨獸一條血' }, { id: 'wind', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, note: '滿地的肉一次收光，再多五成' },
-  { id: 'ad', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, note: '客人馬上湧進來 22 秒' }, { id: 'feast', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, note: '大家加速 15 秒' },
+  { id: 'bomb', key: 'E', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, note: '直接炸掉巨獸一條血' }, { id: 'wind', key: 'R', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, note: '滿地的肉一次收光，再多五成' },
+  { id: 'ad', key: 'C', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, note: '客人馬上湧進來 22 秒' }, { id: 'feast', key: 'F', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, note: '大家加速 15 秒' },
 ];
 /* 升級的用途與份量：推薦清單和管家的方向看這裡。a 攻擊、m 賺錢、u 其他；數字是它大約影響整體的多少 */
 const GAIN = { lspear: ['a', .06], ltwin: ['a', .06], lhammer: ['a', .06], lbow: ['a', .06], lstaff: ['a', .06], dmg: ['a', .3], aspd: ['a', .3], combo: ['a', .1], multi: ['a', .1], cleave: ['a', .1], adm: ['a', .45], acnt: ['a', .45], agun: ['a', .15], arate: ['a', .4], heat: ['a', .45], crit: ['a', .5], bows: ['a', .12], bowd: ['a', .12], catd: ['a', .12], gongt: ['a', .06], pseal: ['a', .1], pbear: ['a', .1], powl: ['a', 1], ahp: ['a', .12], spike: ['a', .06],
@@ -234,6 +234,9 @@ const BAL = {
 const teleOf = (st, boss) => (BAL.tele[0] + BAL.tele[1] / (1 + st / 45)) * (boss ? .94 : 1);
 /* 殺傷力：獸王照隻數的 1.25 次方慢慢變痛，普通巨獸只漲四成；每搬一次營地多算 20 隻 */
 const beastPow = (st, camp = 0, boss = true) => 1 + .012 * Math.pow(st + 20 * camp, 1.25) * (boss ? 1 : .4);
+/* 隊員挨打：照「打到這隻時大家通常練到的血量」算，練得比別人多就比較耐打，但永遠不會打不死。獸王一下約四成血，剩一半、剩四分之一時更痛 */
+const crewRef = (st, camp = 0) => (2 + .06 * Math.pow(st, 1.15)) * (1 + Math.min(.6, .06 * camp));
+const CREW = { boss: .27, half: 1.2, mad: 1.45, beast: .28, soft: .9, over: .2, wave: [.1, .15, .2], gap: 1.7, gapB: 6.5 };
 /* 血量倍數：前幾隻從 2 倍慢慢加到 10 倍，之後都是 10 倍。血條分成好幾條，一條大約是以前的一隻 */
 const hpX = st => [2, 3, 4, 6, 7, 9][st] || 10, hpN = (st, boss) => Math.round(hpX(st) * (1 + Math.min(1, st / 60)) * (boss ? 1.5 : 1));
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;

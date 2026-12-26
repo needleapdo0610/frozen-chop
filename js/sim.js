@@ -29,7 +29,7 @@ class Sim {
     if (s.totem === undefined && s.stage > 8) { const o = s.stage; s = { ...s, adj: Math.pow(1.48 / 1.36, clampN(o - 8, 0, 8)) * Math.pow(1.66 / 1.52, clampN(o - 16, 0, 24)) * Math.pow(1.56 / 1.5, Math.max(0, o - 40)) }; } // 沒有林場的舊進度：補回血量調整的差距
     if (s.hv !== 3) s = this.fromOld(s);
     const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
-    this.time = 0; this.inAir = 0; this.bankPop = 0; this._c = null; this.pw = null; this.bowT = 0; this.items = []; this.logs = []; this.logAir = 0; this.inW = 0; this.flyers = []; this.hazards = []; this.fighters = []; this.workers = []; this.recruits = []; this.cust = []; this.shots = []; this.gone = []; this.bonesD = []; this.pets = {}; this.supCd = {}; this.fs = { st: 0, t: 0, near: false }; this.fh = 3; this.wh = { a: 0, st: 0, t: 0, cd: 0 }; this.might = 0; this.rush = 0; this.rushT = 100; this.vipT = 60;
+    this.time = 0; this.inAir = 0; this.bankPop = 0; this._c = null; this.pw = null; this.bowT = 0; this.items = []; this.logs = []; this.logAir = 0; this.inW = 0; this.flyers = []; this.hazards = []; this.fighters = []; this.workers = []; this.recruits = []; this.cust = []; this.shots = []; this.gone = []; this.fell = []; this.lost = 0; this.bonesD = []; this.pets = {}; this.supCd = {}; this.fs = { st: 0, t: 0, near: false }; this.fh = 3; this.wh = { a: 0, st: 0, t: 0, cd: 0 }; this.might = 0; this.rush = 0; this.rushT = 100; this.vipT = 60;
     this.p = { x: 0, z: 1.2, vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0, hp: 3, rg: 0 };
     this.frenzy = 0; this.gongCd = 0; this.hare = null; this.hareT = 70; this.recT = 0; this.custT = 0; this.cataT = 4; this.buyT = 0; this.furT = 0; this.griT = 0; this.sellT = 0; this.inM = 0; this.inC = 0; this.rateT = 0; this.built = {}; this.stallIn = false;
     this.trees = MAP.trees.map((q, i) => ({ x: q[0], z: q[1], i, big: !!q[2], st: 'up', t: 9, hp: 0, max: 0, shake: 0, dir: 0 })); for (const t of this.trees) t.hp = t.max = t.big ? 26 : 4;
@@ -255,7 +255,7 @@ class Sim {
   stepArmy(dt) {
     const S = this.s.stock, fz = this.frenzy > 0 ? 1.8 : 1; this.recT -= dt; if (this.recT <= 0 && this.recruits.length < 6) { this.recT = 1.1; this.addRecruit(); }
     this.recruits.forEach((r, i) => { const tx = 5 + i * .95, d = tx - r.x; r.spd = 0; if (Math.abs(d) > .05) { const m = clamp(d, -3.6 * dt, 3.6 * dt); r.x += m; r.walk += Math.abs(m); r.spd = 3; r.rot = angLerp(r.rot, d < 0 ? -Math.PI / 2 : Math.PI / 2, dt * 8); } else r.rot = angLerp(r.rot, i ? -Math.PI / 2 : 0, dt * 8); });
-    const f0 = this.recruits[0]; if (this.s.pads.table && f0 && f0.x < 5.3 && S.tbl > 0 && this.fighters.length < this.st.acnt) { S.tbl--; this.recruits.shift(); const f = this.addFighter(); f.x = f0.x; f.z = f0.z; f.c = f0.c; f.rot = f0.rot; this.fly('blade', [MAP.table[0], 1.1, MAP.table[1]], [f.x, .9, f.z], { d: .25 }); this.ev('recruit', f); }
+    const f0 = this.recruits[0]; if (this.s.pads.table && f0 && f0.x < 5.3 && S.tbl > 0 && this.fighters.length < this.st.acnt && (this.recG = (this.recG || 0) - dt) <= 0) { S.tbl--; this.recG = this.fighters.length < 3 ? 0 : (this.b.info.boss && this.b.st === 'on' ? CREW.gapB : CREW.gap) / (this.frenzy > 0 ? 1.6 : 1); /* 補人要時間：打獸王時更慢，敲鑼會快一點 */ this.recruits.shift(); const f = this.addFighter(); f.x = f0.x; f.z = f0.z; f.c = f0.c; f.rot = f0.rot; this.fly('blade', [MAP.table[0], 1.1, MAP.table[1]], [f.x, .9, f.z], { d: .25 }); this.ev('recruit', f); }
     const b = this.b;
     for (const f of this.fighters) {
       f.t += dt; f.sw = Math.max(0, f.sw - dt * 3.2); f.hit = Math.max(0, f.hit - dt * 3); f.spd = 0; if (f.max !== this.st.ahp) { f.hp += this.st.ahp - f.max; f.max = this.st.ahp; }
@@ -303,7 +303,7 @@ class Sim {
     this.items.push({ x, y, z, vx, vy, vz, val, gold, rest: false, t: 0, rot: R() * 6, sp: (R() - .5) * 14, tilt: R() * 6 });
   }
   killBeast() {
-    const b = this.b, i = b.info; b.hp = 0; b.st = 'dead'; b.t = 0; this.hazards = []; const n = Math.round(i.n * .4), v = this.sliceVal(); for (let k = 0; k < n; k++) { const a = (R() - .5) * 2.6; this.item(Math.sin(a) * 1.5, 1.5 + R() * 3, MAP.beast[1] + 1.4 + R() * 2, Math.sin(a) * (2 + R() * 4), 5 + R() * 6, 2 + R() * 5.5, v); }
+    const b = this.b, i = b.info; for (const f of this.fighters) f.hp = f.max; /* 打贏了，活著的隊員補滿血 */ this.lost = 0; b.hp = 0; b.st = 'dead'; b.t = 0; this.hazards = []; const n = Math.round(i.n * .4), v = this.sliceVal(); for (let k = 0; k < n; k++) { const a = (R() - .5) * 2.6; this.item(Math.sin(a) * 1.5, 1.5 + R() * 3, MAP.beast[1] + 1.4 + R() * 2, Math.sin(a) * (2 + R() * 4), 5 + R() * 6, 2 + R() * 5.5, v); }
     if (i.boss) { const c = this.bounty(1); if (c) this.ev('coins', c); if (R() < this.st.boneP || this.s.miss >= 1) { this.s.miss = 0; this.bones(); } else this.s.miss++; } // 打倒獸王，連一次沒掉就保底
     { const k0 = this.weps().length; this.s.kills++; if (this.weps().length > k0) this.ev('newWep', WEAPONS.find(w => w.k0 === this.s.kills)); } this.s.stage++; this.s.best = Math.max(this.s.best, this.s.stage); this.s.hpFrac = 1; this.ev('kill', i);
   }
@@ -318,16 +318,23 @@ class Sim {
       const atk = b.mv || b.info.atk; b.atkK = atk; if (atk === 'stomp') { const n = 3 + Math.round(dif * 5); for (let i = 0; i < n; i++) { const f = this.fighters[Math.floor(R() * this.fighters.length)], a = (R() - .5) * 2.4; const x = f && R() < .7 ? f.x + (R() - .5) * .8 : cx + Math.sin(a) * (3.4 * s + R() * 2.5), z = f && R() < .7 ? f.z + (R() - .5) * .8 : cz + Math.cos(a) * (3.6 * s + R() * 2.5); add(x, z, 1.05 + R() * .3, i * .06); } if (this.p.z < MAP.gateZ - 1) add(this.p.x, this.p.z, 1.15, .1); }
       else if (atk === 'line') { const lanes = 1 + Math.round(dif * 2), pl = this.p.z < MAP.gateZ - 1; for (let l = 0; l < lanes; l++) { const a = l === 0 && pl ? Math.atan2(this.p.x - cx, this.p.z - cz) : (R() - .5) * 1.9; for (let i = 0; i < 5; i++) { const r = 3.2 * s + i * 1.55; add(cx + Math.sin(a) * r, Math.min(-8.6, cz + Math.cos(a) * r), .95, i * .12); } } }
       else { const n = 7 + Math.round(dif * 3), r = 3.5 * s + .5, gap = Math.floor(R() * n); for (let i = 0; i < n; i++) if (i !== gap && i !== gap + 1) { const a = -1.35 + 2.7 * i / (n - 1); add(cx + Math.sin(a) * r, cz + Math.cos(a) * r, .95, i * .05); } }
-      this.hazards.push(...A); this.ev('warn');
+      this.hazards.push(...A); this.ev('warn'); if (b.info.boss) this.crewWave(TT);
     }
     if (b.sh > 0) { b.sht -= dt; if (b.sht <= 0) { b.sh = 0; this.ev('armorOff', b); } } b.brk = Math.max(0, (b.brk || 0) - dt);
     if (b.ch > 0 && (b.cht -= dt) <= 0) { b.ch--; b.cht = .62; const p = this.p; if (p.z < MAP.gateZ - 1 && p.stun <= 0) { this.hazards.push({ x: p.x + p.vx * .3, z: Math.min(-8.2, p.z + p.vz * .3), r: 1.1, t: 0, T: b.tl * .85, ice: b.atkK !== 'stomp' }); this.ev('chase'); } }
     let any = false;
     for (const h of this.hazards) { h.t += dt; if (h.t >= h.T && !h.done) { h.done = true; any = true; this.ev('boom', h); for (const f of this.fighters) if (f.st !== 'gear' && dist(f.x, f.z, h.x, h.z) < h.r + .1) this.hitFighter(f, h); if (this.p.stun <= 0 && this.p.safe <= 0 && dist(this.p.x, this.p.z, h.x, h.z) < h.r) this.hitPlayer(h); } }
-    if (any) this.ev('stomp', .5); this.hazards = this.hazards.filter(h => h.t < h.T + .55);
+    if (any) this.ev('stomp', .5); if (this.lost > (this.lostN || 0)) { const n = this.lost - (this.lostN || 0); if (this.hazards.every(h => h.done || h.T - h.t > .3)) { this.lostN = this.lost; this.ev('crewLost', n); } } else this.lostN = this.lost; this.hazards = this.hazards.filter(h => h.t < h.T + .55);
   }
   get pow() { return beastPow(this.s.stage, this.s.camp, this.b.info.boss); }
-  hitFighter(f, h) { const a = Math.atan2(f.x - MAP.beast[0], f.z - MAP.beast[1]); if (f.inv > this.time) return; f.inv = this.time + .5; f.hp -= this.pow; f.hit = 1; f.kx = Math.sin(a) * 5; f.kz = Math.cos(a) * 5; if (f.hp <= 0) { f.dead = true; this.gone.push({ x: f.x, y: .3, z: f.z, vx: Math.sin(a) * 5 + (R() - .5) * 3, vy: 11 + R() * 4, vz: 5 + R() * 4, t: 0, c: f.c }); this.ev('ko', f); } }
+  /* 獸王掃隊伍：一次罩住好幾個隊員，剩一半、剩四分之一時罩更多；離主角遠一點，主角挨打跟以前一樣 */
+  crewWave(T) {
+    const b = this.b, p = this.p, F = this.fighters.filter(f => f.st !== 'gear'), k = F.length < 3 ? 0 : Math.round(F.length * CREW.wave[b.mad ? 2 : b.half ? 1 : 0] * (.3 + .7 * Math.min(2.4, this.s.stage / 100)) + .3);
+    for (let i = 0; i < k && F.length; i++) { const q = this.slotPos(F.splice(Math.floor(R() * F.length), 1)[0]); if (p.z >= MAP.gateZ - 1 || dist(q[0], q[1], p.x, p.z) > 2.6) this.hazards.push({ x: q[0], z: q[1], r: 1.35, t: 0, T: T + .1 + i * .05, ice: b.atkK !== 'stomp', crew: 1 }); }
+  }
+  /* 隊員挨一下扣多少血 */
+  get fpow() { const b = this.b, n = crewRef(this.s.stage, this.s.camp), a = this.st.ahp; return a * Math.pow(n / a, a > n ? CREW.over : CREW.soft) * (b.info.boss ? CREW.boss * (.55 + .45 * Math.min(1.8, this.s.stage / 100)) * (b.mad ? CREW.mad : b.half ? CREW.half : 1) : CREW.beast); }
+  hitFighter(f, h) { const a = Math.atan2(f.x - MAP.beast[0], f.z - MAP.beast[1]); if (f.inv > this.time) return; f.inv = this.time + .5; f.hp -= this.fpow; f.hit = 1; f.kx = Math.sin(a) * 5; f.kz = Math.cos(a) * 5; if (f.hp <= 0) { f.dead = true; this.gone.push({ x: f.x, y: .3, z: f.z, vx: Math.sin(a) * 5 + (R() - .5) * 3, vy: 11 + R() * 4, vz: 5 + R() * 4, t: 0, c: f.c }); this.fell.push({ x: f.x, z: f.z, t: 0, r: R() * 6 }); if (this.fell.length > 14) this.fell.shift(); this.lost++; this.ev('ko', f); } }
   hitPlayer() {
     const p = this.p, w = this.pow; p.stun = Math.min(1.4, .7 + .12 * (w - 1)); p.safe = p.stun + .9; p.hurt = 1; const n = Math.min(80, Math.floor(24 * w), Math.floor(p.stack.length * Math.min(.6, .25 + .05 * (w - 1)))); for (let i = 0; i < n; i++) { const a = R() * TAU; this.item(p.x, 1.6 + i * .06, p.z, Math.sin(a) * 3, 4 + R() * 2, Math.cos(a) * 2 + 1, p.stack.pop()); } p.hp -= w >= 5 ? 3 : w >= 2.6 ? 2 : 1; p.rg = 9; if (p.hp <= 0) this.down(); else this.ev('ouch', n);
   }
@@ -595,7 +602,7 @@ class Sim {
   }
   step(dt, inp) {
     this.time += dt; this.s.time += dt; this.frenzy = Math.max(0, this.frenzy - dt); this.gongCd = Math.max(0, this.gongCd - dt);
-    this.stepPlayer(dt, inp); this.stepBeast(dt); this.stepArmy(dt); if (this.fighters.some(f => f.dead)) this.fighters = this.fighters.filter(f => !f.dead);
+    this.stepPlayer(dt, inp); this.stepBeast(dt); this.stepArmy(dt); for (const q of this.fell) q.t += dt; if (this.fell[0] && this.fell[0].t > 7) this.fell.shift(); if (this.fighters.some(f => f.dead)) this.fighters = this.fighters.filter(f => !f.dead);
     for (const w of this.workers) this.stepWorker(w, dt); this.stepItems(dt); this.stepStations(dt); this.stepForest(dt); this.stepHare(dt); this.stepBones(dt); this.stepPets(dt); this.stepTube(dt); for (const k in this.supCd) this.supCd[k] = Math.max(0, this.supCd[k] - dt); this.stepQuest(); this.stepButler(dt);
     for (const f of this.flyers) { f.t += dt / f.d; if (f.t >= 1 && f.done) f.done(); } this.flyers = this.flyers.filter(f => f.t < 1);
     for (const g of this.gone) { g.t += dt; g.vy -= 9 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; } this.gone = this.gone.filter(g => g.t < 2.2);

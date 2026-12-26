@@ -23,6 +23,8 @@ class Game {
     if (e === 'up' && d.tab === 7 && S.lv(d.id) === 1) H.toast(d.name + '來幫忙了！', d.icon); if (e === 'hire' && d.shop === 0) { H.toast('右下多了補給，花銀魚幣立刻有效果', 'coin'); H.supT = H.t + 8; }
     if (e === 'fish' && !d.who && d.isNew) H.toast('第一次釣到' + d.f.name + '！銀魚幣收入 +3%', 'fish' + d.i);
     if (e === 'work') { H.feed({ name: d.name + ' ' + S.wl(d.id) + ' 級', icon: d.icon, me: 1 }); if (this.dirty) this.dirty(); }
+    if (e === 'crewLost') { H.koN = (H.t - (H.koA || -9) < 1.4 ? H.koN : 0) + d; H.koA = H.t; }
+    if (e === 'ko') { H.koT = H.t; if (S.b.info.boss && !S.s.seen.ko && S.fighters.length < S.st.acnt * .55) { S.s.seen.ko = 1; H.toast('隊員倒了快一半！桌上有刀就會慢慢補人，升「鍋蓋盾」更耐打', 'shield'); } }
     if (e === 'migReady') H.toast('這座營地練成了，可以搬去下一座', 'camp');
     if (e === 'coins') H.toast('獸王賞金 +' + fmt(d), 'coin');
     if (e === 'down') H.toast('被抬回營地了，掉了 ' + d.n + ' 片肉', 'heart'); if (e === 'armor' && !S.s.seen.arm) { S.s.seen.arm = 1; H.toast('獸王結冰甲了，你親手砍才會破', 'cleaver'); } if (e === 'ouch' && !S.s.seen.hp) { S.s.seen.hp = 1; H.toast('看到紅圈就跑開，血打光會被抬回營地', 'heart'); }
