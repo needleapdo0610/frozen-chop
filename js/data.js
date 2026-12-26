@@ -200,6 +200,7 @@ const PERKS = [
   { id: 'pdmg', name: '祖傳刀譜', icon: 'cleaver', base: 1, c: [.8, 1.6], f: grow(.45, 1.2), show: mul, eff: '提高全隊傷害', desc: '你和隊員都算，永久保留' },
   { id: 'pval', name: '百年老滷', icon: 'spice', base: 1, c: [.8, 1.6], f: grow(.4, 1.2), show: mul, eff: '提高肉價', desc: '永久保留' },
   { id: 'pcoin', name: '回頭客', icon: 'coin', base: 2, c: [.8, 1.6], f: grow(.35, 1.2), show: mul, eff: '提高銀魚幣收入', desc: '永久保留' },
+  { id: 'pwood', name: '神木年輪', icon: 'log', base: 1, c: [.8, 1.6], f: grow(.4, 1.2), show: mul, eff: '提高木材收入', desc: '你砍的和工人砍的都算，永久保留' },
   { id: 'pstart', name: '老班底', icon: 'courier', base: 3, g: 2.4, max: 4, f: l => l, show: v => ['從頭蓋起', '開局有鐵匠線', '再加工人', '再加林場', '再加市集'][v], eff: '開局送設施', desc: '遷營後不用從頭蓋' },
   { id: 'pidle', name: '夜班輪值', icon: 'moon', base: 2, g: 1.9, max: 8, f: l => 4 + 2 * l, show: v => v + ' 小時', eff: '延長離線收成', desc: '你不在時幫你賺的時間上限' },
 ];
@@ -227,6 +228,7 @@ const PRE = ['', '冰霜', '紫晶', '翡翠', '黃金', '熔岩', '暗夜', '�
 const BLADES = [0xcfd8e6, 0xa9c6ff, 0xffd166, 0x7ff0ff, 0xff8a5c, 0xd59bff, 0x8affc1, 0xff6fae];
 
 const BAL = {
+  mix: [1, .2, -.75, -.5], // 主角、隊員、弩和投石機、夥伴：到第 40 隻時比原本多或少幾成
   hp0: 24, hpC: [.07, 5], n0: 26, nPer: 2, nMax: 64, valC: [.16, 1.2], logC: [.1, 1.1], boneC: [6, .05, 1.8], bossHp: 3, bossN: 1.8,
   chop: .46, army: 1.0, armyT: .85, atkCd: [2.4, 2.8], tele: [.8, .55], mine: .0006, rx: .4,
 };
@@ -237,6 +239,8 @@ const beastPow = (st, camp = 0, boss = true) => 1 + .012 * Math.pow(st + 20 * ca
 /* 隊員挨打：照「打到這隻時大家通常練到的血量」算，練得比別人多就比較耐打，但永遠不會打不死。獸王一下約四成血，剩一半、剩四分之一時更痛 */
 const crewRef = (st, camp = 0) => (2 + .06 * Math.pow(st, 1.15)) * (1 + Math.min(.6, .06 * camp));
 const CREW = { boss: .27, half: 1.2, mad: 1.45, beast: .28, soft: .9, over: .2, wave: [.1, .15, .2], gap: 1.7, gapB: 6.5 };
+/* 獸王至少要打這麼久：血量不會低於「最近實際打出來的最高每秒傷害」× FLOOR 秒 */
+const FLOOR = 27;
 /* 血量倍數：前幾隻從 2 倍慢慢加到 10 倍，之後都是 10 倍。血條分成好幾條，一條大約是以前的一隻 */
 const hpX = st => [2, 3, 4, 6, 7, 9][st] || 10, hpN = (st, boss) => Math.round(hpX(st) * (1 + Math.min(1, st / 60)) * (boss ? 1.5 : 1));
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -251,4 +255,4 @@ const OLD = {
   shop: l => (1 + .2 * l) * Math.pow(1.35, Math.floor(l / 5)),
 };
 const zoneOf = (st) => Math.floor(st / 5);
-const zoneName = (st) => { const z = zoneOf(st), r = Math.floor(z / ZONES.length); return ZONES[z % ZONES.length].name + (r ? '・' + '二三四五六七八九'[Math.min(7, r - 1)] + '境' : ''); };
+let zoneName = (st) => { const z = zoneOf(st), r = Math.floor(z / ZONES.length); return ZONES[z % ZONES.length].name + (r ? '・' + '二三四五六七八九'[Math.min(7, r - 1)] + '境' : ''); };

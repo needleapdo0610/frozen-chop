@@ -1,8 +1,8 @@
 const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS } = require('./bot.js');
-test('照著指引玩 54 分鐘，流程不會卡住', () => {
+test('照著指引玩 66 分鐘，流程不會卡住', () => {
   const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
-  for (let t = 0; t < 54 * 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20));
-  for (const p of PADS) assert.ok(built[p.id] !== undefined, p.name + ' 沒蓋到'); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
+  for (let t = 0; t < 66 * 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20));
+  for (const p of PADS) if (!p.fac) assert.ok(built[p.id] !== undefined, p.name + ' 沒蓋到'); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
   const s = JSON.parse(JSON.stringify(sim.save())), b = new Sim(s); assert.equal(b.s.stage, sim.s.stage); assert.deepEqual(b.s.up, sim.s.up); assert.ok(Math.abs(b.wealth / sim.wealth - 1) < 1e-9);
   const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(Math.abs(sim.s.bone - b0 - g) < 1e-6); assert.equal(sim.s.stage, 0); for (let t = 0; t < 150; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0);
 });
@@ -24,22 +24,22 @@ test('還沒有林場時的舊進度讀得回來，也不會突然變難', () =>
 });
 test('三種武器都打得到巨獸也砍得了樹，獵槍隊站在後面', () => {
   for (const [w, r] of [['blade', 1.2], ['axe', 1.2], ['gun', 6]]) {
-    const s = new Sim(null); s.s.pads.forest = s.s.pads.gun = s.s.pads.stall = 1; s.s.stage = 30; s.s.up.agun = 3; s.load(s.s); s.s.wep = w; assert.equal(s.wep().id, w); s.p.z = -19 + 3 * s.b.size + r; const h = s.b.hp; for (let i = 0; i < 60; i++) s.step(1 / 30, { x: 0, z: 0 }); assert.ok(s.b.hp < h, w + ' 打不到');
-    s.p.x = s.p.px = -13.6; s.p.z = s.p.pz = -3; for (let i = 0; i < 120; i++) s.step(1 / 30, { x: 0, z: 0 }); assert.ok(s.logSum > 0, w + ' 砍不到樹');
-    for (let i = 0; i < 9; i++) s.addFighter(true); const d = (f) => { const q = s.slotPos(f); return Math.hypot(q[0], q[1] + 19); }; const g = s.fighters.filter(f => s.isGun(f)); assert.equal(g.length, 3); assert.ok(Math.min(...g.map(d)) > 7);
+    const s = new Sim(null); s.s.pads.forest = s.s.pads.gun = s.s.pads.stall = 1; s.s.stage = 30; s.s.up.agun = 3; s.load(s.s); s.s.wep = w; assert.equal(s.wep().id, w); s.p.x = s.p.px = MAP.beast[0]; s.p.z = MAP.beast[1] + 3 * s.b.size + r; const h = s.b.hp; for (let i = 0; i < 60; i++) s.step(1 / 30, { x: 0, z: 0 }); assert.ok(s.b.hp < h, w + ' 打不到');
+    s.p.x = s.p.px = MAP.trees[0][0]; s.p.z = s.p.pz = MAP.trees[0][1] + 1.2; for (let i = 0; i < 120; i++) s.step(1 / 30, { x: 0, z: 0 }); assert.ok(s.logSum > 0, w + ' 砍不到樹');
+    for (let i = 0; i < 9; i++) s.addFighter(true); const d = (f) => { const q = s.slotPos(f); return Math.hypot(q[0] - MAP.beast[0], q[1] - MAP.beast[1]); }; const g = s.fighters.filter(f => s.isGun(f)); assert.equal(g.length, 3); assert.ok(Math.min(...g.map(d)) > 7);
   }
   const s = new Sim(null); s.s.wep = 'gun'; assert.equal(s.wep().id, 'blade'); assert.equal(s.setWep('gun'), false);
 });
 test('刀、斧、槍打滿都會進大招，時間到會結束，換武器會歸零', () => {
   for (const [w, r] of [['blade', 1.2], ['axe', 1.2], ['gun', 6]]) {
-    const ev = []; const s = new Sim(null, (e) => ev.push(e)); s.s.pads.forest = s.s.pads.gun = 1; s.load(s.s); s.setWep(w); s.b.max = s.b.hp = 1e12; s.p.z = s.p.pz = -19 + 3 * s.b.size + r; let t = 0; for (; t < 20 && !s.p.rage; t += 1 / 60) { s.b.cd = 9; s.step(1 / 60, { x: 0, z: 0 }); } assert.ok(s.p.rage > 0 && t < 16, w + ' 沒進大招 ' + t);
+    const ev = []; const s = new Sim(null, (e) => ev.push(e)); s.s.pads.forest = s.s.pads.gun = 1; s.load(s.s); s.setWep(w); s.b.max = s.b.hp = 1e12; s.p.x = s.p.px = MAP.beast[0]; s.p.z = s.p.pz = MAP.beast[1] + 3 * s.b.size + r; let t = 0; for (; t < 20 && !s.p.rage; t += 1 / 60) { s.b.cd = 9; s.step(1 / 60, { x: 0, z: 0 }); } assert.ok(s.p.rage > 0 && t < 16, w + ' 沒進大招 ' + t);
     for (let k = 0; k < 330; k++) { s.b.cd = 9; s.step(1 / 60, { x: 0, z: 0 }); } assert.ok(ev.includes('rageEnd')); s.p.heat = 5; s.setWep(w === 'gun' ? 'axe' : 'gun'); assert.equal(s.p.heat, 0);
   }
 });
 
 test('商店街：站櫃台、收錢、請店員、擴店都會動，舊存檔也開得起來', () => {
   const s = new Sim(null); s.s.pads.store = s.s.pads.hauler = s.s.pads.street = 1; s.s.shop[0].o = 1; s.s.shop[0].st = 12; s.load(s.s); const put = (x, z, n) => { for (let i = 0; i < n * 30; i++) { s.p.x = s.p.px = x; s.p.z = s.p.pz = z; s.step(1 / 30, { x: 0, z: 0 }); } };
-  put(.6, 18.1, 14); assert.ok(s.s.shop[0].cash > 0, '站櫃台沒賣出去'); assert.equal(s.s.coin, 0); put(2.2, 18, 3); assert.equal(s.s.coin > 0, true); s.s.coin = 1e4; put(.6, 16.05, 6); assert.equal(s.s.shop[0].h, 1); assert.ok(s.s.shop[0].l > 0, '沒擴店'); const c = s.s.shop[0].cash; put(-9, 24, 10); assert.ok(s.s.shop[0].cash > c, '店員沒在賣');
+  const [X, Z] = [SHOPS[0].x, SHOPS[0].z]; put(X, Z - 1.1, 14); assert.ok(s.s.shop[0].cash > 0, '站櫃台沒賣出去'); assert.equal(s.s.coin, 0); put(X + 1.6, Z - 1.2, 3); assert.equal(s.s.coin > 0, true); s.s.coin = 1e4; put(X, Z - 3.15, 6); assert.equal(s.s.shop[0].h, 1); assert.ok(s.s.shop[0].l > 0, '沒擴店'); const c = s.s.shop[0].cash; put(X, Z - 8, 10); assert.ok(s.s.shop[0].cash > c, '店員沒在賣');
   const lv = s.shopVal(0); s.s.shop[0].l++; assert.ok(s.shopVal(0) > lv); const o = JSON.parse(JSON.stringify(s.save())); delete o.shop; assert.equal(new Sim(o).s.shop.length, 6);
 });
 test('管家會自動買升級，也會付踏板，關掉就不買', () => {
@@ -57,7 +57,7 @@ test('成長是平緩的：收入不會越滾越快，也不會卡住', () => {
 test('夥伴：五種動物都會做事，存檔讀得回來', () => {
   const ev = {}; const s = new Sim(null, e => { ev[e] = (ev[e] || 0) + 1; }); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.shop.forEach(q => { q.o = q.h = 1; }); s.s.rate.c = 100; s.s.coin = 1e8; s.load(s.s); s.p.x = s.p.px = 9; s.p.z = s.p.pz = 5;
   s.step(1 / 30, { x: 0, z: 0 }); assert.equal(Object.keys(s.pets).length, 0); for (const id of ['pdog', 'pseal', 'pbear', 'pfox', 'powl']) s.buy(UPS.find(u => u.id === id)); assert.equal(s.lv('pfox'), 1);
-  for (let i = 0; i < 30 * 50; i++) { if (i % 60 === 0) for (let k = 0; k < 20; k++) s.dropSlice(0, -14, 5, 0); s.b.hp = s.b.max = 1e9; s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } for (const k of ['dogGot', 'bearHit', 'foxGift']) assert.ok(ev[k] > 0, k + ' 沒發生'); assert.equal(Object.keys(s.pets).length, 5);
+  for (let i = 0; i < 30 * 50; i++) { if (i % 60 === 0) for (let k = 0; k < 20; k++) s.dropSlice(MAP.beast[0], MAP.beast[1] + 5, 5, 0); s.b.hp = s.b.max = 1e9; s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } for (const k of ['dogGot', 'bearHit', 'foxGift']) assert.ok(ev[k] > 0, k + ' 沒發生'); assert.equal(Object.keys(s.pets).length, 5);
   assert.equal(new Sim(JSON.parse(JSON.stringify(s.save()))).lv('pbear'), 1);
 });
 test('補給：扣銀魚、有冷卻、立刻有效果，管家會留一份錢', () => {
@@ -68,9 +68,9 @@ test('補給：扣銀魚、有冷卻、立刻有效果，管家會留一份錢',
 });
 test('市集：釣魚、拉竿兩倍、釣魚工、菜單、轉盤都會動', () => {
   const ev = []; const s = new Sim(null, (e, d) => ev.push([e, d])); for (const p of PADS) s.s.pads[p.id] = 1; s.s.pads.fisher = 0; s.s.set.auto = false; s.s.coin = 1e6; s.s.rate.c = 100; s.load(s.s); const put = (x, z, n) => { for (let i = 0; i < n * 30; i++) { s.p.x = s.p.px = x; s.p.z = s.p.pz = z; s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } };
-  const fish = () => ev.filter(q => q[0] === 'fish'); put(12.4, 7.1, 20); const n = fish().length; assert.ok(n >= 3, '只釣到 ' + n); s.fs.st = 2; s.fs.t = .9; assert.ok(s.act()); assert.ok(fish().pop()[1].good); assert.ok(s.fishN() > 0 && s.st.coinMul > 1);
-  put(0, 0, 20); assert.equal(fish().length, n + 1); s.s.pads.fisher = 1; put(0, 0, 15); assert.ok(fish().length > n + 1); const v = s.dishVal(), m = s.padList().find(q => q.id === 'menu'); s.finishPad(m); assert.equal(s.s.menu, 1); assert.ok(s.dishVal() > v);
-  for (let k = 0; k < 24; k++) { put(15.2, -2.3, .1); const c = s.s.coin; assert.ok(s.act(), '轉不動'); assert.ok(s.s.coin < c); put(15.2, -2.3, 3.4); s.wh.cd = 0; } const P = ev.filter(q => q[0] === 'prize'); assert.equal(P.length, 24); assert.ok(new Set(P.map(q => q[1].id)).size >= 4);
+  const fish = () => ev.filter(q => q[0] === 'fish'); put(MAP.pond[0] + 1.8, MAP.pond[1] - .6, 20); const n = fish().length; assert.ok(n >= 3, '只釣到 ' + n); s.fs.st = 2; s.fs.t = .9; assert.ok(s.act()); assert.ok(fish().pop()[1].good); assert.ok(s.fishN() > 0 && s.st.coinMul > 1);
+  put(...MAP.home, 20); assert.equal(fish().length, n + 1); s.s.pads.fisher = 1; put(...MAP.home, 15); assert.ok(fish().length > n + 1); const v = s.dishVal(), m = s.padList().find(q => q.id === 'menu'); s.finishPad(m); assert.equal(s.s.menu, 1); assert.ok(s.dishVal() > v);
+  for (let k = 0; k < 24; k++) { put(...MAP.wheelIn, .1); const c = s.s.coin; assert.ok(s.act(), '轉不動'); assert.ok(s.s.coin < c); put(...MAP.wheelIn, 3.4); s.wh.cd = 0; } const P = ev.filter(q => q[0] === 'prize'); assert.equal(P.length, 24); assert.ok(new Set(P.map(q => q[1].id)).size >= 4);
   const o = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(o.s.menu, 1); assert.equal(o.fishN(), s.fishN());
 });
 test('獸王殺傷力慢慢變高，不是指數；血量可以一直升', () => {
@@ -81,12 +81,12 @@ test('獸王殺傷力慢慢變高，不是指數；血量可以一直升', () =>
 });
 test('難度：獸王冰甲要親手砍破，血打光會回營地，存檔不會卡住', () => {
   const ev = []; const s = new Sim(null, (e, d) => ev.push(e)); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 24; s.load(s.s); s.b.max = s.b.hp = 1e6; s.b.cd = 99; s.hurt(4e5, 0, 0, 1); assert.ok(s.b.sh > 0 && ev.includes('armor')); const h = s.b.hp; s.hurt(1000, 0, 0, 1); assert.ok(h - s.b.hp <= 301, '冰甲沒擋住隊員');
-  s.p.z = s.p.pz = -19 + 3 * s.b.size + 1.2; s.p.x = s.p.px = 0; for (let i = 0; i < 300 && s.b.sh > 0; i++) { s.b.cd = 9; s.p.z = -19 + 3 * s.b.size + 1.2; s.step(1 / 30, { x: 0, z: 0 }); } assert.ok(ev.includes('armorBreak')); assert.ok(s.b.brk > 0);
-  s.b.sh = 5; s.b.shM = 5; s.b.sht = 1; s.p.x = 0; s.p.z = 5; for (let i = 0; i < 60; i++) { s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } assert.equal(s.b.sh, 0); // 不打也會自己化掉
+  s.p.z = s.p.pz = MAP.beast[1] + 3 * s.b.size + 1.2; s.p.x = s.p.px = MAP.beast[0]; for (let i = 0; i < 300 && s.b.sh > 0; i++) { s.b.cd = 9; s.p.z = MAP.beast[1] + 3 * s.b.size + 1.2; s.step(1 / 30, { x: 0, z: 0 }); } assert.ok(ev.includes('armorBreak')); assert.ok(s.b.brk > 0);
+  s.b.sh = 5; s.b.shM = 5; s.b.sht = 1; [s.p.x, s.p.z] = MAP.home; for (let i = 0; i < 60; i++) { s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } assert.equal(s.b.sh, 0); // 不打也會自己化掉
   s.p.x = s.p.px = 0; s.p.z = s.p.pz = -11; s.p.stack = Array(200).fill(5); for (let i = 0; i < 5 && !ev.includes('down'); i++) s.hitPlayer({}); assert.ok(ev.includes('down')); assert.ok(s.p.z > 0 && s.p.hp === s.st.php && s.p.stack.length < 120); assert.equal(new Sim(JSON.parse(JSON.stringify(s.save()))).p.hp, 3);
 });
 test('林場：伐木工雇滿、玩家一直砍，永遠有樹', () => {
-  const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.up = { njack: 5, wspd: 16, wcap: 12, cleave: 10, dmg: 30 }; s.load(s.s); s.s.wep = 'axe'; s.p.x = s.p.px = -14; s.p.z = s.p.pz = 1; let mn = 99;
+  const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.up = { njack: 5, wspd: 16, wcap: 12, cleave: 10, dmg: 30 }; s.load(s.s); s.s.wep = 'axe'; s.p.x = s.p.px = MAP.shedIn[0]; s.p.z = s.p.pz = MAP.shedIn[1]; let mn = 99;
   for (let i = 0; i < 30 * 90; i++) { let b = null, bd = 99; for (const t of s.trees) if (t.st === 'up' && t.hp > 0) { const d = Math.hypot(t.x - s.p.x, t.z - s.p.z); if (d < bd) { bd = d; b = t; } } s.p.logs.length = 0; s.step(1 / 30, b && bd > 1.6 ? { x: (b.x - s.p.x) / bd, z: (b.z - s.p.z) / bd } : { x: 0, z: 0 }); mn = Math.min(mn, s.trees.filter(t => t.st === 'up' && t.hp > 0).length); } assert.ok(mn >= 8, '最少只剩 ' + mn);
 });
 
