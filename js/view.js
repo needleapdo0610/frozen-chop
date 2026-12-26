@@ -124,6 +124,7 @@ class View {
   /* ---- 商店街 ---- */
   street(vis, s, t) {
     const G = this.g, M = this.M, X = this.x, S = this.sim, Z = MAP.shopZ, SP = [[.42, .13, .3], [.44, .24, .32], [.44, .14, .4], [.3, .1, .3], [.46, .3, .44], [.44, .46, .42]];
+    if (S.tube) { X.reset(); G.draw(M.tube, X); }
     if (s.pads.cashier) { X.reset().move(MAP.bank[0], 0, MAP.bank[1]).scale(1 + Math.max(0, .1 - (S.time - (S.bankC || -9))) * 1.2); G.draw(M.bank, X); }
     if (vis(MAP.light[0], MAP.light[1], 6)) { const n = S.workN, f = Math.min(14, n), k = this.pop('light'), [lx, lz] = MAP.light; X.reset().move(lx, 0, lz); G.draw(M.lhB, X); for (let i = 0; i < f; i++) { X.reset().move(lx, .5 + i * .52 * (i === f - 1 ? k : 1), lz).ry(i * .5).scale(1 - i * .028, 1, 1 - i * .028); G.draw(M.lhS, X, ...(i % 2 ? [1, .55, .45] : [.93, .97, 1])); } X.reset().move(lx, .5 + f * .52, lz).scale(.95 - f * .022); G.draw(M.lhT, X); X.ry(t * 1.4); G.draw(M.lhL, X, 1, 1, 1, .7 + .3 * Math.sin(t * 3)); }
     SHOPS.forEach((d, i) => {

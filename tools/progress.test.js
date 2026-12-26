@@ -93,3 +93,18 @@ test('進度碼：早期、中期、後期、舊版存檔都能原封不動搬�
   for (const t of ['', null, 'CHOP1..', 'CHOP1.AAAA.0000000', SAVE_HOME]) assert.equal(SaveCode.decode(t), null);
   const fake = SaveCode.encode({ v: 1, stage: 3 }), nan = SaveCode.encode({ ...L[1], meat: 'x' }); assert.equal(SaveCode.decode(fake), null); assert.equal(SaveCode.decode(nan), null);
 });
+
+test('管家：會留一份給玩家，踩踏板時不搶錢，可以指定先存哪一個', () => {
+  const s = new Sim(null); for (const p of PADS) if (p.id !== 'butler') s.s.pads[p.id] = 1; s.s.pads.butler = 1; s.s.up = { dmg: 40, adm: 40, val: 30, price: 30, acnt: 26 }; s.s.stage = 40; s.s.shop.forEach(q => { q.o = q.h = 1; q.l = 8; }); s.recalc(); s.syncWorkers();
+  const run = (sec, inc) => { for (let t = 0; t < sec; t += .05) { s.p.x = 0; s.p.z = -9; for (const k in inc) s.s[k] += inc[k] * .05; s.stepButler(.05); } };
+  run(120, { meat: 5e4, coin: 5e4, wood: 5e3 }); const pads = c => s.padList().filter(d => (d.cur || 'meat') === c).map(d => d.cost - (s.s.paid[d.id] || 0)); assert.ok(s.s.res.coin > 0); run(3000, { meat: 5e6, coin: 5e6, wood: 5e5 }); for (const c of ['meat', 'coin', 'wood']) assert.ok(s.has(c) >= Math.max(...pads(c)) * .5, c + ' 有留');
+  const lv = Object.values(s.s.up).reduce((a, b) => a + b, 0); assert.ok(lv > 200, '管家還是一直在買 ' + lv);
+  s.s.meat = 0; const pot = s.s.pot; s.setTarget({ p: 'pot' }); const need = s.target().left; s.s.meat = need * .5; run(5, {}); assert.equal(s.s.meat, need * .5, '指定之後不拿去買別的'); s.s.meat = need * 1.01; run(1, {}); assert.equal(s.s.pot, pot + 1); assert.equal(s.s.tgt, null);
+  s.setTarget({ u: 'val' }); assert.ok(s.target()); s.setTarget({ u: 'val' }); assert.equal(s.target(), null); s.s.coin = 1e12; s.p.pad = 'sl0'; const c = s.s.coin; for (let i = 0; i < 40; i++) s.stepButler(.05); assert.equal(s.s.coin, c, '站在踏板上不花那種錢');
+  s.p.pad = null; s.s.set.keep = 2; s.s.coin = 1e6; run(1, {}); assert.equal(s.s.res.coin, 0); const j = JSON.parse(JSON.stringify(s.save())); assert.equal(new Sim(j).s.set.keep, 2); assert.equal(s.best(3).length, 3);
+});
+
+test('收帳：一趟收好幾家；滿級裝上收帳管，錢自己進錢箱', () => {
+  const mk = n => { const s = new Sim(null); for (const p of ['store', 'furnace', 'anvil', 'table', 'stall', 'street', 'cashier', 'porter']) s.s.pads[p] = 1; s.s.up.ncol = n; s.s.shop.forEach((q, i) => { q.o = 1; q.cash = s.shopVal(i) * 60; }); s.recalc(); s.syncWorkers(); s.p.z = 0; return s; };
+  for (const [n, sec] of [[0, 45], [3, 6]]) { const s = mk(n); for (let t = 0; t < sec; t += .05) s.step(.05, { x: 0, z: 0 }); assert.ok(s.s.shop.every((q, i) => s.bundles(i) < 25), n + ' ' + s.s.shop.map((q, i) => s.bundles(i))); assert.ok(s.s.coin > 0); }
+});

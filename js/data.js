@@ -155,7 +155,7 @@ const UPS = [
   { id: 'lure', tab: 3, cur: 'coin', name: '叫賣大聲公', eff: '提高客人購買量', desc: '商店街每位客人買更多份', icon: 'shout', base: 25, g: 1.6, max: 15, f: l => 1 + .1 * l, show: pct, req: s => s.pads.street },
   { id: 'rod', tab: 3, cur: 'coin', name: '好釣竿', eff: '提高稀有魚機率', desc: '冰釣池更容易釣到大魚', icon: 'fish', base: 300, g: 1.8, max: 12, f: l => 1 + .12 * l, show: v => '×' + v.toFixed(2), req: s => s.pads.pond },
   { id: 'nport', tab: 3, cur: 'coin', name: '加雇補貨工', eff: '增加補貨工', desc: '店裡不缺貨', icon: 'porter', base: 300, g: 3, max: 5, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.porter },
-  { id: 'ncol', tab: 3, cur: 'coin', name: '加雇收帳員', eff: '增加收帳員', desc: '更快把錢收回來', icon: 'cashier', base: 400, g: 4, max: 2, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.cashier },
+  { id: 'ncol', tab: 3, cur: 'coin', name: '加雇收帳員', eff: '增加收帳員', desc: '一趟收好幾家店；滿級裝上收帳管，錢自己飛進錢箱', icon: 'cashier', base: 400, g: 4, max: 3, f: l => 1 + l, show: v => v > 3 ? '自動收帳管' : v + ' 名', req: s => s.pads.cashier },
   { id: 'crit', tab: 3, cur: 'coin', name: '弱點圖鑑', eff: '提高爆擊機率', desc: '爆擊時傷害三倍，全隊都算', icon: 'eye', base: 20, g: 1.5, max: 20, f: l => .02 * l, show: v => Math.round(v * 100) + '% 機率' },
   { id: 'bows', tab: 3, cur: 'coin', name: '弩手', eff: '增加弩手', desc: '在瞭望台自動射巨獸', icon: 'bow', base: 30, g: 2.1, max: 7, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.tower },
   { id: 'bowd', tab: 3, cur: 'coin', name: '冰晶弩箭', eff: '提高弩箭傷害', desc: '瞭望台弩手用的', icon: 'arrow', base: 26, c: [.3, 4.6], f: grow(.13), show: mul, req: s => s.pads.tower },
@@ -173,7 +173,11 @@ const SUPPLY = [
   { id: 'bomb', name: '炸肉桶', icon: 'barrel', base: 60, sec: 14, cd: 20, at: 0, note: '直接炸掉巨獸一截血' }, { id: 'wind', name: '收肉旋風', icon: 'wind', base: 40, sec: 8, cd: 25, at: 0, note: '滿地的肉一次收光，再多五成' },
   { id: 'ad', name: '發傳單', icon: 'shout', base: 60, sec: 12, cd: 75, at: 4, note: '客人馬上湧進來 22 秒' }, { id: 'feast', name: '全員大餐', icon: 'pot', base: 80, sec: 20, cd: 60, note: '大家加速 15 秒' },
 ];
-const TABS = ['廚師', '隊伍', '營地', '生意', '遷營', '林場', '工程', '夥伴'];
+/* 升級的用途與份量：推薦清單和管家的方向看這裡。a 攻擊、m 賺錢、u 其他；數字是它大約影響整體的多少 */
+const GAIN = { dmg: ['a', .3], aspd: ['a', .3], combo: ['a', .1], multi: ['a', .1], cleave: ['a', .1], adm: ['a', .45], acnt: ['a', .45], agun: ['a', .15], arate: ['a', .4], heat: ['a', .45], crit: ['a', .5], bows: ['a', .12], bowd: ['a', .12], catd: ['a', .12], gongt: ['a', .06], pseal: ['a', .1], pbear: ['a', .1], powl: ['a', 1], ahp: ['a', .12], spike: ['a', .06],
+  bag: ['m', .15], val: ['m', .8], wspd: ['m', .3], wcap: ['m', .2], smelt: ['m', .12], nhaul: ['m', .2], nmine: ['m', .12], nsmith: ['m', .12], ncour: ['m', .1], axe: ['m', .4], njack: ['m', .25], grow: ['m', .1], price: ['m', .8], gspd: ['m', .12], nserve: ['m', .12], lure: ['m', .4], nport: ['m', .2], ncol: ['m', .2], rod: ['m', .06], pdog: ['m', .15], pfox: ['m', .15], spd: ['u', .15], php: ['u', .1], mag: ['u', .1] };
+const DIRS = [['均衡', '哪個划算就先買哪個'], ['攻擊優先', '先買打得更痛的'], ['賺錢優先', '先買賺得更多的']], KEEP = [['幫你留一半', '一半收入留到夠買地上任何一塊踏板', .5], ['幫你留多一點', '八成收入先留著，管家慢慢買', .8], ['全部交給管家', '賺多少花多少，不幫你留', 0]];
+const TABS = ['廚師', '隊伍', '營地', '生意', '遷營', '林場', '工程', '夥伴', '推薦'];
 
 /* 遷營後永久保留的加成，用獸骨買 */
 const PERKS = [
