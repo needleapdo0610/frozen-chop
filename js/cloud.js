@@ -51,7 +51,7 @@ class Cloud {
   /* 過一段時間、有新進度才上傳；force = 離開頁面或玩家按了 */
   async push(force, alive) {
     if (!this.on || this.busy || this.other || !this.c.mine()) return false; const now = Date.now(); if (now - this.last < (force === 2 ? 0 : force ? Cloud.GAP : this.wait)) return false; const st = this.c.get(); if (Math.floor(st.kills) <= this.s.k && !(force === 2)) return false; if (Math.floor(st.kills) < this.s.k) return false;
-    this.last = now; this.busy = true; const code = this.s.c; if (!alive) this.set('up'); let w;
+    if (!this.s.ut) { await this.look(); return false; } /* 不知道雲端是哪一版就先看，絕不盲寫 */ this.last = now; this.busy = true; const code = this.s.c; if (!alive) this.set('up'); let w;
     try { const sum = SaveCode.encode(st).slice(-7); this.s.pend = sum; this.c.store.set(this.s); w = await this.write(code, st, { updateTime: this.s.ut }, alive); } finally { this.busy = false; } if (this.s.c !== code) return false;
     if (w.r.ok) { this.s.ut = w.r.j.writeResults[0].updateTime; this.s.k = w.k; this.s.at = Date.now(); this.s.pend = ''; this.wait = Cloud.EVERY; this.set('idle'); this.keep(); return true; }
     this.wait = Math.min(this.wait * 2, 6 * Cloud.EVERY); this.set('fail'); if (w.r.s && w.r.s !== 429 && w.r.s < 500) await this.look(); return false;
