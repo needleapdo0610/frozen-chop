@@ -45,18 +45,22 @@ class SaveBox {
   }
   main() {
     const st = this.c.get(), url = SaveCode.link(st), note = this.el('p', 'sv-note', ''); note.setAttribute('aria-live', 'polite');
+    if (!this.c.home && this.c.icon) { // 從主畫面圖示打開：連結會開到瀏覽器，那邊的進度跟圖示是分開的，所以教他貼進新圖示
+      const ol = this.el('ol', 'sv-ol'); for (const s of ['按下面的「複製帶著進度的網址」。', '貼到 Safari 打開，按「用這份進度」，再按分享 →「加入主畫面」。', '從新的圖示打開。進度沒跟過來的話，按右上角齒輪 →「進度備份」，貼上同一個網址，按「讀取」。']) ol.append(this.el('li', '', s));
+      this.page('搬到新網址，進度一起帶走', this.card(st, '你現在的進度', 1), ol, this.btn('複製帶著進度的網址', () => this.copy(url, note), 'sv-go'), note, this.el('p', '', '這個舊圖示裡的進度也還在，搬好再刪。'), this.btn('先不搬', () => this.close(), 'sv-x')); return;
+    }
     if (!this.c.home) {
       const a = this.el('a', 'sv-go', '帶著進度打開新網址'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
       this.page('搬到新網址，進度一起帶走', this.card(st, '你現在的進度', 1), a, this.el('p', '', '打開後按「用這份進度」就搬好了。這裡的進度也還在。'), this.el('p', 'sv-sub', '按了沒反應，就複製網址，貼到 Safari 或 Chrome 打開：'), this.btn('複製帶著進度的網址', () => this.copy(url, note)), note, this.btn('先不搬', () => this.close(), 'sv-x')); return;
     }
     const ta = this.el('textarea', 'sv-code'); ta.rows = 3; ta.placeholder = '把備份的網址貼在這裡'; ta.setAttribute('aria-label', '貼上備份'); const bad = this.el('p', 'sv-note bad', ''); bad.setAttribute('aria-live', 'polite');
-    const kids = [this.card(st, '你現在的進度', 1), this.btn('複製備份', () => this.copy(url, note), 'sv-go'), note, this.el('p', '', '貼到 LINE 或備忘錄存起來。之後打開那個網址，就能拿回這份進度，換手機也可以。'), this.el('p', 'sv-sub', '有備份要讀回來：'), ta, this.btn('讀取', () => { const s = SaveCode.decode(ta.value); if (s) this.ask(s, '備份的進度'); else bad.textContent = ta.value.trim() ? '這段不完整或打錯了，請重新複製一次。你的進度沒有變。' : '先把備份貼上來'; }), bad];
+    const kids = [this.card(st, '你現在的進度', 1), this.btn('複製備份', () => this.copy(url, note), 'sv-go'), note, this.el('p', '', this.c.icon ? '貼到 LINE 或備忘錄存起來。要拿回來的時候，在圖示裡的這個畫面貼上，按「讀取」。刪掉圖示會連進度一起刪掉，先備份再刪。' : '貼到 LINE 或備忘錄存起來。之後打開那個網址，就能拿回這份進度，換手機也可以。'), this.el('p', 'sv-sub', '有備份要讀回來：'), ta, this.btn('讀取', () => { const s = SaveCode.decode(ta.value); if (s) this.ask(s, '備份的進度'); else bad.textContent = ta.value.trim() ? '這段不完整或打錯了，請重新複製一次。你的進度沒有變。' : '先把備份貼上來'; }), bad];
     const pv = this.c.prev(); if (pv) kids.push(this.btn('換回之前收起來的進度（' + SaveCode.info(pv).beast + '）', () => this.ask(pv, '收起來的進度'))); kids.push(this.btn('關閉', () => this.close(), 'sv-x')); this.page('進度備份', ...kids);
   }
   ask(st, head) {
     const now = this.c.get(), fresh = !now || (!now.kills && !now.stage && !(now.time > 20)), kids = [this.card(st, head, 1)]; if (!fresh) kids.push(this.card(now, '這裡現在的進度')); kids.push(this.btn('用這份進度', () => { this.c.use(st, fresh); this.done(st, fresh); }, 'sv-go'));
     if (!fresh) kids.push(this.el('p', '', '現在的進度會先收起來，到設定的「進度備份」就能換回來。')); kids.push(this.btn(fresh ? '不要，從頭玩' : '不要，留現在的', () => this.close(), 'sv-x')); this.page('要用這份進度嗎？', ...kids);
   }
-  done(st) { this.page('搬好了', this.card(st, '接著從這裡玩', 1), this.btn('開始玩', () => this.close(), 'sv-go')); }
+  done(st) { this.page('搬好了', this.card(st, '接著從這裡玩', 1), ...(this.c.ios ? [this.el('p', '', '想放到主畫面：現在按分享 →「加入主畫面」。圖示裡沒看到進度的話，到設定的「進度備份」貼上同一個網址。')] : []), this.btn('開始玩', () => this.close(), 'sv-go')); }
   bad() { this.page('這份進度讀不到', this.el('p', '', '網址可能少了一截。請回到原本的遊戲，重新按一次「帶著進度打開新網址」，或用「複製」的方式。你這裡的進度沒有變。'), this.btn('知道了', () => this.close(), 'sv-go')); }
 }

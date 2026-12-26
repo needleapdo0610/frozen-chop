@@ -108,10 +108,14 @@ const POT = { id: 'pot', name: '大火鍋', at: [0, 5.9], base: 900, c: [.6, 3.8
 
 /* 主角的三種打法。cd=出手間隔倍率, dmg=單下倍率, reach=離巨獸多遠打得到 */
 const WEAPONS = [
-  { id: 'blade', name: '菜刀', icon: 'cleaver', cd: .9, dmg: 1, reach: 1.95, note: '越砍越痛，連 24 刀進入亂斬' },
-  { id: 'axe', name: '巨斧', icon: 'axe', cd: 1.45, dmg: 1.85, reach: 2.2, note: '每 3 下一記重劈，12 下進入旋風斬', req: s => s.pads.forest },
-  { id: 'gun', name: '獵槍', icon: 'gun', cd: .95, dmg: .28, reach: 7.8, note: '每 6 發轟一記大的，連打 18 發進入狂射', req: s => s.pads.gun },
+  { id: 'blade', name: '菜刀', icon: 'cleaver', cd: .9, dmg: 1.08, reach: 1.95, ice: 1.7, mine: 1.1, up: 'combo', best: '破冰甲最快', note: '破冰甲最快，連 24 刀進入亂斬' },
+  { id: 'axe', name: '巨斧', icon: 'axe', cd: 1.45, dmg: 1.85, reach: 2.2, ice: 1.2, mine: 1, up: 'cleave', best: '砍樹、打一群最快', note: '砍樹最快，一次掃一片，12 下進入旋風斬', req: s => s.pads.forest },
+  { id: 'gun', name: '獵槍', icon: 'gun', cd: .95, dmg: .33, reach: 7.8, ice: 1, mine: .95, up: 'multi', best: '站最遠、邊躲邊打', note: '站遠遠打、邊躲邊打，18 發進入狂射', req: s => s.pads.gun },
 ];
+
+/* 武器階級：專屬升級（連砍、重劈、霰彈）練到五分之幾就是幾階。顏色和特效一階一階往上加 */
+const TIERS = { blade: ['', '刀光變藍，拖出殘影', '刀光變金，砍中會爆火星', '第 6 刀飛出一道刀氣', '第 6 刀引下落雷', '極光刀，刀氣三連發'], axe: ['', '斧風變青，帶起殘影', '斧風變金，砍中濺火花', '重劈震出地裂', '重劈引下落雷', '極光斧，地裂掃到整片'], gun: ['', '子彈變藍，更粗更亮', '子彈變金，打中會爆', '爆肉彈炸出火圈', '爆肉彈引下落雷', '極光彈，全部變光束'] };
+const TCOL = { blade: [[.55, .8, 1], [.35, .75, 1], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], axe: [[1, .85, .5], [.4, .95, .8], [1, .8, .25], [1, .42, .15], [.8, .5, 1], [.5, 1, .85]], gun: [[1, .62, .16], [.4, .8, 1], [1, .82, .3], [1, .4, .15], [.8, .5, 1], [.5, 1, .85]] };
 
 /* 圖騰柱：吃木材的無限踏板，全員傷害往上疊 */
 /* 大招：打滿 need 下，接下來 sec 秒出手速度乘 rate */
@@ -125,8 +129,8 @@ const UPS = [
   { id: 'dmg', tab: 0, name: '武藝', eff: '提高攻擊力', desc: '三種武器都算', icon: 'cleaver', base: 14, c: [.15, 3.8], f: grow(.16), show: mul },
   { id: 'aspd', tab: 0, name: '手速', eff: '提高攻擊速度', desc: '三種武器都算', icon: 'speed', base: 45, g: 1.62, max: 15, f: l => Math.pow(1.05, l), show: pct },
   { id: 'bag', tab: 0, name: '疊肉高手', eff: '提高撿肉價值', desc: '疊越多越值錢，100 片封頂', icon: 'bag', base: 25, g: 1.5, max: 25, f: l => .03 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
-  { id: 'combo', tab: 0, name: '連砍', eff: '提高菜刀連砍傷害', desc: '連續砍就一直疊', icon: 'cleaver', base: 60, g: 1.7, max: 12, f: l => .3 + .08 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
-  { id: 'multi', tab: 0, name: '霰彈', eff: '增加獵槍子彈', desc: '每槍更多發，傷害也更高', icon: 'gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun },
+  { id: 'combo', tab: 0, name: '連砍', eff: '提高菜刀連砍傷害', desc: '每升 2 到 3 級進一階，刀光跟著變', icon: 'cleaver', base: 60, g: 1.7, max: 12, f: l => .3 + .08 * l, show: v => '最多 +' + Math.round(v * 100) + '%' },
+  { id: 'multi', tab: 0, name: '霰彈', eff: '增加獵槍子彈', desc: '傷害也更高；每級進一階，彈道跟著變', icon: 'gun', base: 260, g: 3.2, max: 5, f: l => 4 + l, show: v => '每槍 ' + v + ' 發', req: s => s.pads.gun },
   { id: 'spd', tab: 0, name: '雪靴', eff: '提高移動速度', desc: '你走路更快', icon: 'boot', base: 40, g: 1.7, max: 14, f: l => 1 + .045 * l, show: pct },
   { id: 'php', tab: 0, name: '厚圍裙', eff: '提高主角血量', desc: '血打光會被抬回營地，掉一半的肉', icon: 'heart', base: 150, c: [1.2, 3.2], max: 5, f: l => 3 + l, show: v => v + ' 顆心' },
   { id: 'mag', tab: 0, name: '吸肉圍巾', eff: '擴大吸肉範圍', desc: '更遠的肉自己飛過來', icon: 'magnet', base: 35, g: 1.8, max: 10, f: l => 3.0 + .35 * l, show: v => v.toFixed(1) + ' 步' },
@@ -143,7 +147,7 @@ const UPS = [
   { id: 'nmine', tab: 2, name: '加雇礦工', eff: '增加礦工', desc: '自動挖礦送進熔爐', icon: 'miner', base: 220, g: 3.0, max: 4, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.miner },
   { id: 'nsmith', tab: 2, name: '加雇鐵匠', eff: '增加鐵匠', desc: '自動打刀', icon: 'smith', base: 900, g: 5, max: 2, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.smith },
   { id: 'ncour', tab: 2, name: '加雇送刀工', eff: '增加送刀工', desc: '自動送刀、補隊員', icon: 'courier', base: 700, g: 5, max: 2, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.courier },
-  { id: 'cleave', tab: 5, cur: 'wood', name: '重劈', eff: '提高巨斧傷害', desc: '每 2 級多劈一棵樹', icon: 'axe', base: 40, g: 1.8, max: 10, f: l => 1 + .06 * l, show: pct },
+  { id: 'cleave', tab: 5, cur: 'wood', name: '重劈', eff: '提高巨斧傷害', desc: '每 2 級多劈一棵樹、進一階，斧風跟著變', icon: 'axe', base: 40, g: 1.8, max: 10, f: l => 1 + .06 * l, show: pct },
   { id: 'axe', tab: 5, cur: 'wood', name: '利斧', eff: '提高木材價值', desc: '每根木頭都更值錢', icon: 'axe', base: 16, c: [.2, 4], f: grow(.08), show: mul },
   { id: 'heat', tab: 5, cur: 'wood', name: '炭火淬刀', eff: '提高爐火加成', desc: '爐子有柴時，隊員傷害更高', icon: 'fire', base: 40, c: [.2, 4], f: l => 1.3 * grow(.06, 1.2)(l), show: mul },
   { id: 'njack', tab: 5, cur: 'wood', name: '加雇伐木工', eff: '增加伐木工', desc: '自動砍樹送木頭', icon: 'jack', base: 70, g: 3.0, max: 5, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.jack },
