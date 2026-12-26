@@ -81,7 +81,7 @@ const WORKC = [1, 4];
 const WORKS = [
   { id: 'hall', name: '獵人大廳', eff: '提高全隊攻擊力', icon: 'recruit', base: { meat: 3000, wood: 250 }, f: l => 1 + .15 * l }, { id: 'cold', name: '冷凍倉儲', eff: '提高肉價', icon: 'store', base: { meat: 4000, coin: 600 }, f: l => 1 + .15 * l },
   { id: 'dock', name: '貿易碼頭', eff: '提高銀魚幣收入', icon: 'coin', base: { coin: 900, wood: 350 }, f: l => 1 + .15 * l }, { id: 'saw', name: '水力鋸木廠', eff: '提高木材價值', icon: 'log', base: { meat: 6000, wood: 300 }, f: l => 1 + .2 * l },
-  { id: 'lodge', name: '工人宿舍', eff: '提高工人速度', icon: 'hauler', base: { wood: 500, coin: 1500 }, f: l => 2 - 1 / (1 + .06 * l) }, { id: 'altar', name: '獸骨祭壇', eff: '提高遷營帶走的獸骨', icon: 'bone', base: { meat: 9000, coin: 2500, wood: 700 }, f: l => 1 + .08 * l },
+  { id: 'lodge', name: '工人宿舍', eff: '提高工人效率', icon: 'hauler', base: { wood: 500, coin: 1500 }, f: l => 2 - 1 / (1 + .06 * l) }, { id: 'altar', name: '獸骨祭壇', eff: '提高遷營帶走的獸骨', icon: 'bone', base: { meat: 9000, coin: 2500, wood: 700 }, f: l => 1 + .08 * l },
 ];
 const CURN = { meat: '肉', coin: '銀魚幣', wood: '木材', bone: '獸骨' }, CURI = { meat: 'meat', coin: 'coin', wood: 'log', bone: 'bone' };
 /* 每座營地的特色：搬家時三選一 */
@@ -152,7 +152,7 @@ const UPS = [
   { id: 'ahp', tab: 1, name: '鍋蓋盾', eff: '提高隊員血量', desc: '獸王一次會掃倒好幾個人，血多才撐得住', icon: 'shield', base: 90, c: [1.1, 3.1], f: l => 2 + l, show: v => v + ' 滴血' },
   { id: 'arate', tab: 1, name: '戰吼', eff: '提高隊員攻擊速度', desc: '全隊每個人都算', icon: 'shout', base: 160, g: 1.95, max: 12, f: l => 1 + .06 * l, show: pct },
   { id: 'val', tab: 2, name: '祕製醃料', eff: '提高肉價', desc: '每片肉都更值錢', icon: 'spice', base: 70, c: [.2, 4], f: grow(.05), show: mul },
-  { id: 'wspd', tab: 2, name: '工人溜冰鞋', eff: '提高工人速度', desc: '所有工人走路和做事都算', icon: 'skate', base: 110, g: 1.62, max: 16, f: l => 1 + .055 * l, show: pct },
+  { id: 'wspd', tab: 2, name: '工人雪橇鞋', eff: '提高工人效率', desc: '做事更快，一趟搬更多；走路不會變快', icon: 'skate', base: 110, g: 1.62, max: 16, f: l => 1 + .055 * l, show: pct },
   { id: 'wcap', tab: 2, name: '工人背簍', eff: '增加工人搬運量', desc: '每趟多搬幾個', icon: 'basket', base: 120, g: 1.75, max: 12, f: l => l, show: v => '多搬 ' + v + ' 個' },
   { id: 'smelt', tab: 2, name: '爐火與鐵鎚', eff: '提高打刀速度', desc: '煉鐵和打刀都更快', icon: 'furnace', base: 100, g: 1.6, max: 18, f: l => 1 + .12 * l, show: pct },
   { id: 'nhaul', tab: 2, name: '加雇搬肉工', eff: '增加搬肉工', desc: '自動撿肉回肉庫', icon: 'hauler', base: 320, g: 3.1, max: 7, f: l => 1 + l, show: v => v + ' 名', req: s => s.pads.hauler },
@@ -228,6 +228,7 @@ const PRE = ['', '冰霜', '紫晶', '翡翠', '黃金', '熔岩', '暗夜', '�
 const BLADES = [0xcfd8e6, 0xa9c6ff, 0xffd166, 0x7ff0ff, 0xff8a5c, 0xd59bff, 0x8affc1, 0xff6fae];
 
 const BAL = {
+  jog: 4.4, // 工人看得見的走路速度上限，超過的變成一趟搬更多
   mix: [1, .2, -.75, -.5], // 主角、隊員、弩和投石機、夥伴：到第 40 隻時比原本多或少幾成
   hp0: 24, hpC: [.07, 5], n0: 26, nPer: 2, nMax: 64, valC: [.16, 1.2], logC: [.1, 1.1], boneC: [6, .05, 1.8], bossHp: 3, bossN: 1.8,
   chop: .46, army: 1.0, armyT: .85, atkCd: [2.4, 2.8], tele: [.8, .55], mine: .0006, rx: .4,

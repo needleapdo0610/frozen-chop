@@ -1,6 +1,6 @@
 // 機器人照著遊戲的指引箭頭玩，快轉量節奏
 const fs=require('fs'),vm=require('vm');const D=require('path').join(__dirname,'..','js')+'/';
-const src=['gfx','data','layout','sim','models','view','bosses','hud','sound','save','game','facilities','auto'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n;');
+const src=['gfx','data','layout','sim','models','view','bosses','hud','sound','save','game','facilities','treeking','auto','wonders','outfits'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n;');
 vm.runInThisContext(src+';Object.assign(globalThis,{Lay,LAYOUTS,MAP,SHOPS});globalThis.X={SaveCode,SAVE_HOME,Sim,UPS,PERKS,PADS,WEAPONS,FACS,AUTO,fmt,beastInfo,beastPow,freshState}');
 const {Sim,UPS,PERKS,fmt}=X;
 class Bot{constructor(sim,o={}){this.s=sim;this.o=o;this.buyT=0;this.stuck=0;}

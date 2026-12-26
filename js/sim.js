@@ -156,22 +156,24 @@ class Sim {
     for (const r in home) { const c = this.roleCount(r); let n = 0; for (const w of this.workers) if (w.role === r) n++; for (; n < c; n++) this.workers.push({ role: r, i: n, x: home[r][0] + R() - .5, z: home[r][1] + R() - .5, rot: 0, walk: 0, n: 0, val: [], t: 0, st: 0, born: this.time, act: 0, spd: 0 }); }
   }
   region(x, z) { return Lay.region(x, z); }
+  /* 走路有上限，多出來的速度換成一趟搬幾倍：運送量跟真的跑那麼快一樣 */
+  over() { return Math.max(1, 2.5 * MAP.walk * this.st.wspd / BAL.jog * (this.frenzy > 0 ? 1.17 : 1)); }
   go(w, x, z, dt, sp = 1) { // 走到定點，會自己繞門口
     const q0 = Lay.way(w, x, z, this.s.pads), tx = q0[0], tz = q0[1];
-    const dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz), v = 2.5 * MAP.walk * this.st.wspd * sp * (this.frenzy > 0 ? 1.4 : 1); w.spd = 0;
+    const dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz), v = Math.min(2.5 * MAP.walk * this.st.wspd * sp * (this.frenzy > 0 ? 1.4 : 1), BAL.jog * Math.min(1.2, sp) * (this.frenzy > 0 ? 1.2 : 1)); w.spd = 0;
     if (d < .12) return q0[2]; const m = Math.min(d, v * dt); w.x += dx / d * m; w.z += dz / d * m; w.rot = angLerp(w.rot, Math.atan2(dx, dz), Math.min(1, dt * 12)); w.walk += m; w.spd = v;
     for (const c of this.cols()) { const q = dist(w.x, w.z, c[0], c[1]), r = c[2] + .15; if (q < r && q > .01 && dist(tx, tz, c[0], c[1]) > r) { const nx = (w.x - c[0]) / q, nz = (w.z - c[1]) / q, sd = (dx * nz - dz * nx) > 0 ? 1 : -1; w.x = c[0] + nx * r + nz * sd * m * .8; w.z = c[1] + nz * r - nx * sd * m * .8; } }
     return false;
   }
   cols() { // 建築碰撞圓
     let kn = Object.keys(this.s.pads).length; for (const q of this.s.shop) kn += q.o * 100; if (this.colN === kn && this._c) return this._c; const P = this.s.pads, M = MAP, o = [[...M.fire, 1.0], [...M.vein, 1.9]]; this.colN = kn; SHOPS.forEach((q, i) => { if (this.s.shop[i].o) for (const e of [-.85, 0, .85]) o.push([q.x + e, q.z, .42]); });
-    if (P.store) o.push([...M.store, 1.75]); if (P.furnace) o.push([...M.furnace, 1.45]); if (P.anvil) o.push([...M.anvil, .75], [M.rack[0] + .4, M.rack[1], .7]); if (P.table) o.push([M.table[0] - .7, M.table[1], .75], [M.table[0] + .7, M.table[1], .75]); if (P.stall) o.push([...M.stall, 1.25]); if (P.gong) o.push([...M.gong, .55]); if (P.cata) o.push([...M.cata, 1.1]); if (P.butler) o.push([...M.butler, 1.2]); if (P.gun) o.push([...M.gun, 1.0]); if (P.forest) o.push([...M.shed, 1.15], ...M.trees.filter(q => q[2]).map(q => [q[0], q[1], .85])); if (P.tower && P.jack) o.push([...M.totem, .5]); if (P.street) o.push([...M.light, 1.05]); if (P.tower) o.push([M.tower[0], M.tower[1], .9]);
+    if (P.store) o.push([...M.store, 1.75]); if (P.furnace) o.push([...M.furnace, 1.45]); if (P.anvil) o.push([...M.anvil, .75], [M.rack[0] + .4, M.rack[1], .7]); if (P.table) o.push([M.table[0] - .7, M.table[1], .75], [M.table[0] + .7, M.table[1], .75]); if (P.stall) o.push([...M.stall, 1.25]); if (P.gong) o.push([...M.gong, .55]); if (P.cata) o.push([...M.cata, 1.1]); if (P.butler) o.push([...M.butler, 1.2]); if (P.gun) o.push([...M.gun, 1.0]); if (P.forest) o.push([...M.shed, 1.15], ...M.trees.filter(q => q[2]).map(q => [q[0], q[1], .85])); if (P.tower && P.jack) o.push([...M.totem, .5]); if (P.street) o.push([...M.light, 1.05]); if (P.tower) for (const g of M.gates) { o.push([...g.tower, .9]); if (P.cata && g.beast !== M.beast) o.push([...g.cata, 1.1]); }
     if (P.market) o.push([M.grill[0], M.grill[1], 1.25], [M.counter[0], M.counter[1] - .8, .75], [M.counter[0], M.counter[1] + .8, .75]); if (P.pond) o.push([...M.pond, 1.4]); if (P.wheel) o.push([...M.wheel, .7]); return this._c = o;
   }
   face(w, x, z, dt) { w.rot = angLerp(w.rot, Math.atan2(x - w.x, z - w.z), Math.min(1, dt * 10)); w.spd = 0; }
   fly(kind, a, b, o = {}) { if (this.flyers.length < 160) this.flyers.push({ kind, a: [a[0], a[1], a[2]], b, t: 0, d: o.d || .32, h: o.h === undefined ? 1.2 : o.h, done: o.done, r: R() * 6 }); else if (o.done) o.done(); }
   stepWorker(w, dt) {
-    const S = this.s.stock, M = MAP, cap = { miner: 3, smith: 3, courier: 3, hauler: 5, runner: 4, waiter: 4, jack: 5, stoker: 5, porter: 8, cashier: 0 }[w.role] + this.st.wcap, wk = dt * this.st.wspd * (this.frenzy > 0 ? 1.4 : 1); w.act = Math.max(0, w.act - dt); w.cap = cap;
+    const S = this.s.stock, M = MAP, ov = this.over(), cap = Math.round(({ miner: 3, smith: 3, courier: 3, hauler: 5, runner: 4, waiter: 4, jack: 5, stoker: 5, porter: 8, cashier: 0 }[w.role] + this.st.wcap) * ov * (w.role === 'porter' ? 1.35 : 1)), wk = dt * this.st.wspd * (this.frenzy > 0 ? 1.4 : 1); w.act = Math.max(0, w.act - dt); w.cap = cap;
     const idle = (x, z) => { if (this.go(w, x, z, dt, .7)) { w.spd = 0; w.idle = (w.idle || 0) + dt; } };
     switch (w.role) {
       case 'porter': { // 肉庫 → 最缺貨的店
@@ -209,7 +211,7 @@ class Sim {
         if (w.st === 0) {
           if (w.tg && (w.tg.dead || w.tg.fly)) w.tg = null;
           if (!w.tg) { let b = null, bd = 1e9; for (const it of this.items) if (it.rest && !it.fly && !it.claim) { const d = dist(w.x, w.z, it.x, it.z) + R() * .8; if (d < bd) { bd = d; b = it; } } if (b) { b.claim = w; w.tg = b; } }
-          if (w.tg) { const g = w.tg; if (dist(w.x, w.z, g.x, g.z) < .55 || this.go(w, g.x, g.z, dt, 1.1)) { for (const it of this.items) if (it.rest && !it.fly && !it.dead && w.val.length < cap && dist(w.x, w.z, it.x, it.z) < .8) { it.dead = true; w.val.push(it.val); w.act = .15; } w.tg = null; if (w.val.length >= cap) w.st = 1; } }
+          if (w.tg) { const g = w.tg; if (dist(w.x, w.z, g.x, g.z) < .55 || this.go(w, g.x, g.z, dt, 1.1)) { for (const it of this.items) if (it.rest && !it.fly && !it.dead && w.val.length < cap && dist(w.x, w.z, it.x, it.z) < .8 * ov) { it.dead = true; if (it.claim && it.claim !== w) { it.claim.tg = null; } if (dist(w.x, w.z, it.x, it.z) > .9) this.fly('meat', [it.x, .2, it.z], [w.x, 1.1, w.z], { d: .25 }); w.val.push(it.val); w.act = .15; } w.tg = null; if (w.val.length >= cap) w.st = 1; } }
           else if (w.val.length) w.st = 1; else idle(MAP.muster[0] - 1.4 + w.i * .55 % 3, MAP.muster[1] - (w.i % 2) * .8);
         } else if (this.go(w, M.storeIn[0] + (w.i % 3 - 1) * .5, M.storeIn[1] + (w.i >> 1) * .25 - .2, dt)) { this.face(w, ...M.store, dt); w.t += dt; if (w.t > .05) { w.t = 0; const v = w.val.pop(); if (v !== undefined) { this.s.meat += v; this.gainM(v); this.fly('meat', [w.x, 1.1, w.z], [M.store[0] + .9, .7, M.store[1] + .7]); this.bankPop = this.time; } if (!w.val.length) { w.st = 0; if (w.tg) { w.tg.claim = null; w.tg = null; } } } }
         w.n = w.val.length; break;
@@ -218,7 +220,7 @@ class Sim {
         if (w.st === 0) {
           if (!w.tg || w.tg.st !== 'up' || w.tg.hp <= 0) { let b = null, bd = 1e9; for (const t of this.trees) if (t.st === 'up' && t.hp > 0 && (!t.by || t.by === w || t.big)) { const d = dist(w.x, w.z, t.x, t.z) + (t.big ? 5 : 0) + (dist(this.p.x, this.p.z, t.x, t.z) < 3.4 ? 7 : 0); /* 玩家身邊的樹留給玩家 */ if (d < bd) { bd = d; b = t; } } if (w.tg && w.tg.by === w) w.tg.by = null; w.tg = b; if (b && !b.big) b.by = w; }
           const g = w.tg; if (!g) { w.n ? w.st = 1 : idle(M.shedIn[0] + 1, M.shedIn[1] + w.i * .4); break; } const a = g.big ? 1.2 + w.i * .8 : 1.1, r2 = g.big ? 1.45 : 1.05;
-          if (this.go(w, g.x + Math.sin(a) * r2, g.z + Math.cos(a) * r2 * .8, dt)) { this.face(w, g.x, g.z, dt); w.t += wk; if (w.t > .8) { w.t = 0; w.act = .3; const n = this.chopTree(g, w); for (let i = 0; i < n && w.n < cap; i++) { w.n++; this.fly('log', [g.x, 1.4 + R(), g.z], [w.x, 1, w.z], { d: .3 }); } if (w.n >= cap) { w.st = 1; if (g.by === w) g.by = null; w.tg = null; } } }
+          if (this.go(w, g.x + Math.sin(a) * r2, g.z + Math.cos(a) * r2 * .8, dt)) { this.face(w, g.x, g.z, dt); w.t += wk * (1 + (ov - 1) * .14); if (w.t > .8) { w.t = 0; w.act = .3; const n = this.chopTree(g, w); for (let i = 0; i < n && w.n < cap; i++) { w.n++; this.fly('log', [g.x, 1.4 + R(), g.z], [w.x, 1, w.z], { d: .3 }); } if (w.n >= cap) { w.st = 1; if (g.by === w) g.by = null; w.tg = null; } } }
         } else if (this.go(w, M.shedIn[0] - w.i % 3 * .45, M.shedIn[1] + (w.i % 2) * .4, dt)) { this.face(w, ...M.shed, dt); w.t += dt; if (w.t > .07) { w.t = 0; w.n--; const v = this.logVal(); this.s.wood += v; this.gainW(v); this.fly('log', [w.x, 1, w.z], [M.shed[0], 1, M.shed[1]]); if (w.n <= 0) { w.n = 0; w.st = 0; } } }
         break;
       }
@@ -258,7 +260,7 @@ class Sim {
       if (f.st === 'gear') { f.rot += dt * 9; if (f.t > .75) { f.st = 'run'; f.rot = Math.PI; } continue; }
       if (f.kx) { f.x += f.kx * dt; f.z += f.kz * dt; f.kx *= 1 - 6 * dt; f.kz *= 1 - 6 * dt; if (Math.abs(f.kx) + Math.abs(f.kz) < .4) f.kx = 0; }
       const q1 = b.st === 'on' ? this.slotPos(f) : [MAP.beast[0] + Math.sin(f.slot * 2.4) * (2 + f.slot * .14), MAP.beast[1] + 8 - (f.slot % 5) * .7], q = Lay.inF(f) ? q1 : Lay.way(f, q1[0], q1[1], this.s.pads), dx = q[0] - f.x, dz = q[1] - f.z, d = Math.hypot(dx, dz);
-      if (d > .18) { const v = 3.7 * (Lay.inF(f) ? 1 : MAP.walk) * fz ** .4, m = Math.min(d, v * dt); f.x += dx / d * m; f.z += dz / d * m; f.walk += m; f.spd = v; f.rot = angLerp(f.rot, Math.atan2(dx, dz), Math.min(1, dt * 10)); }
+      if (d > .18) { const v = (Lay.inF(f) ? 3.7 : dist(f.x, f.z, this.p.x, this.p.z) > 20 ? 3.7 * MAP.walk : 5.2) * fz ** .4, m = Math.min(d, v * dt); f.x += dx / d * m; f.z += dz / d * m; f.walk += m; f.spd = v; f.rot = angLerp(f.rot, Math.atan2(dx, dz), Math.min(1, dt * 10)); }
       else if (b.st === 'on') { f.rot = angLerp(f.rot, Math.atan2(MAP.beast[0] - f.x, MAP.beast[1] - f.z), Math.min(1, dt * 10)); f.cd -= dt * this.st.arate * fz; if (f.cd <= 0) { const g = this.isGun(f); f.cd += BAL.armyT * (g ? 1.3 : 1) * (.9 + R() * .2); f.sw = 1; if (g) { const a = Math.atan2(f.x - MAP.beast[0], f.z - MAP.beast[1]); this.ev('bang', { x: f.x, z: f.z, tx: MAP.beast[0] + Math.sin(a) * 2.3 * b.size, ty: 1.6 + R() * 1.6, tz: MAP.beast[1] + Math.cos(a) * 2.8 * b.size, n: 1 }); } this.hurt(this.ad() * (g ? 1.45 : 1) * this.mix(1), f.x, f.z, 1); if (b.st !== 'on') break; } }
       else f.cheer = this.time;
     }
