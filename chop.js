@@ -5919,7 +5919,7 @@ FACM.fWanted = [g => { const K = FK; g.ball(.13, .12, .03, K.wd, 10); for (const
 FACM.fSeal = [g => { g.tf(k => k.rx(1.5708), q => { q.cyl(.15, .15, .04, FK.red, 14, .01); q.at(0, .03, 0, v => v.torus(.1, .02, FK.cream, 12, 4)); }); }, { cast: false }];
 FAC.by.board.mesh = 'fBoard';
 FAC.by.board.draw = (V, p, S, t) => {
-  const X = V.x, G = V.g, q = S.s.fac.bt || { L: [] }, col = { tough: [1, .78, .74], fury: [1, .84, .55], race: [.78, .92, 1], solo: [.86, 1, .84] }, L = q.k ? [q.k] : q.w > 0 ? [] : q.L; L.forEach((k, i) => { const n = L.length, x = (i - (n - 1) / 2) * .6, e = FAC.loc(p, x, .1), big = n === 1 ? 1.35 : 1; X.reset().move(e[0], 1.12 + (i % 2) * .06, e[1]).ry(p.ry).rz((i - 1) * .06 + Math.sin(t * 1.7 + i) * .02).scale(big); const c = col[k]; G.draw(facM(V, 'fPoster'), X, c[0], c[1], c[2]); X.move(0, .1, .03); G.draw(facM(V, 'fWanted'), X); if (q.k) { X.move(.14, -.3, .02).scale(q.on ? 1 + Math.sin(t * 6) * .08 : 1); G.draw(facM(V, 'fSeal'), X); } });
+  const X = V.x, G = V.g, q = S.s.fac.bt || { L: [] }, col = { tough: [1, .78, .74], fury: [1, .84, .55], race: [.78, .92, 1], solo: [.86, 1, .84], prime: [1, .9, .45] }, L = q.k ? [q.k] : q.w > 0 ? [] : q.L; L.forEach((k, i) => { const n = L.length, x = (i - (n - 1) / 2) * .6, e = FAC.loc(p, x, .1), big = n === 1 ? 1.35 : 1; X.reset().move(e[0], 1.12 + (i % 2) * .06, e[1]).ry(p.ry).rz((i - 1) * .06 + Math.sin(t * 1.7 + i) * .02).scale(big); const c = col[k] || [1, 1, 1]; G.draw(facM(V, 'fPoster'), X, c[0], c[1], c[2]); X.move(0, .1, .03); G.draw(facM(V, 'fWanted'), X); if (q.k) { X.move(.14, -.3, .02).scale(q.on ? 1 + Math.sin(t * 6) * .08 : 1); G.draw(facM(V, 'fSeal'), X); } });
   { const e = FAC.loc(p, 1.02, .24); G.dec(e[0], .05, e[1] + .2, 1.8, 1.4, 0, 0, 1, .8, .4, .3 + Math.sin(t * 7) * .04); }
 };
 
@@ -13163,8 +13163,12 @@ const LAUNCH = (() => {
   /* 畫到一半出錯：把畫布和畫圖引擎的狀態收乾淨，下一格才不會越疊越歪。3D 連錯三次就換回原本的畫法 */
   const mend = (k) => { if (k === 'hud') { for (let i = 0; i < 24; i++) hc.restore(); hc.setTransform(1, 0, 0, 1, 0, 0); hc.globalAlpha = 1; return; } const G = game.gfx; try { G.flush(cv.width, cv.height, game.view.tex); } catch (e) { /* 這一格就算了 */ } try { for (const q of G.meshes) q.n = 0; G.decN = 0; if (G.vx) G.vx.bindVertexArrayOES(null); if (game.view.x && game.view.x.reset) game.view.x.reset(); } catch (e) { /* 下一格再說 */ } };
   /* 規則、鏡頭、介面各走各的：一個出錯，另外兩個照走 */
-  const guard = () => { for (const [o, f, k] of [[game.sim, 'step', '規則'], [game.view, 'update', '鏡頭'], [game.hud, 'update', '介面']]) { const f0 = o[f]; o[f] = function (...a) { try { return f0.apply(this, a); } catch (e) { oops(k, e); } }; } };
-  const stepOnce = (dt) => { game.step(dt); }, draw3 = () => { game.view.render(cv.width, cv.height); }, drawH = () => { game.hud.draw(hc, W, Hh, hv._d); };
+  const guard = () => { for (const [o, f, k] of [[game.sim, 'step', '規則'], [game.view, 'update', '鏡頭'], [game.hud, 'update', '介面']]) { const f0 = o[f]; o[f] = function (...a) { try { return f0.apply(this, a); } catch (e) { oops(k, e); } }; }
+    /* 畫面再分小塊：一座設施、一隻企鵝、一個視窗畫壞了，其他照畫 */
+    const cut = (o, L, k) => { for (const f of L) { const f0 = o[f]; if (typeof f0 === 'function') o[f] = function (...a) { try { return f0.apply(this, a); } catch (e) { oops(k + '.' + f, e); if (k === '介面') torn = true; } }; } };
+    cut(game.view, ['drawFun', 'drawPets', 'street', 'forest', 'spots', 'drawBeast', 'drawTop', 'peng', 'pile', 'held'], '畫面'); cut(game.hud, ['world', 'top', 'bottom', 'late', 'funBtn', 'drawToasts', 'drawPanel', 'drawModal', 'drawJoy', 'drawFeed', 'drawEdge', 'drawBoon'], '介面');
+    if (typeof FAC !== 'undefined' && !FAC.cut) { FAC.cut = 1; for (const id in FAC.by) cut(FAC.by[id], ['draw', 'over'], '設施 ' + id); } }; let torn = false;
+  const stepOnce = (dt) => { game.step(dt); }, draw3 = () => { game.view.render(cv.width, cv.height); }, drawH = () => { game.hud.draw(hc, W, Hh, hv._d); if (torn) { torn = false; mend('hud'); } };
   let shownUp = false; /* 第一張畫面畫好才收掉載入畫面：地形要長個一兩秒 */
   const loop = (t) => {
     requestAnimationFrame(loop); if (document.hidden) return; keys(); const go = PERF.tick(t, game, box && box.open); if (!go) return; const raw = (t - last) / 1000; last = t; if (!raw || raw > 1) { PERF.dirty = true; return; }
