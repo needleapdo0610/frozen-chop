@@ -82,7 +82,7 @@ const PERF = {
     if (typeof Hud === 'undefined') return; const P = Hud.prototype, T0 = P.T, w0 = P.world; if (!T0 || !w0 || !/this\.spr\('t' \+ s \+ z/.test(String(T0))) return;
     P.world = function (...a) { this._wt = 1; try { return w0.apply(this, a); } finally { this._wt = 0; } };
     P.T = function (c, s, x, y, size, col, al = 'left', w = 800, st) {
-      if (!st) return T0.call(this, c, s, x, y, size, col, al, w, st); s = String(s); const p = st[1]; let z = Math.round(size); if (this._wt && z > 12) z = PERF.SZ.find(v => v >= size) || z; const k = 't' + s + z + w + col + st[0] + p; let q = this.sp.get(k);
+      if (!st) return T0.call(this, c, s, x, y, size, col, al, w, st); s = String(s); const p = st[1]; let z = Math.round(size); if (this._wt && z > 12) z = PERF.SZ.find(v => v >= size) || z; const k = 't' + s + z + w + col + st[0] + p; let q = this.sp.get(k); if (q) q.f = this.t;
       if (!q || q.tw === undefined) { this.font(c, z, w); const tw = c.measureText(s).width; q = this.spr(k, tw + p * 2 + 4, z * 1.5 + p * 2, g => { this.font(g, z, w); g.textAlign = 'left'; g.textBaseline = 'middle'; strokeText(g, s, p + 2, z * .75 + p, col, st[0], p); }); q.tw = tw; }
       const r = size / z, W = q.tw * r; c.drawImage(q.cv, x - (p + 2) * r - (al === 'center' ? W / 2 : al === 'right' ? W : 0), y - (z * .75 + p) * r, q.w * r, q.h * r);
     };

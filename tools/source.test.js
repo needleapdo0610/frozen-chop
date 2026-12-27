@@ -26,3 +26,8 @@ test('邊玩邊存一萬次：函式沒有越包越多，也沒有越疊越深',
   const q = JSON.parse(JSON.stringify(last)); assert.ok(q.pa && q.pa.kid >= 4 && q.pa.med && q.pa.med.blade === 2, '獎牌和小企鵝沒有寫進存檔'); const r = new Sim(q); assert.equal(PACE.of(r).med.blade, 2); assert.ok(PACE.of(r).kid >= 4); void Hud;
 });
 test('S.W 是營地大事（漲潮、噴發），野區是 S.wld：只有 wonders.js 可以讀 S.W', () => { const bad = []; for (const f of files) if (f !== 'wonders.js') strip(fs.readFileSync(path.join(J, f), 'utf8')).split('\n').forEach((l, i) => { if (/(?<![\w$])(?:S|S2|sim|this)\.W\b/.test(l)) bad.push(f + ':' + (i + 1)); }); assert.deepEqual(bad, []); });
+test('舊一點的 iPhone 也讀得懂：不用 Safari 15 沒有的寫法', () => {
+  const bad = [], NO = [[/\(\?<[=!]/, 'lookbehind'], [/\/[a-z]*[dv][a-z]*(?=[.,;)\s])(?<=[^\\]\/[a-z]+)/, ''], [/\bstatic\s*\{/, 'static 區塊'], [/\bstructuredClone\s*\(/, 'structuredClone'], [/\.findLast(Index)?\s*\(/, 'findLast'], [/\b(Object|Map)\.groupBy\s*\(/, 'groupBy'], [/\.(toSorted|toReversed|toSpliced|with)\s*\(/, '新陣列函式'], [/\bObject\.hasOwn\s*\(/, 'hasOwn'], [/\.replaceAll\s*\(/, 'replaceAll'], [/\bOffscreenCanvas\b/, 'OffscreenCanvas'], [/\bArray\.fromAsync|Promise\.withResolvers/, '新的非同步']].filter(q => q[1]);
+  for (const f of files.concat('../index.html')) { const t = strip(fs.readFileSync(path.join(J, f), 'utf8')); t.split('\n').forEach((l, i) => { for (const [r, n] of NO) if (r.test(l)) bad.push(f + ':' + (i + 1) + ' ' + n); if (/\.roundRect\s*\(/.test(l) && !/\w+\.roundRect( \?|\))/.test(l)) bad.push(f + ':' + (i + 1) + ' roundRect 沒有備案'); }); }
+  assert.deepEqual(bad, []);
+});

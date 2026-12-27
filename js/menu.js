@@ -50,7 +50,7 @@ const NAV = (() => {
     if (isNew(H.sim, u.at, key)) { dot(c, x + 13, y + 11, 6.5); if (vis(H, y + 20, h - 40)) u.seen[k] = (u.seen[k] || 0) + 1 / 60; }
   };
   /* 太長的說明：先拿掉前面的名字，再留到第一個停頓，不把字縮到看不清楚 */
-  const brief = (H, c, t, w, z) => { H.font(c, z, 700); const ok = q => c.measureText(q).width * 12.5 / z <= w; if (ok(t)) return t; const a = t.replace(/^[^：，]{1,8}：/, ''); if (ok(a)) return a; for (const q of [a, t]) { const L = q.split(/(?<=[，；。、])/); while (L.length > 1) { L.pop(); const r = L.join('').replace(/[，；。、]$/, ''); if (ok(r)) return r; } } return a; };
+  const brief = (H, c, t, w, z) => { H.font(c, z, 700); const ok = q => c.measureText(q).width * 12.5 / z <= w; if (ok(t)) return t; const a = t.replace(/^[^：，]{1,8}：/, ''); if (ok(a)) return a; for (const q of [a, t]) { const L = (q.match(/[^，；。、]*[，；。、]|[^，；。、]+$/g) || [q]); while (L.length > 1) { L.pop(); const r = L.join('').replace(/[，；。、]$/, ''); if (ok(r)) return r; } } return a; };
   /* 「一袋是 20 秒 → 一袋是 22 秒」寫成「一袋是 20 → 22 秒」 */
   const arrow = (a, b) => { a = String(a); b = String(b); const N = /[\d.,+\-×%]/, m = Math.min(a.length, b.length); let p = 0, q = 0; while (p < m && a[p] === b[p]) p++; while (p > 0 && N.test(a[p - 1])) p--; while (q < m - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++; while (q > 0 && N.test(a[a.length - q])) q--; const A = a.slice(p, a.length - q).trim(), B = b.slice(p, b.length - q).trim(); return p + q < 2 || !A || !B ? a + ' → ' + b : a.slice(0, p) + A + ' → ' + B + a.slice(a.length - q); };
   /* 升級前後的數字；取整以後看起來一樣的，改寫多了百分之幾 */

@@ -388,7 +388,7 @@ class Sim {
   power(W) { const p = this.p, st = this.st, u = W.id === 'blade' ? 1 + Math.min(1, p.combo / 24) * st.combo : W.id === 'axe' ? st.cleave : W.id === 'gun' ? 4 + (st.multi - 4) * .6 : st[W.up]; return W.dmg * u * (this.pk(W, 0) === 'a' ? 1.12 : 1) * (W.kind === 'bow' ? 1 + .12 * Math.min(5, p.aimN || 0) : 1); }
   gap(W) { return BAL.chop * this.wcd(W) / this.st.aspd / (this.frenzy > 0 ? 1.8 : 1) / (this.p.rage > 0 ? RAGE.rate : 1); }
   charge(W) { const p = this.p; if (p.rage <= 0 && ++p.heat >= this.wneed2(W)) { p.rage = this.st.rageT; this.ev('rage', { name: W.rage, w: W }); } }
-  wtier(id) { const W = WEAPONS.find(q => q.id === id), u = UPS.find(q => q.id === W.up); return Math.floor(this.lv(u.id) / u.max * 5 + 1e-6); }
+  wtier(id) { const W = WEAPONS.find(q => q.id === id), u = UPS.find(q => q.id === W.up); return Math.max(0, Math.min(5, Math.floor(this.lv(u.id) / u.max * 5 + 1e-6) || 0)); }
   /* 獵槍每 6 發，最後一發是爆肉彈 */
   shot(x, y, z) { const p = this.p; p.shell = (p.shell + 1) % 6; const sup = p.shell === 0; this.ev('bang', { x: p.x, z: p.z, tx: x, ty: y, tz: z, n: this.st.multi + (sup ? 5 : 0), me: 1, tr: this.wtier('gun'), sup, rage: p.rage > 0, gap: this.gap(WEAPONS[2]) }); this.charge(WEAPONS[2]); return sup; }
   /* 打巨獸的一下：收尾招、大招、各把武器的特別效果都在這裡 */

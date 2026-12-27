@@ -19,6 +19,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#cbd7f5">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -31,6 +33,7 @@
 @font-face{font-family:GoRound;src:url(fonts/goround-900.woff2) format("woff2");font-weight:800 900;font-display:swap}
 @font-face{font-family:GoRound;src:url(fonts/goround-700.woff2) format("woff2");font-weight:400 700;font-display:swap}
 *{box-sizing:border-box}
+:root{color-scheme:only light}
 html,body{margin:0;height:100%;overflow:hidden;background:#cbd7f5;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -55,6 +58,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .la-ul{margin:0;padding-left:1.2em;font-size:15px;color:#5b5488}.la-ul li{margin:0 0 5px}
 .sv-box .la-ln{display:inline;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:#15776c;font:inherit;font-weight:800;text-decoration:underline}
 .sv-box .la-red{background:#ffe1d9;color:#a5281b}
+#oops{position:fixed;left:8px;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:4;padding:6px 10px;border-radius:10px;background:rgba(255,247,233,.92);color:#5b5488;font:700 11px/1.35 ui-monospace,Menlo,monospace;word-break:break-all;-webkit-user-select:text;user-select:text;pointer-events:none}#oops[hidden]{display:none}
 #load .la-tip{margin-top:6px;font-size:14px;font-weight:700;opacity:.85}
 .sv-card{display:grid;padding:10px 14px;border-radius:16px;background:#efe8fa;font-size:14px;color:#5b5488}
 .sv-card.on{background:#fff;box-shadow:inset 0 0 0 2.5px #ffc21a}
@@ -75,20 +79,39 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <button id="setb" type="button" aria-label="設定"></button>
 <div id="safe"></div>
 <div id="sv" hidden></div>
-<div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div><div class="la-tip">會閃、會震動，怕閃可以到設定關小</div><button id="again" type="button" hidden>再試一次</button></div>
+<div id="oops" hidden></div>
+<div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div><div class="la-tip">會閃、會震動，怕閃可以到設定關小</div><button id="again" type="button" hidden>再試一次</button><div id="code" class="la-tip" hidden></div></div>
 <script>
-/* 換版那一分鐘可能抓到缺檔或新舊混在一起：還沒開起來就出錯時，隔幾秒自己重開；重開四次還不行才請玩家按 */
-window.VER = '20261227012234';
+/* 開遊戲的守門員。只管自己的檔案：擴充功能（深色模式、擋廣告）塞進來的東西出錯都不算。
+   少了一個檔案 → 改抓整包的 chop.js 再開一次；自己真的出錯 → 隔幾秒看第一張畫面有沒有出來，沒有才重開，最後才請玩家按，並寫出代號 */
+window.VER = '20261227023359';
 window.BOOT = (function () {
-  var K = 'chop-again', n = 9, t = 0, up = false, $ = function (i) { return document.getElementById(i); };
-  try { n = +sessionStorage.getItem(K) || 0; } catch (e) { /* 記不住次數就不自動重開 */ }
-  function go() { try { sessionStorage.setItem(K, n + 1); } catch (e) { /* 無妨 */ } location.reload(); }
-  function btn(m) { $('msg').textContent = m; $('again').hidden = false; }
-  function bad() { if (up || t) return; if (n < 4 && /github\.io$/.test(location.hostname)) { $('msg').textContent = '正在換新版，馬上自己重開…'; t = setTimeout(go, [2500, 6000, 15000, 30000][n]); } else { t = 1; btn('還沒開起來，進度都還在'); } }
-  addEventListener('error', function (e) { if (!up && (e.message || (e.target && e.target.tagName === 'SCRIPT'))) bad(); }, true);
-  setTimeout(function () { if (!up && !t) btn('網路有點慢，再等一下，或按這裡'); }, 20000);
-  $('again').onclick = go;
-  return { bad: bad, up: function () { up = true; if (t > 1) clearTimeout(t); try { sessionStorage.removeItem(K); } catch (e) { /* 無妨 */ } } };
+  var V = window.VER, HOME = /github\.io$/.test(location.hostname), K = 'chop-again-' + V, ONE = 'chop-one', n = 0, mem = true, t = 0, busy = false, up = false, code = '', seen = 0, $ = function (i) { return document.getElementById(i); }, WAIT = [4000, 7000, 12000];
+  function get(k) { try { return sessionStorage.getItem(k); } catch (e) { mem = false; return null; } }
+  function put(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { mem = false; } }
+  n = +get(K) || 0; put(K, n); var one = get(ONE) === V, base = document.baseURI.split(/[?#]/)[0].replace(/[^/]*$/, '');
+  /* 自己的檔案回傳短名字，別人的回傳空字串 */
+  function mine(u) { u = String(u || '').split(/[?#]/)[0]; if (u.indexOf(base) !== 0) return ''; u = u.slice(base.length); return /^js\/[\w-]+\.js$|^chop\.js$/.test(u) ? u.replace('js/', '') : ''; }
+  function where(e) { var m = /((?:js\/[\w-]+|chop)\.js)[^:\n]*:(\d+)/.exec((e && e.stack) || ''); return m ? m[1].replace('js/', '') + ':' + m[2] : ''; }
+  function say(m) { if (up) return; $('msg').textContent = m; $('again').hidden = false; $('code').textContent = '代號 ' + (code || '無-' + seen) + '・' + V.slice(4, 12) + (one ? '・整包' : ''); $('code').hidden = false; }
+  function go(k, all) { put(K, k); if (all) put(ONE, V); else try { sessionStorage.removeItem(ONE); } catch (e) { /* 無妨 */ } location.reload(); }
+  function auto() { return HOME && mem && n < WAIT.length; }
+  /* 出錯了：先等等看，畫面出來就當沒事 */
+  function wait() { if (up || busy) return; busy = true; t = auto() ? setTimeout(function () { if (!up) go(n + 1, true); }, WAIT[n]) : setTimeout(function () { say('還沒開起來，進度都還在'); }, 6000); }
+  addEventListener('error', function (e) {
+    if (up) return; var T = e.target, f;
+    if (T && T.tagName === 'SCRIPT') { f = mine(T.src); if (!f) return; code = code || '少檔 ' + f; if (!one && auto()) { if (busy) clearTimeout(t); busy = true; t = setTimeout(function () { go(n + 1, true); }, 300); } else wait(); return; }
+    if (!e.message) return; f = mine(e.filename); if (!f) return; code = code || f + ':' + (e.lineno || 0) + ' ' + String(e.message).slice(0, 80); wait();
+  }, true);
+  setTimeout(function () { if (!up && !busy) say('網路有點慢，再等一下，或按這裡'); }, 20000);
+  $('again').onclick = function () { go(0, !one); };
+  /* 上次少了檔案：這次只抓整包的那一支，後面一支一支的都不要讀 */
+  if (one) document.write('<scr' + 'ipt src="chop.js?' + V + '"><\/script><plaintext hidden>');
+  return {
+    at: function (s) { seen = s; },
+    bad: function (e) { code = code || (where(e) || '啟動 ' + seen) + ' ' + String((e && e.message) || e || '').slice(0, 80); wait(); },
+    up: function () { up = true; clearTimeout(t); try { sessionStorage.removeItem(K); } catch (e) { /* 無妨 */ } }
+  };
 })();
 </script>
 <script src="js/gfx.js"></script>

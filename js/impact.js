@@ -129,7 +129,7 @@ if (typeof View !== 'undefined') {
     for (const q of this.imD || []) { const k = q.t / q.life, s = q.s * (k > .78 ? (1 - k) / .22 : 1), sq = q.sq ? 1 - Math.sin(q.sq / .28 * 3.14) * .35 : 1; X.reset().move(q.x, q.y, q.z).scale(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)).ry(q.r[1]).rx(q.r[0]).rz(q.r[2]).scale(s); G.draw(IMP.mesh(this, q.k), X, q.c[0], q.c[1], q.c[2], q.gl); }
     const st = IMP.mesh(this, 'star'), co = IMP.mesh(this, 'core');
     for (const q of this.imB || []) { const k = q.t / q.life, s = q.s * (k < .25 ? .55 + k * 2.2 : 1.1 - Math.pow((k - .25) / .75, 2) * .85); if (s < .02) continue; const f = (m, z, w, c, g, r = 0) => { X.reset().move(q.x, q.y, q.z).rx(-.8).move(0, 0, z).rz(q.r + r).scale(s * w); G.draw(m, X, c[0], c[1], c[2], g); }; f(st, 0, 1.12, NV, 1); f(st, .05, 1, q.c, 1); f(co, .1, .62 * q.core, W1, 1, .4); }
-    for (const q of this.imH || []) { if (q.t < 0) continue; const k = q.t / q.life, e = 1 - Math.pow(1 - k, 3), s = q.s * (.25 + e * .85); X.reset().move(q.x, q.y, q.z).rx(-.8).scale(s, s, s * Math.max(.05, 1 - k) * 2); const w = 1 - k; X.scale(1, 1, 1); G.draw(IMP.mesh(this, 'hoop'), X, q.c[0], q.c[1], q.c[2], 1); void w; }
+    for (const q of this.imH || []) { if (q.t < 0) continue; const k = q.t / q.life, e = 1 - Math.pow(1 - k, 3), s = q.s * (.25 + e * .85); X.reset().move(q.x, q.y, q.z).rx(-.8).scale(s, s, s * Math.max(.05, 1 - k) * 2); const w = 1 - k; X.scale(1, 1, 1); const c = q.c || W1; G.draw(IMP.mesh(this, 'hoop'), X, c[0], c[1], c[2], 1); void w; }
   });
 }
 

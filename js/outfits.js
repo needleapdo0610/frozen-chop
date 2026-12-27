@@ -637,7 +637,7 @@ if (typeof Hud !== 'undefined') (() => {
   });
   W(Hud, 'up', function (o, a) { if (this.fitSt) this.fitSt.drag = false; return o.apply(this, a); });
   W(Hud, 'draw', function (o, a) {
-    O.hud = this; const [c, w, h, dpr] = a; if (!isM(this)) { o.apply(this, a); return; } if (this.dpr !== dpr) { this.dpr = dpr; this.sp.clear(); }
+    O.hud = this; const [c, w, h, dpr] = a; if (!isM(this)) { o.apply(this, a); return; } if (this.dpr !== dpr) { this.dpr = dpr; this.spClear(); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); this.w = w; this.h = h; this.hits = []; if (!this.view.fitStage) { c.fillStyle = '#5c529e'; c.fillRect(0, 0, w, h); } this.modal.k === 'fit' ? room(this, c, w, h) : fresh(this, c, w, h);
   });
   W(Hud, 'top', function (o, a) { o.apply(this, a); const [c, w] = a; if (!this.modal && !this.panel) entry(this, c, w); });

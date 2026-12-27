@@ -99,12 +99,15 @@ const WICO_GAMMA = 1;
 function drawIcon(c, name, x, y, s) { const f = ICO[name]; if (!f) return; c.save(); c.translate(x - s / 2, y - s / 2); c.scale(s / 100, s / 100); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = INK; f(c); c.restore(); }
 
 class Hud {
-  constructor(sim, view) { this.sim = sim; this.view = view; this.sp = new Map(); this.hits = []; this.panel = null; this.tab = 0; this.scroll = 0; this.k = 0; this.toasts = []; this.fd = []; this.title = null; this.modal = null; this.joy = null; this.shown = 0; this.shownC = 0; this.t = 0; this.mult = [1, 10, 100, 0].includes(sim.s.set.mult) ? sim.s.set.mult : 1; this.arm = 0; this.pulse = {}; this.meatPop = 0; this.safe = { t: 0, b: 0 }; this.act = () => { }; this.vol = .7; this.hov = null; }
+  constructor(sim, view) { this.sim = sim; this.view = view; this.sp = new Map(); this.spPool = []; this.hits = []; this.panel = null; this.tab = 0; this.scroll = 0; this.k = 0; this.toasts = []; this.fd = []; this.title = null; this.modal = null; this.joy = null; this.shown = 0; this.shownC = 0; this.t = 0; this.mult = [1, 10, 100, 0].includes(sim.s.set.mult) ? sim.s.set.mult : 1; this.arm = 0; this.pulse = {}; this.meatPop = 0; this.safe = { t: 0, b: 0 }; this.act = () => { }; this.vol = .7; this.hov = null; }
   font(c, s, w = 800) { c.font = `${w} ${s}px GoRound, "PingFang TC", "Noto Sans TC", sans-serif`; }
   /* 描邊字和圖示很吃力，畫一次就存成小圖重複貼 */
+  /* 小圖用完要馬上還記憶體：iPhone 的畫布記憶體有上限，光丟掉不還，玩久會畫不出東西 */
+  spFree(q) { const v = q && q.cv; if (!v || !v.getContext || v === this.view.cv) return; v.width = v.height = 1; if (this.spPool.length < 40) this.spPool.push(v); }
+  spClear() { for (const q of this.sp.values()) this.spFree(q); this.sp.clear(); }
   spr(key, w, h, fn) {
-    let q = this.sp.get(key); if (q) return q; if (this.sp.size > 340) { let n = 120; for (const k of this.sp.keys()) { this.sp.delete(k); if (!--n) break; } }
-    const d = this.dpr || 2, cv = this.view.mk(Math.max(1, Math.ceil(w * d)), Math.max(1, Math.ceil(h * d))), c = cv.getContext('2d'); c.scale(d, d); fn(c); q = { cv, w: cv.width / d, h: cv.height / d }; this.sp.set(key, q); return q;
+    let q = this.sp.get(key); if (q) { q.f = this.t; return q; } if (this.sp.size > 340) { let n = 120; for (const [k, v] of this.sp) { if (this.t - (v.f || 0) < .5 && this.t >= (v.f || 0) && this.sp.size < 700) continue; this.sp.delete(k); this.spFree(v); if (!--n) break; } }
+    const d = this.dpr || 2, W = Math.max(1, Math.ceil(w * d) || 1), H = Math.max(1, Math.ceil(h * d) || 1); let cv = this.spPool.pop(); if (cv) { cv.width = W; cv.height = H; } else cv = this.view.mk(W, H); let c = cv.getContext('2d'); if (!c) { /* 手機給畫布的記憶體滿了：把暫存的都還回去再要一次 */ this.spClear(); cv = this.view.mk(W, H); c = cv.getContext('2d'); if (!c) return { cv: this.view.cv, w: 0, h: 0 }; } c.setTransform(d, 0, 0, d, 0, 0); fn(c); q = { cv, w: cv.width / d, h: cv.height / d, f: this.t }; this.sp.set(key, q); return q;
   }
   I(c, name, x, y, s) { s = Math.round(s); let q; if (name[1] === ':') { const id = name.slice(2, 8).split('@')[0], S = this.sim, T = name.includes('@') ? +name.split('@')[1] : S.wtier(id), pk = S.pk({ id }, 0) + S.pk({ id }, 1); q = this.spr('i' + name + T + pk + s, s * 1.3, s * 1.3, k => { k.save(); k.translate(s * .15, s * .15); k.scale(s / 100, s / 100); weaponIcon(k, this.view.M.wgeo(id, T, pk), id); k.restore(); }); } else q = this.spr('i' + name + s, s * 1.3, s * 1.3, k => drawIcon(k, name, s * .65, s * .65, s)); c.drawImage(q.cv, x - s * .65, y - s * .65, q.w, q.h); }
   /* 大圖：左右慢慢轉。一次只多畫一格，不會卡 */
@@ -131,7 +134,7 @@ class Hud {
   move(x, y) { const d = this.dn; if (!d) return; if (this.dg) { this.dg.drag(x); return; } d.moved = Math.max(d.moved, Math.hypot(x - d.x, y - d.y)); if (this.panel && d.moved > 8) { this.hold = null; this.press = null; this.scroll = clamp(d.sc - (y - d.y), 0, this.maxSc || 0); } }
   up() { this.lp = null; if (this.dg) { this.dg = null; this.dn = this.hold = this.press = null; this.act('volEnd'); return; } const d = this.dn; this.dn = null; const hd = this.hold; this.hold = null; this.press = null; if (!d || d.moved > 12 || d.md && !this.modal) return; /* 按下去和放開之間視窗關掉了，就當沒按 */ if (d.h && d.h.fn && !(hd && hd.n)) d.h.fn(); }
   draw(c, w, h, dpr) {
-    if (this.dpr !== dpr) { this.dpr = dpr; this.sp.clear(); }
+    if (this.dpr !== dpr) { this.dpr = dpr; this.spClear(); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); this.w = w; this.h = h; this.hits = []; const S = this.sim; 
     this.world(c, w, h); this.top(c, w, h); if (!this.panel) { this.bottom(c, w, h); this.funBtn(c, w, h); if (!this.modal && !this.quiet) this.drawBoon(c, w, h); if (!this.quiet || this.sim.D && this.sim.D.on) this.drawFeed(c, h); if (this.late && !this.modal && !this.quiet) this.late(); } this.drawEdge(c, w, h); this.drawJoy(c); this.drawToasts(c, w, h); if (this.k > 0) this.drawPanel(c, w, h); if (this.modal) this.drawModal(c, w, h); void S;
   }
