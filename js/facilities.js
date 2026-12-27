@@ -128,7 +128,7 @@ FAC.add({ id: 'cart', name: '雪地纜車', desc: '坐上去，一下就到別�
   card(S) { const L = FAC_CAR.stops(S), me = L.find(q => q.key === S.F.open); return { title: me ? FAC_CAR.NAME[me.a] + '纜車站' : '雪地纜車', sub: '背上的肉和木頭，下車就入庫', tiles: L.filter(q => q !== me).map(q => ({ i: FAC_CAR.ICON[q.a], t: '去' + FAC_CAR.NAME[q.a], fn: () => FAC_CAR.go(S, q.a) })) }; } });
 
 /* ================= 3 醫護帳 ================= */
-FAC.add({ id: 'med', name: '醫護帳', desc: '被打飛的隊員包紮好會自己歸隊，不用再打新刀', area: ['camp'], near: 'battle', side: -1, pri: 1, w: 3, d: 2.6, n: 21, after: 'hauler', price: ['coin', 60000, 70], cols: [[-.7, -.3, .85], [.7, -.3, .85]], gain: ['a', .08],
+FAC.add({ id: 'med', name: '醫護帳', desc: '被打飛的隊員，包紮好自己歸隊', area: ['camp'], near: 'battle', side: -1, pri: 1, w: 3, d: 2.6, n: 21, after: 'hauler', price: ['coin', 60000, 70], cols: [[-.7, -.3, .85], [.7, -.3, .85]], gain: ['a', .08],
   up: { eff: '多幾張床、包紮更快', desc: '同時照顧更多隊員', max: 12, f: l => l, show: v => 2 + Math.floor(v / 2) + ' 張床，' + (14 - v * .6).toFixed(0) + ' 秒' },
   init(S, F) { F.beds = []; F.cured = 0; }, beds: S => 2 + Math.floor(S.st.fmed / 2), time: S => 14 - S.st.fmed * .6,
   on(S, F, e, d) { if (e === 'ko') for (let i = 0; i < (d && d.n || 1) && F.beds.length < this.beds(S) + 3; i++) F.beds.push({ c: d && d.c || 0, t: -1.6 }); },

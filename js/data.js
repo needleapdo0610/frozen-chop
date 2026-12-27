@@ -208,7 +208,7 @@ const PERKS = [
 /* 地區：每 5 隻巨獸換一區，四種地景輪流出現，名字和難度一直往上 */
 const ZONES = [
   { name: '晨光雪原', snow: 0xf7f3ff, sun: [.46, .39, .28], amb: [.36, .37, .56], sky: [.50, .54, .70], fog: [.80, .85, .97], camp: 0xe9c9a4, camp2: 0xd6ab82, tree: 0x3f8f86 },
-  { name: '極光夜谷', snow: 0xd3dcf3, sun: [.34, .37, .42], amb: [.29, .31, .45], sky: [.38, .46, .58], fog: [.25, .31, .50], camp: 0xc9a58c, camp2: 0xa98068, tree: 0x2c6f86 },
+  { name: '極光夜谷', snow: 0xdfe4f0, sun: [.36, .38, .42], amb: [.33, .34, .43], sky: [.41, .47, .56], fog: [.29, .34, .49], camp: 0xc9a58c, camp2: 0xa98068, tree: 0x2c6f86 },
   { name: '碧藍冰湖', snow: 0xeaf8ff, sun: [.46, .42, .34], amb: [.32, .42, .56], sky: [.46, .56, .66], fog: [.62, .86, .93], camp: 0xecd6a8, camp2: 0xd8b67e, tree: 0x2f9a7e },
   { name: '緋霞火山', snow: 0xffe6df, sun: [.50, .36, .24], amb: [.40, .30, .46], sky: [.50, .44, .54], fog: [.86, .56, .58], camp: 0xd8a184, camp2: 0xb87a62, tree: 0x7a4a74 },
 ];

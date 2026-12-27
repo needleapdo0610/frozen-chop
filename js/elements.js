@@ -202,7 +202,7 @@ if (typeof Hud !== 'undefined') {
   });
   /* 血條：名字前面是牠的屬性，後面是牠怕什麼 */
   ELEM.wrap(Hud, 'top', function (o, a) {
-    const S = this.sim, b = S.b, el = ELEM.of(b.info); if (!el || b.st === 'dead') return o.apply(this, a); const H = this, fit = this.fit; let one = 0, tag = null;
+    const S = this.sim, b = S.b, el = ELEM.of(b.info); if (!el || b.st === 'dead' || typeof PACE !== 'undefined' && !PACE.open(S, 'elem')) return o.apply(this, a); const H = this, fit = this.fit; let one = 0, tag = null;
     this.fit = function (c, s, x, y, size, col, al, w, max, st) { if (one || s !== b.info.name) return fit.call(H, c, s, x, y, size, col, al, w, max, st); one = 1; const r = 9.5, nx = x + r * 2 + 2, m = max - r * 2 - 2 - 50, r2 = 8.5; H.font(c, size, w); const tw = Math.min(m, c.measureText(s).width); ELEM.badge(H, c, el, x + r - 1, y, r); fit.call(H, c, s, nx, y, size, col, al, w, m, st); tag = [nx + tw + 5, y, ELEM.weakTag(H, c, el, nx + tw + 5, y, r2, ELEM.rel(S.elOf(), el) > 0), x]; };
     try { o.apply(this, a); } finally { delete this.fit; } if (tag && S.s.el && S.s.el.h && !this.panel) this.hit(tag[3] - 6, tag[1] - 16, tag[0] + tag[2] - tag[3] + 12, 28, () => ELEM.open(this), { id: 'elbar' });
   });
@@ -292,7 +292,7 @@ if (typeof Sound !== 'undefined') ELEM.wrap(Sound, 'play', function (o, a) {
 /* ================= 訊息 ================= */
 if (typeof Game !== 'undefined') ELEM.wrap(Game, 'on', function (o, a) {
   const [e, d] = a; o.apply(this, a); if (!this.view) return; const H = this.hud, S = this.sim;
-  if (e === 'beastIn' && d.boss && d.el && H.title) { const far = S.b.t < 0; if (!far) H.title.a = d.name; H.title.b = (far ? d.name + '　' : '') + ELEM.by[d.el].n + '屬性，怕' + ELEM.by[ELEM.weakTo(d.el)].n + '　' + d.bars + ' 條血' + (far ? '，跟著紅箭頭走' : ''); }
+  if (e === 'beastIn' && d.boss && d.el && H.title && (typeof PACE === 'undefined' || PACE.open(S, 'elem'))) { const far = S.b.t < 0; if (!far) H.title.a = d.name; H.title.b = (far ? d.name + '　' : '') + ELEM.by[d.el].n + '屬性，怕' + ELEM.by[ELEM.weakTo(d.el)].n + '　' + d.bars + ' 條血' + (far ? '，跟著紅箭頭走' : ''); }
   if (e === 'elNew') { H.toast('拿到「' + d.n + '」屬性！剋' + ELEM.by[ELEM.beats[d.id]].n + '，可以裝在武器上', d.icon); H.elNew = { e: d, t: H.t + 1.5 }; if (typeof NAV !== 'undefined' && NAV.news) NAV.news(S, 'book/elem', d.id); if (this.dirty) this.dirty(); }
   if (e === 'elSet' && this.dirty) this.dirty();
 });
