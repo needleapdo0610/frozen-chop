@@ -9,8 +9,8 @@ const OUTFIT = (() => {
   const NEED = {
     box: ['kind', 26, .5], boba: ['sale', 30000, 1], tempura: ['slice', 20000, 1.2], santa: ['boss', 25, 1.5], sushi: ['fish', 600, 2], pumpkin: ['kill', 300, 2.5], bunny: ['hare', 20, 3], duck: ['tree', 500, 3],
     noodle: ['pot', 40, 4], chicken: ['camp', 3, 6], granny: ['up', 10000, 6], cactus: ['hurt', 80, 7], mummy: ['down', 10, 8], bed: ['idle', 900, 8], lion: ['gong', 700, 14], shark: ['whale', 40, 14], office: ['day', 7, 14],
-    astro: ['best', 800, 16], cat: ['coin', 3e14, 18], toaster: ['rage', 3000, 22], dino: ['boss', 1000, 25], toilet: ['clean', 100, 28], frame: ['rank', 80, 30],
-    coat: ['camp', 30, 45], beast: ['best', 2500, 50], mascot: ['day', 30, 60], feast: ['meat', 1e17, 60], all: ['own', 27, 70],
+    astro: ['best', 800, 16], cat: ['coin', 1e10, 18], toaster: ['rage', 3000, 22], dino: ['boss', 1000, 25], toilet: ['clean', 100, 28], frame: ['rank', 80, 30],
+    coat: ['camp', 30, 45], beast: ['best', 2500, 50], mascot: ['day', 30, 60], feast: ['meat', 1.5e11, 60], all: ['own', 27, 70],
   };
   /* 每套有兩種提升：b＝穿著時（只算身上那套），p＝永久（解鎖就有，不用穿）。同一種全部用加的，不會互乘越滾越大。
      收集滿 GOALS 的 up 以後，穿著時的提升變成 UP 倍 */
@@ -96,7 +96,7 @@ const OUTFIT = (() => {
   const add = (S, k, n = 1) => { const c = S.s.fit && S.s.fit.c; if (c) c[k] = (c[k] || 0) + n; };
 
   wrap(Sim, 'load', function (o, a) {
-    const s = a[0], f = this._fitK || s.fit; o.apply(this, a); this._fitK = null; const q = this.s.fit = f ? { ...fresh(), ...f, c: { ...f.c }, b: [...(f.b || [])] } : start(this, s); void q; this.fT = 0; this.fI = 0; this.fG = 40; this.fH = null; this.fB = null; this.recalc();
+    const s = a[0], f = this._fitK || s.fit; o.apply(this, a); this._fitK = null; const q = this.s.fit = f ? { ...fresh(), ...f, c: { ...f.c }, b: [...(f.b || [])] } : start(this, this.before ? this.s : s); if (f && this.before) OUTFIT.convert(this.s, v => ecoTotal(v, 'coin'), v => ecoTotal(v, 'meat')); void q; this.fT = 0; this.fI = 0; this.fG = 40; this.fH = null; this.fB = null; this.recalc();
   });
   wrap(Sim, 'migrate', function (o, a) { this._fitK = this.s.fit; const r = o.apply(this, a); this._fitK = null; return r; });
   wrap(Sim, 'recalc', function (o, a) {

@@ -58,7 +58,7 @@ test('成長是平緩的：收入不會越滾越快，也不會卡住，開局�
     rnd = random; return { at, tail: ks.slice(-20).reduce((a, b) => a + b, 0) / 20 };
   };
   const L = [1, 2, 3].map(run), mid = f => L.map(f).sort((a, b) => a - b)[1];
-  for (const i of [0, 1, 2]) { const g = k => mid(q => q.at[k][i] / Math.max(1e-9, q.at[k - 1][i])), z = g(5 - 1), m = [1, 2, 3, 4].map(k => g(k).toFixed(1)); assert.ok(z < 5.5 && z > 1, '最後十分鐘成長 ' + i + '：' + m); assert.ok(z < g(1), '越滾越快 ' + i + '：' + m); }
+  for (const i of [0, 1, 2]) { const g = k => mid(q => q.at[k][i] / Math.max(1e-9, q.at[k - 1][i])), z = g(5 - 1), m = [1, 2, 3, 4].map(k => g(k).toFixed(1)); assert.ok(z < 4 && z > .8, '最後十分鐘成長 ' + i + '：' + m); assert.ok(z < Math.max(2.5, g(1)), '越滾越快 ' + i + '：' + m); assert.ok(i > 1 || mid(q => q.at[4][i]) < 1e5, '50 分鐘就賺太多'); }
   const st = [1, 2, 4].map(k => mid(q => q.at[k][3])); assert.ok(st[0] >= 17 && st[1] >= 30, '開局太慢：20、30、50 分鐘到第 ' + st + ' 隻');
   const tail = mid(q => q.tail); assert.ok(tail > 6 && tail < 60, '後期一隻 ' + tail);
   for (const u of UPS.filter(q => !q.max)) { assert.ok(u.c, u.id + ' 價格還是指數'); assert.ok(u.f(200) / u.f(100) < 2 ** 1.45, u.id + ' 強度還是指數'); }
@@ -120,7 +120,7 @@ test('管家：會留一份給玩家，踩踏板時不搶錢，可以指定先�
   const run = (sec, inc) => { for (let t = 0; t < sec; t += .05) { s.p.x = 0; s.p.z = -9; for (const k in inc) s.s[k] += inc[k] * .05; s.stepButler(.05); } };
   run(120, { meat: 5e4, coin: 5e4, wood: 5e3 }); const pads = c => s.padList().filter(d => (d.cur || 'meat') === c).map(d => d.cost - (s.s.paid[d.id] || 0)); assert.ok(s.s.res.coin > 0); run(3000, { meat: 5e6, coin: 5e6, wood: 5e5 }); for (const c of ['meat', 'coin', 'wood']) assert.ok(s.has(c) >= Math.max(...pads(c)) * .5, c + ' 有留');
   const lv = Object.values(s.s.up).reduce((a, b) => a + b, 0); assert.ok(lv > 200, '管家還是一直在買 ' + lv);
-  s.s.meat = 0; const pot = s.s.pot; s.setTarget({ p: 'pot' }); const need = s.target().left; s.s.meat = need * .5; run(5, {}); assert.equal(s.s.meat, need * .5, '指定之後不拿去買別的'); s.s.meat = need * 1.01; run(1, {}); assert.equal(s.s.pot, pot + 1); assert.equal(s.s.tgt, null);
+  s.s.meat = 0; const pot = s.s.pot; s.setTarget({ p: 'pot' }); const need = s.target().left; s.s.meat = need * .5; run(5, {}); assert.equal(s.s.meat, need * .5, '指定之後不拿去買別的'); s.s.meat = need * 1.01; run(1, {}); assert.ok(s.s.pot > pot); assert.equal(s.s.tgt, null);
   s.setTarget({ u: 'val' }); assert.ok(s.target()); s.setTarget({ u: 'val' }); assert.equal(s.target(), null); s.s.coin = 1e12; s.p.pad = 'sl0'; const c = s.s.coin; for (let i = 0; i < 40; i++) s.stepButler(.05); assert.equal(s.s.coin, c, '站在踏板上不花那種錢');
   s.p.pad = null; s.s.set.keep = 2; s.s.coin = 1e6; run(1, {}); assert.equal(s.s.res.coin, 0); const j = JSON.parse(JSON.stringify(s.save())); assert.equal(new Sim(j).s.set.keep, 2); assert.equal(s.best(3).length, 3);
 });

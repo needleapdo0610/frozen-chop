@@ -9,24 +9,53 @@ const upById = Object.fromEntries(UPS.map(u => [u.id, u])), perkById = Object.fr
 
 function freshState() {
   return { v: 1, meat: 0, coin: 0, wood: 0, bone: 0, totem: 0, menu: 0, fish: [], wep: 'blade', adj: 1, stage: 0, hpFrac: 1, pads: {}, paid: {}, up: {}, perk: {}, pot: 0, stock: { ore: 0, fin: 0, ain: 0, blade: 0, tbl: 0, raw: 0, dish: 0, cnt: 0, cash: 0, fuel: 0 },
-    own: {}, fighters: 0, made: 0, sold: 0, kills: 0, camp: 0, best: 0, time: 0, earned: 0, bonesEver: 0, rate: { m: 0, c: 0, w: 0 }, shop: SHOPS.map(() => ({ o: 0, h: 0, l: 0, st: 0, cash: 0 })), star: 0, rank: 0, pick: 0, boon: {}, qs: [], miss: 0, trait: 0, work: {}, hv: 3, res: { meat: 0, coin: 0, wood: 0 }, tgt: null, set: { snd: true, auto: true, keep: 0, dir: 0 }, seen: {}, t: 0 };
+    own: {}, fighters: 0, made: 0, sold: 0, kills: 0, camp: 0, best: 0, time: 0, earned: 0, bonesEver: 0, rate: { m: 0, c: 0, w: 0 }, shop: SHOPS.map(() => ({ o: 0, h: 0, l: 0, st: 0, cash: 0 })), star: 0, rank: 0, pick: 0, boon: {}, qs: [], miss: 0, trait: 0, work: {}, hv: 3, ec: -1, res: { meat: 0, coin: 0, wood: 0 }, tgt: null, set: { snd: true, auto: true, keep: 0, dir: 0 }, seen: {}, t: 0 };
 }
 
 class Sim {
-  constructor(state, ev) { const f = ev || (() => { }); this.ev = (e, d) => { this.tally(e, d); f(e, d); }; this.load(state || freshState()); }
+  constructor(state, ev) { const f = ev || (() => { }); this.ev = (e, d) => { this.tally(e, d); f(e, d); }; this.raw0 = state; this.load(state || freshState()); }
   /* 舊存檔換到新曲線：等級、建築一個都不少；素材照「值幾片肉、幾份貨、幾根木頭」換算 */
   fromOld(s) {
-    const L = id => (s.up || {})[id] || 0, K = id => (s.perk || {})[id] || 0, U = id => UPS.find(u => u.id === id).f(L(id)), Q = id => PERKS.find(u => u.id === id).f(K(id)), st = s.stage || 0, pot = s.pot || 0, tot = s.totem || 0, T = OLD.t, sh = s.shop || [];
+    const L = id => (s.up || {})[id] || 0, K = id => (s.perk || {})[id] || 0, U = id => (OLDF[id] || UPS.find(u => u.id === id).f)(L(id)), Q = id => (OLDF[id] || PERKS.find(u => u.id === id).f)(K(id)), st = s.stage || 0, pot = s.pot || 0, tot = s.totem || 0, T = OLD.t, sh = s.shop || [];
     const o = { meat: s.meat || 0, coin: s.coin || 0, wood: s.wood || 0 }; for (const k in s.paid || {}) { const d = padById[k], c = k === 'totem' ? 'wood' : /^s[ohl]\d/.test(k) ? 'coin' : d && d.cur || 'meat'; o[c] += s.paid[k]; }
-    const oM = Math.pow(1.2, st) * T(1.06, 1.25)(L('val')) * Math.pow(1.4, K('pval')) * Math.pow(1.15, pot), nM = beastInfo(st).val * U('val') * Q('pval') * POT.f(pot);
+    const oM = Math.pow(1.2, st) * T(1.06, 1.25)(L('val')) * Math.pow(1.4, K('pval')) * Math.pow(1.15, pot), nM = beastInfo(st).val * U('val') * Q('pval') * OLDF.pot(pot);
     const oW = Math.pow(1.13, st) * T(1.08, 1.25)(L('axe')) * Math.pow(1.4, K('pval') / 2), nW = Math.pow(1 + BAL.logC[0] * st, BAL.logC[1]) * U('axe') * Math.sqrt(Q('pval'));
-    let a = 1, b = 1; SHOPS.forEach((d, i) => { const q = sh[i]; if (q && q.o) { a += d.m * OLD.shop(q.l); b += d.m * shopMul(q.l); } }); const oC = T(1.13, 1.3)(L('price')) * Math.pow(1.35, K('pcoin')) * Math.pow(1.08, pot) * a, nC = U('price') * Q('pcoin') * POT.fc(pot) * b;
+    let a = 1, b = 1; SHOPS.forEach((d, i) => { const q = sh[i]; if (q && q.o) { a += d.m * OLD.shop(q.l); b += d.m * OLDF.shop(q.l); } }); const oC = T(1.13, 1.3)(L('price')) * Math.pow(1.35, K('pcoin')) * Math.pow(1.08, pot) * a, nC = U('price') * Q('pcoin') * OLDF.potc(pot) * b;
     const m = Math.min(1, nM / oM), c = Math.min(1, nC / oC), w = Math.min(1, nW / oW), D = T(1.16, 1.6), pd = Math.pow(1.5, K('pdmg')) * Math.pow(1.07, tot) * (s.adj || 1), nd = Q('pdmg') * TOTEM.f(tot), hp = OLD.hp(st) / (beastInfo(st).hp / beastInfo(st).x / BAL.hp0 / (st % 5 === 4 ? BAL.bossHp : 1));
     const x = (D(L('dmg')) + 3 * D(L('adm')) * 1.3 * Math.pow(1.06, L('heat'))) * pd, y = (U('dmg') + 3 * U('adm') * U('heat')) * nd, bo = s.bone || 0; let cum = 0, n = 0, have = 0; const p0 = K('pdmg'); while (cum + Math.pow(1.6, p0 + n) <= bo && n < 200) { cum += Math.pow(1.6, p0 + n); have += costAt(PERKS[0], p0 + n); n++; }
     const rt = s.rate || {}, sc = s.stock || {}; return { ...s, hv: 3, paid: {}, meat: o.meat * m, coin: o.coin * c, wood: o.wood * w, bone: n > 6 ? Math.min(bo, Math.ceil(have * 1.2)) : bo, adj: Math.max(.35, x / y / hp), rate: { m: (rt.m || 0) * m, c: (rt.c || 0) * c, w: (rt.w || 0) * w }, stock: { ...sc, cash: (sc.cash || 0) * c }, shop: sh.map(q => ({ ...q, cash: (q.cash || 0) * c })), conv: st >= 8 ? 1 : 0 };
   }
+  /* 經濟改版：等級、建築、獸骨一個都不動，只換錢、肉、木材的單位。
+     作法是用舊價格從最便宜的開始買，看手上的錢能買到哪幾級，再算同樣那幾級的新價格加起來是多少，所以買得到的東西一樣多 */
+  toEco() {
+    const s = this.s, st = this.st, L = id => this.lv(id), K = id => this.plv(id), W = (id, a) => 1 + a * this.wl(id), c = this.camp, w0 = Math.pow(1 + BAL.logC[0] * s.stage, BAL.logC[1]), sum = f => s.shop.reduce((a, q, i) => a + (q.o ? SHOPS[i].m * f(q.l) : 0), 0) || 1;
+    const oC = OLDF.price(L('price')) * OLDF.pcoin(K('pcoin')) * OLDF.potc(s.pot) * (1 + .03 * this.fishN()) * W('dock', .15) * (1 + .2 * this.bo('coin')) * (c.coin || 1), oM = OLDF.val(L('val')) * OLDF.pval(K('pval')) * OLDF.pot(s.pot) * W('cold', .15) * (1 + .2 * this.bo('meat')) * (c.meat || 1), oW = OLDF.axe(L('axe')) * Math.sqrt(OLDF.pval(K('pval'))) * W('saw', .2) * (1 + .25 * this.bo('wood')) * (c.wood || 1) * OLDF.pwood(K('pwood')), v = beastInfo(s.stage).val;
+    const b0 = 1.2 + s.stage * .125, kr = { coin: Math.min(1, soft(b0, ECO.base.coin) * st.coinP * sum(l => st.coinK + shopMul(l)) / (b0 * oC * sum(OLDF.shop))), meat: Math.min(1, soft(v, ECO.base.meat) * st.meatMul / (v * oM)), wood: Math.min(1, soft(w0, ECO.base.wood) * st.woodMul / (w0 * oW)) };
+    /* 每樣東西現在這一級的 [舊價, 新價]；once = 只買一次 */
+    const item = (u, l, max, u0 = u, pd) => ({ l, max, old: k => Math.ceil(rawCost(u0, k)), now: k => costAt(u, k), to: pd && (k => this.stepTo(u, k)), pay: pd && (k => sumCost(u, k, this.stepTo(u, k))) }), pad = {}, L0 = { coin: [], meat: [], wood: [] };
+    /* 設施的價格是當時的收入定的，存在存檔裡：照收入的比例換 */
+    this.padList(); const FC = s.fac && s.fac.c, F0 = { ...FC }; if (FC) for (const d of FACS) if (FC[d.id]) FC[d.id] = FAC.round2(FC[d.id] * kr[d.price[0]]);
+    s.rate = { m: s.rate.m * kr.meat, c: s.rate.c * kr.coin, w: (s.rate.w || 0) * kr.wood };
+    for (const d of this.padList()) { if (d.fac && !F0[d.fac.id]) continue; const cur = d.cur || 'meat', q = d.shop === undefined ? null : s.shop[d.shop], r = d.shop === undefined ? padById[d.id] && padById[d.id].raw : d.step === 'l' ? undefined : SHOPS[d.shop].raw[d.step === 'o' ? 'open' : 'hire']; const o = d.fac ? { l: 0, max: 1, old: () => F0[d.fac.id], now: () => d.cost } : d.step === 'l' ? item({ base: SHOPS[d.shop].ex, c: SHOPC, cur }, q.l, 0, undefined, 1) : r !== undefined ? { l: 0, max: 1, old: () => r, now: () => d.cost } : item({ pot: POT, totem: TOTEM, menu: MENUP }[d.id], s[d.id], 0, undefined, 1); pad[d.id] = o; L0[cur].push(o); }
+    /* 先數舊價格從最便宜的買起能買幾級，再看新價格同樣從最便宜的買起，買一樣多級要多少（多給一成，零頭照比例）。新的踏板一次升一段，照一段算 */
+    const buyN = (cur, k, m, N) => {
+      /* 買了新機器才會出現它的進化，所以每次有東西從 0 變 1 就重看一次清單；看完把等級還原 */
+      const pr = (o, l) => k === 'now' && o.pay ? o.pay(l) : o[k](l), to = (o, l) => k === 'now' && o.to ? o.to(l) : l + 1, up0 = s.up, Q = L0[cur].map(o => ({ o, l: o.l, p: pr(o, o.l) })), had = new Set(); s.up = { ...up0 }; const more = () => { for (const u of UPS) if (!had.has(u) && (u.cur || 'meat') === cur && this.canUp(u)) { had.add(u); const o = item(u, this.lv(u.id), u.max, u.fac ? { base: Math.ceil((F0[u.fac.id] || u.fac.price[1]) * (u.fac.up.k || .3)), c: u.c, cur: u.cur } : u); Q.push({ o, u, l: o.l, p: pr(o, o.l) }); } }; more(); let n = 0, a = 0, r = null;
+      while (Q.length && n < 6000) { let b = Q[0]; for (const q of Q) if (q.p < b.p) b = q; const g = to(b.o, b.l) - b.l; if (N === undefined ? m < b.p : n + g > N) { r = N === undefined ? n + m / b.p * g : a + (N - n) / g * b.p; break; } m -= b.p; a += b.p; n += g; b.l += g; if (b.u) s.up[b.u.id] = b.l; if (b.o.max && b.l >= b.o.max) Q.splice(Q.indexOf(b), 1); else b.p = pr(b.o, b.l); if (b.l === 1 || b.u && b.u.evo) more(); }
+      s.up = up0; return r !== null ? r : N === undefined ? n : a + ecoCost(m, cur);
+    };
+    const swap = (cur, m) => { const N = buyN(cur, 'old', m), v = buyN(cur, 'now', m, N * 1.1); return v < m ? v : Math.max(m, buyN(cur, 'now', m, N)); };
+    const was = { coin: s.coin, meat: s.meat, wood: s.wood }; for (const cur in was) { s[cur] = swap(cur, was[cur]); const k = was[cur] > 0 ? s[cur] / was[cur] : 1; s.res[cur] = (s.res[cur] || 0) * k; }
+    s.paid = Object.fromEntries(Object.entries(s.paid || {}).map(([id, a]) => { const o = pad[id]; return [id, o ? Math.min(1, a / o.old(o.l)) * o.now(o.l) : a]; }));
+    s.work = JSON.parse(JSON.stringify(s.work || {})); for (const w of WORKS) { const q = s.work[w.id]; if (q && q.p) for (const cur in q.p) { const u = { base: w.base[cur], c: WORKC, cur }; q.p[cur] = Math.min(1, q.p[cur] / rawCost(u, q.l || 0)) * costAt(u, q.l || 0); } }
+    for (const q of s.shop) q.cash = (q.cash || 0) * kr.coin; s.stock.cash = (s.stock.cash || 0) * kr.coin; s.earned = ecoTotal(s.earned || 0, 'meat');
+    if (s.ch && s.ch.e) s.ch.e *= kr.coin; /* 寶箱照收入定價 */ for (const f of ECO.hooks) f(this, this.before);
+    if (was.coin > s.coin * 1.05 || was.meat > s.meat * 1.05) { s.conv = 2; s.cv = { coin: [was.coin, s.coin], meat: [was.meat, s.meat], wood: [was.wood, s.wood] }; } else if (s.conv === 2) delete s.conv;
+  }
   load(s) {
     if (s.totem === undefined && s.stage > 8) { const o = s.stage; s = { ...s, adj: Math.pow(1.48 / 1.36, clampN(o - 8, 0, 8)) * Math.pow(1.66 / 1.52, clampN(o - 16, 0, 24)) * Math.pow(1.56 / 1.5, Math.max(0, o - 40)) }; } // 沒有林場的舊進度：補回血量調整的差距
+    /* ec：這份存檔是新經濟的。存檔時寫成當下的遊戲時間；時間對不上，代表拿去舊版玩過，要再換算一次 */
+    const eco = s.ec === -1 || (s.ec !== undefined && s.ec === s.time); const r0 = this.raw0; this.raw0 = null; this.before = null; if (!eco) { this.before = JSON.parse(JSON.stringify(r0 || s)); s = JSON.parse(JSON.stringify(s)); }
     if (s.hv !== 3) s = this.fromOld(s);
     const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; if (!s.own) { this.s.own = {}; if (s.camp > 0 || s.kills >= 50) this.s.own = { gun: 1, axe: 1 }; } this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
     { /* 比較新的版本存的進度也讀得了：不認得的任務、獎勵、武器跳過，不要當掉 */ const q = this.s; q.qs = (Array.isArray(q.qs) ? q.qs : []).filter(v => v && QUESTS[v.k]); if (q.offer && !q.offer.every(v => BOONS.some(b => b.id === v))) q.offer = null; if (q.wep && !WEAPONS.some(w => w.id === q.wep)) q.wep = 'blade'; if (Array.isArray(q.wq)) q.wq = q.wq.filter(v => WEAPONS.some(w => w.id === v)); }
@@ -34,7 +63,7 @@ class Sim {
     this.p = { x: MAP.home[0], z: MAP.home[1], vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0, hp: 3, rg: 0 };
     this.frenzy = 0; this.gongCd = 0; this.hare = null; this.hareT = 70; this.recT = 0; this.custT = 0; this.cataT = 4; this.buyT = 0; this.furT = 0; this.griT = 0; this.sellT = 0; this.inM = 0; this.inC = 0; this.rateT = 0; this.built = {}; this.stallIn = false;
     this.trees = MAP.trees.map((q, i) => ({ x: q[0], z: q[1], i, big: !!q[2], st: 'up', t: 9, hp: 0, max: 0, shake: 0, dir: 0 })); for (const t of this.trees) t.hp = t.max = t.big ? 26 : 4;
-    this.recalc(); this.p.hp = this.st.php; this.dE = this.dA = this.dN = 0; { const q = this.s, m = this.might0() * 2; if ((q.pk || 0) > m) { q.pk = m; q.bm = null; } } /* 火力紀錄不能遠超過這座營地練得出來的，搬營地後才不會遇到打不完的王 */ this.spawnBeast(true); this.syncWorkers();
+    this.recalc(); if (!eco) this.toEco(); this.s.ec = -1; this.p.hp = this.st.php; this.dE = this.dA = this.dN = 0; { const q = this.s, m = this.might0() * 2; if ((q.pk || 0) > m) { q.pk = m; q.bm = null; } } /* 火力紀錄不能遠超過這座營地練得出來的，搬營地後才不會遇到打不完的王 */ this.spawnBeast(true); this.syncWorkers();
     for (let i = 0; i < Math.min(this.s.fighters, this.st.acnt); i++) this.addFighter(true);
     for (let i = 0; i < 4; i++) this.addRecruit(true);
   }
@@ -70,23 +99,25 @@ class Sim {
   bestOf(cur) { const L = this.best(40).filter(u => (u.cur || 'meat') === cur); return L.find(u => this.cost(u) <= this.has(cur)) || L[0] || null; }
   /* ---- 大工程 ---- */
   wl(id) { return (this.s.work[id] || {}).l || 0; } get workN() { let n = 0; for (const w of WORKS) n += this.wl(w.id); return n; }
-  wneed(w) { const l = this.wl(w.id), p = (this.s.work[w.id] || {}).p || {}; return Object.keys(w.base).map(c => ({ c, n: costAt({ base: w.base[c], c: WORKC }, l), a: p[c] || 0 })); }
+  wneed(w) { const l = this.wl(w.id), p = (this.s.work[w.id] || {}).p || {}; return Object.keys(w.base).map(c => ({ c, n: costAt({ base: w.base[c], c: WORKC, cur: c }, l), a: p[c] || 0 })); }
   invest(w, k = 1, lim) { const q = this.s.work[w.id] || (this.s.work[w.id] = { l: 0, p: {} }); let put = 0, full = true; for (const d of this.wneed(w)) { const a = Math.min(d.n - d.a, (lim ? lim(d.c) : this.has(d.c)) * k); if (a > 0) { this.spend(d.c, a); q.p[d.c] = d.a + a; put++; } if ((q.p[d.c] || 0) < d.n * (1 - 1e-9)) full = false; } if (full) { q.l++; q.p = {}; this.recalc(); this.ev('work', w); } return put > 0; }
   /* ---- 數值 ---- */
   lv(id) { return this.s.up[id] || 0; } plv(id) { return this.s.perk[id] || 0; }
   recalc() {
     const st = this.st = {}; for (const u of UPS) st[u.id] = u.f(this.lv(u.id)); for (const u of PERKS) st[u.id] = u.f(this.plv(u.id));
-    st.potM = POT.f(this.s.pot); st.meatMul = st.val * st.pval * st.potM; st.totM = TOTEM.f(this.s.totem) * (this.s.adj || 1); st.pd = st.dmg * st.pdmg * st.totM; st.ad = BAL.army * st.adm * st.pdmg * st.totM;
-    st.coinMul = st.price * st.pcoin * POT.fc(this.s.pot) * (1 + .03 * this.fishN()); { const c = this.camp, b = id => this.bo(id), W = Object.fromEntries(WORKS.map(w => [w.id, w.f(this.wl(w.id))])), D = (1 + .15 * b('dmg')) * W.hall; st.meatMul *= W.cold; st.coinMul *= W.dock; st.wspd *= W.lodge; st.pd *= D * (c.pd || 1); st.ad *= D * (c.ad || 1); st.meatMul *= (1 + .2 * b('meat')) * (c.meat || 1); st.coinMul *= (1 + .2 * b('coin')) * (c.coin || 1); st.woodMul = W.saw * (1 + .25 * b('wood')) * (c.wood || 1) * st.pwood; st.crit += .03 * b('crit'); st.wspd *= (1 + .08 * b('work')) * (c.work || 1); st.spd *= 1 + .05 * b('spd'); st.lure *= c.lure || 1; st.hpM = c.hp || 1; st.rageT = RAGE.sec + b('rage'); st.gongC = 38 - 4 * b('gong'); st.twin = .06 * b('twin'); st.boneP = .2 + .03 * Math.min(8, b('bone')); st.boneN = c.bone || 1; }
+    st.potM = POT.f(this.s.pot); st.totM = TOTEM.f(this.s.totem) * (this.s.adj || 1); st.pd = st.dmg * st.pdmg * st.totM; st.ad = BAL.army * st.adm * st.pdmg * st.totM;
+    { const c = this.camp, b = id => this.bo(id), W = Object.fromEntries(WORKS.map(w => [w.id, w.f(this.wl(w.id))])), D = (1 + .15 * b('dmg')) * W.hall; st.wspd *= W.lodge; st.pd *= D * (c.pd || 1); st.ad *= D * (c.ad || 1); /* K = 這座營地的加成總和，搬家會重來；P = 帶著走的加成總和。之後的造型、潛能、設施要加收入，就加進 this.eco 的這六格 */
+      const x = this.eco || {}; st.meatK = st.val + st.potM + W.cold - 3 + (x.meatK || 0); st.meatP = st.pval + .2 * b('meat') + (c.meat || 1) - 1 + (x.meatP || 0); st.coinK = st.price + POT.fc(this.s.pot) + W.dock - 3 + (x.coinK || 0); st.coinP = st.pcoin + .2 * b('coin') + .03 * this.fishN() + (c.coin || 1) - 1 + (x.coinP || 0);
+      st.woodK = st.axe + W.saw - 2 + (x.woodK || 0); st.woodP = Math.sqrt(st.pval) + .25 * b('wood') + (c.wood || 1) + st.pwood - 2 + (x.woodP || 0); st.meatMul = (1 + st.meatK) * st.meatP; st.coinMul = st.coin0 = (1 + st.coinK) * st.coinP; st.woodMul = (1 + st.woodK) * st.woodP; st.crit += .03 * b('crit'); st.wspd *= (1 + .08 * b('work')) * (c.work || 1); st.spd *= 1 + .05 * b('spd'); st.lure *= c.lure || 1; st.hpM = c.hp || 1; st.rageT = RAGE.sec + b('rage'); st.gongC = 38 - 4 * b('gong'); st.twin = .06 * b('twin'); st.boneP = .2 + .03 * Math.min(8, b('bone')); st.boneN = c.bone || 1; }
     for (const k in st) if (st[k] > 1e290) st[k] = 1e290;
   }
   cost(u) { return costAt(u, this.lv(u.id)); }
-  pcost(u) { return costAt(u, this.plv(u.id)); }
+  pcost(u) { return Math.ceil(rawCost(u, this.plv(u.id))); } // 獸骨價格沒有改
   get sum() { let a = 0; for (const v of this.p.stack) a += v; return a; }
   get wealth() { return this.s.meat + this.sum; }
   get logSum() { let a = 0; for (const v of this.p.logs) a += v; return a; }
   has(cur) { return cur === 'coin' ? this.s.coin : cur === 'wood' ? this.s.wood + this.logSum : this.wealth; }
-  get hot() { return this.s.stock.fuel > 0; } logVal() { return Math.min(1e290, Math.pow(1 + BAL.logC[0] * this.s.stage, BAL.logC[1]) * this.st.axe * this.st.woodMul * Math.sqrt(this.st.pval)); }
+  get hot() { return this.s.stock.fuel > 0; } logVal() { return Math.min(1e290, soft(Math.pow(1 + BAL.logC[0] * this.s.stage, BAL.logC[1]), ECO.base.wood) * this.st.woodMul); }
   /* 誰出多少力：前面跟以前一樣，第 6 隻起慢慢變成主角最大、弩和投石機退到幫忙 */
   mix(k) { const q = clamp((this.s.stage - 6) / 34, 0, 1); return 1 + q * BAL.mix[k]; }
   ad() { return this.st.ad * (this.hot ? this.st.heat : 1); }
@@ -99,13 +130,17 @@ class Sim {
   buy(u) {
     if (!this.canUp(u)) return false; const c = this.cost(u); if (this.has(u.cur) < c) return false; this.spend(u.cur, c); const tw = WEAPONS.find(q => q.up === u.id), t0 = tw && this.wtier(tw.id); this.s.up[u.id] = this.lv(u.id) + 1; if (tw && this.wtier(tw.id) > t0) this.ev('tier', { w: tw, n: this.wtier(tw.id) }); this.recalc(); this.syncWorkers(); this.ev('up', u); return true;
   }
+  shopTo(i) { return this.stepTo({ base: SHOPS[i].ex, c: SHOPC, cur: 'coin' }, this.s.shop[i].l); }
+  fairPrice(sec, min = 0, cur = 'coin') { const v = Math.max(min, sec * (this.s.rate[{ coin: 'c', meat: 'm', wood: 'w' }[cur]] || 0)), e = Math.pow(10, Math.max(0, Math.floor(Math.log10(v || 1)) - 1)); return Math.ceil(v / e) * e; } // 照收入訂價（寶箱、冰塊）：sec 是幾秒的收入，取兩位有效數字
   buyPerk(u) { const c = this.pcost(u); if (this.s.bone < c || (u.max && this.plv(u.id) >= u.max)) return false; this.s.bone -= c; this.s.perk[u.id] = this.plv(u.id) + 1; this.recalc(); this.ev('up', u); return true; }
   gainM(v) { this.s.earned = Math.min(1e300, this.s.earned + v); this.inM += v; } gainW(v) { this.inW += v; } gift(v) { this.s.coin = Math.min(1e300, this.s.coin + v); } /* 禮物不算進每秒收入，不然照收入算的獎勵會自己滾大 */ gainC(v) { this.s.coin = Math.min(1e300, this.s.coin + v); this.inC += v; }
   /* ---- 踏板 ---- */
-  potCost() { return costAt(POT, this.s.pot); }
+  /* 踏板（火鍋、火把柱、菜單、擴店）沒有「一次買幾級」，所以一次升一段：10 級前一次 1 級，之後挑整數停（12、20、25、50…），大約是一分半的收入買得起、最多多兩成五 */
+  stepTo(u, l) { if (u.max || l < 10) return l + 1; const b = Math.min(90, l) * (this.s.rate[{ coin: 'c', wood: 'w' }[u.cur] || 'm'] || 0); let to = l + 1; for (let e = 1; e < l; e *= 10) for (const m of [2, 5, 10]) { const g = e * m, t = (Math.floor(l / g) + 1) * g; if (g > l * .25 || t <= to) continue; if (sumCost(u, l, t) > b) return to; to = t; } return to; }
+  potCost() { return sumCost(POT, this.s.pot, this.stepTo(POT, this.s.pot)); }
   padList() {
     const o = []; for (const p of PADS) if (!this.s.pads[p.id] && p.req(this.s)) o.push(p.id === 'gun' && this.s.own.gun ? { ...p, desc: '獵槍已經是你的；蓋了隊員也能拿槍' } : p);
-    if (this.s.pads.hauler) o.push({ ...POT, desc: '肉價 ×' + POT.f(this.s.pot).toFixed(1) + ' → ×' + POT.f(this.s.pot + 1).toFixed(1) + '，銀魚幣也提高', cost: this.potCost(), name: POT.name + ' ' + (this.s.pot + 1) + ' 級' }); if (this.s.pads.tower && this.s.pads.jack) o.push({ ...TOTEM, desc: '全隊攻擊力 ×' + TOTEM.f(this.s.totem).toFixed(1) + ' → ×' + TOTEM.f(this.s.totem + 1).toFixed(1), cost: costAt(TOTEM, this.s.totem), name: TOTEM.name + ' ' + (this.s.totem + 1) + ' 層' }); if (this.s.pads.waiter) { const m = this.s.menu; o.push({ ...MENUP, desc: '新菜色，市集每份 ' + fmt(this.dishVal()) + ' → ' + fmt(this.dishVal(m + 1)) + ' 銀魚幣', cost: costAt(MENUP, m), name: menuName(m + 1), icon: MENU[(m + 1) % 6][1] }); } if (this.s.pads.street) this.shopPads(o); return o;
+    if (this.s.pads.hauler) o.push({ ...POT, desc: '肉價 ' + pct(POT.f(this.s.pot)) + ' → ' + pct(POT.f(this.stepTo(POT, this.s.pot))) + '，銀魚幣也提高', cost: this.potCost(), to: this.stepTo(POT, this.s.pot), name: POT.name + ' ' + this.stepTo(POT, this.s.pot) + ' 級' }); if (this.s.pads.tower && this.s.pads.jack) o.push({ ...TOTEM, desc: '全隊攻擊力 ×' + TOTEM.f(this.s.totem).toFixed(1) + ' → ×' + TOTEM.f(this.stepTo(TOTEM, this.s.totem)).toFixed(1), to: this.stepTo(TOTEM, this.s.totem), cost: sumCost(TOTEM, this.s.totem, this.stepTo(TOTEM, this.s.totem)), name: TOTEM.name + ' ' + this.stepTo(TOTEM, this.s.totem) + ' 層' }); if (this.s.pads.waiter) { const m = this.s.menu, m1 = this.stepTo(MENUP, m); o.push({ ...MENUP, desc: '新菜色，市集每份 ' + fmt(this.dishVal()) + ' → ' + fmt(this.dishVal(m1)) + ' 銀魚幣', to: m1, cost: sumCost(MENUP, m, m1), name: menuName(m1), icon: MENU[m1 % 6][1] }); } if (this.s.pads.street) this.shopPads(o); return o;
   }
   /* ---- 商店街：每家店一塊踏板，開店 → 請店員 → 一直擴店 ---- */
   shopPads(o) {
@@ -113,10 +148,10 @@ class Sim {
       const q = this.s.shop[i], at = [d.x, d.z - 3.15], b = { at, cur: 'coin', shop: i };
       if (!q.o) { if (next && (i === 0 || this.s.shop[i - 1].h)) o.push({ ...b, id: 'so' + i, step: 'o', name: '開' + d.name, desc: '多一家店，每份賣 ' + fmt(this.shopVal(i)) + ' 銀魚幣', cost: d.open, icon: d.icon }); next = false; }
       else if (!q.h) o.push({ ...b, id: 'sh' + i, step: 'h', name: '請' + d.name + '店員', desc: '有店員就自動賣，你不用顧', cost: d.hire, icon: 'clerk' });
-      else o.push({ ...b, id: 'sl' + i, step: 'l', name: d.name + '擴店 ' + (q.l + 1) + ' 級', desc: ((q.l + 1) % 5 ? '' : q.l < 15 ? '多一名店員，' : '') + '每份 ' + fmt(this.shopVal(i)) + ' → ' + fmt(this.shopVal(i, q.l + 1)) + ' 銀魚幣', cost: costAt({ base: d.ex, c: SHOPC }, q.l), icon: d.icon });
+      else o.push({ ...b, id: 'sl' + i, step: 'l', to: this.shopTo(i), name: d.name + '擴店 ' + this.shopTo(i) + ' 級', desc: (Math.floor(this.shopTo(i) / 5) > Math.floor(q.l / 5) && q.l < 15 ? '多一名店員，' : '') + '每份 ' + fmt(this.shopVal(i)) + ' → ' + fmt(this.shopVal(i, this.shopTo(i))) + ' 銀魚幣', cost: sumCost({ base: d.ex, c: SHOPC, cur: 'coin' }, q.l, this.shopTo(i)), icon: d.icon });
     });
   }
-  dishVal(l) { return (1 + this.s.stage * .14) * this.st.coinMul * MENUP.f(l === undefined ? this.s.menu : l); }
+  dishVal(l) { return soft(1 + this.s.stage * .14, ECO.base.coin) * (this.st.coinK + MENUP.f(l === undefined ? this.s.menu : l)) * this.st.coinP * this.st.coinMul / this.st.coin0; } // 其他檔案直接乘 coinMul 也算得到
   /* ---- 冰釣池：站在池邊自動下竿，魚咬的時候按「拉」會釣到兩倍 ---- */
   fishN() { let n = 0; for (const q of this.s.fish) if (q && q[0]) n++; return n; }
   catchFish(good, who) {
@@ -140,14 +175,14 @@ class Sim {
     if (q.id === 'bone') { n = Math.max(1, Math.round(this.boneAt() * .004)); s.bone += n; s.bonesEver += n; } if (q.id === 'might') this.might = 45; if (q.id === 'feast') this.frenzy = Math.max(this.frenzy, 15); if (q.id === 'rush') { this.rush = 22; this.ev('rush'); } this.ev('prize', { ...q, n });
   }
   act() { return this.fs.near ? this.pull() : this.atWheel ? this.spin() : false; } // 空白鍵或大按鈕
-  shopVal(i, l) { const q = this.s.shop[i]; return Math.max(1, (1.2 + this.s.stage * .125) * this.st.coinMul * SHOPS[i].m * shopMul(l === undefined ? q.l : l)); }
+  shopVal(i, l) { const q = this.s.shop[i]; return Math.max(1, soft(1.2 + this.s.stage * .125, ECO.base.coin) * SHOPS[i].m * (this.st.coinK + shopMul(l === undefined ? q.l : l)) * this.st.coinP * this.st.coinMul / this.st.coin0); }
   clerks(i) { const q = this.s.shop[i]; return q.h ? 1 + Math.min(3, Math.floor(q.l / 5)) : 0; }
   get shopN() { let n = 0; for (const q of this.s.shop) n += q.o; return n; }
   bundles(i) { const q = this.s.shop[i]; return q.cash > 0 ? Math.min(84, Math.ceil(q.cash / this.shopVal(i) / 1.5)) : 0; }
   finishPad(p) {
-    if (p.shop !== undefined) { delete this.s.paid[p.id]; const q = this.s.shop[p.shop]; if (p.step === 'o') { q.o = 1; q.st = 10; } else if (p.step === 'h') q.h = 1; else q.l++; this.ev(p.step === 'h' ? 'hire' : 'build', p); return; }
+    if (p.shop !== undefined) { delete this.s.paid[p.id]; const q = this.s.shop[p.shop]; if (p.step === 'o') { q.o = 1; q.st = 10; } else if (p.step === 'h') q.h = 1; else q.l = Math.max(q.l + 1, p.to || 0); this.ev(p.step === 'h' ? 'hire' : 'build', p); return; }
 
-    delete this.s.paid[p.id]; if (p.id === 'pot') this.s.pot++; else if (p.id === 'totem') this.s.totem++; else if (p.id === 'menu') this.s.menu++; else { this.s.pads[p.id] = 1; this.built[p.id] = this.time; }
+    delete this.s.paid[p.id]; if (p.id === 'pot' || p.id === 'totem' || p.id === 'menu') this.s[p.id] = Math.max(this.s[p.id] + 1, p.to || 0); else { this.s.pads[p.id] = 1; this.built[p.id] = this.time; }
     if (p.id === 'stall' && !this.s.camp) this.s.meat += 45; if (p.id === 'street') { this.s.shop[0].o = 1; this.s.shop[0].st = 12; } this.recalc(); const n = this.workers.length; this.syncWorkers(); this.ev(this.workers.length > n ? 'hire' : 'build', p);
   }
   /* ---- 工人 ---- */
@@ -268,7 +303,7 @@ class Sim {
     this.s.fighters = this.fighters.length;
   }
   /* ---- 巨獸 ---- */
-  sliceVal() { return Math.min(1e290, this.b.info.val * this.st.meatMul); }
+  sliceVal() { return Math.min(1e290, soft(this.b.info.val, ECO.base.meat) * this.st.meatMul); }
   /* 照升級算出來的火力：主角用最強的那把、隊伍滿編。跟實際打出來的比，取高的 */
   might0() {
     const t = this.st, P = this.s.pads, m = k => this.mix(k), a = this.ad(), cr = (1 + 2 * t.crit) * (1 + t.powl); let w = 0; for (const W of this.weps()) w = Math.max(w, W.dmg / W.cd);
@@ -279,7 +314,7 @@ class Sim {
   /* 每打倒一隻獸王，下一輪（四隻巨獸後接一隻獸王）就換到下一個開放的入口；獸王會提早六秒預告 */
   gateOf(st) { if (st < 10 && !this.s.camp) return 0; /* 新玩家先都在最近的入口 */ const G = MAP.gates || [], O = G.map((g, i) => i).filter(i => !G[i].need || this.s.pads[G[i].need]); return O.length ? O[Math.floor((st + 1) / 5) % O.length] : 0; }
   spawnBeast(now) {
-    const s = this.s, g0 = MAP.gi || 0, g1 = this.gateOf(s.stage), mv = !now && g0 !== g1; Lay.gate(g1); const i = beastInfo(s.stage); i.hp *= this.st.hpM; i.hp0 = i.hp;
+    const s = this.s, g0 = MAP.gi || 0, g1 = this.gateOf(s.stage), mv = !now && g0 !== g1; Lay.gate(g1); const i = beastInfo(s.stage); i.hp *= this.st.hpM * (this.s.cold || 1); i.hp0 = i.hp;
     if (i.boss) { const k = s.bm && s.bm[0] === s.stage && now ? s.bm[1] : Math.max(1, Math.max(s.pk || 0, this.might0()) * FLOOR / (1 - Math.min(.7, FLOOR * this.mineR())) / i.hp); s.bm = [s.stage, k]; if (k > 1) { i.hp *= k; const q = (FLOOR + 3.6) / (FLOOR / k + 3.6); i.rx *= q; i.pay = q; } } /* 出場時就定好，打到一半不會變；多打的時間照比例多給獎勵 */
     this.b = { info: i, size: i.size, hp: i.hp * (now ? clamp(this.s.hpFrac, .02, 1) : 1), max: i.hp, acc: 0, st: now ? 'on' : 'enter', t: 0, z: now ? MAP.beast[1] : MAP.beastIn[1], cd: 4.5, flash: 0, punch: 0, atk: 0, lean: 0, step: 0, name: i.name }; this.b.ly = this.layers(); this.hazards = []; if (mv) { this.b.t = -6; this.b.step = -99; this.gHot = true; this.ev('gate', MAP.gates[g1]); } this.ev(now ? 'beastNow' : 'beastIn', i); }
   /* 獸王冰甲：只有主角親手打得破，打破會暈 2.5 秒、全隊傷害 ×1.5；太久沒打破會自己化掉 */
@@ -295,17 +330,17 @@ class Sim {
     let c = 0; if (i.boss) { c = this.bounty(k); } this.ev('layer', { n, left: b.ly, c });
     if (i.boss && this.s.stage >= 4) { const f = b.hp / b.max; if (!b.half && f <= .5) { b.half = 1; b.mv = { stomp: 'ring', ring: 'line', line: 'stomp' }[i.atk]; b.cd = Math.min(b.cd, 1); this.ev('newMove', b); } if (!b.mad && f <= .25) { b.mad = 1; this.ev('mad', b); } }
   }
-  bounty(k) { if (!(this.s.pads.market || this.s.pads.street)) return 0; const c = Math.ceil((8 + this.s.stage * 1.5) * this.st.coinMul * k); this.gainC(c); return c; }
+  bounty(k) { if (!(this.s.pads.market || this.s.pads.street)) return 0; const c = Math.ceil(8 * soft(1 + this.s.stage * .19, ECO.base.coin) * this.st.coinMul * k); this.gainC(c); return c; }
   bones() { const n = Math.max(1, Math.round(this.boneAt() * .05)) * this.st.boneN, k = Math.min(5, n); for (let j = 0; j < k; j++) { const a = (j - (k - 1) / 2) * .5; this.bonesD.push({ x: MAP.beast[0] + Math.sin(a), y: 3, z: MAP.beast[1] + 2, vx: Math.sin(a) * 4, vy: 9, vz: 4 + R() * 2, n: n / k, t: 0, rot: R() * 6, rest: false }); } this.ev('boneDrop', n); }
   chip(v) { const b = this.b; if (!(b.sh > 0)) return; b.sh -= v; if (b.sh > 0) return; b.sh = 0; b.brk = 2.5; b.cd = Math.max(b.cd, 2.7); b.ch = 0; this.hazards = []; for (let i = 0; i < 10; i++) this.dropSlice(this.p.x, this.p.z, this.sliceVal(), 0); this.ev('armorBreak', b); }
   /* 獸王至少撐 STEADY 秒：打得比這快的部分只算兩成。屬性、寶箱、野區加成怎麼疊，王都不會幾秒就倒 */
   steady(b, d) {
     if (typeof DMY !== 'undefined' && DMY.busy) return d; if (b.t0 === undefined) { b.t0 = this.time; b.h0 = b.hp / b.max; }
-    const free = Math.max(0, b.hp - b.max * (b.h0 - (this.time - b.t0) / STEADY)); return d <= free ? d : free + (d - free) * .2;
+    const free = Math.max(0, b.hp - b.max * (b.h0 - (this.time - b.t0) / STEADY)); const line = Math.max(0, b.hp - b.max * Math.max(0, b.h0 - .02 - (this.time - b.t0) * .98 / 20)); return Math.min(d <= free ? d : free + (d - free) * .2, line);
   }
   hurt(d, x, z, kind, far) {
     const b = this.b; if (b.st !== 'on') return; let cr = false; d *= (1 + this.st.powl) * (this.might > 0 ? 1.5 : 1) * (kind !== 0 && this.frostT > 0 ? 1.15 : 1); if (R() < this.st.crit) { d *= 3; cr = true; } if (b.info.hp0 && !this.noD) this.dA = (this.dA || 0) + d * (kind === 0 ? 1 - (this.mS || 0) : 1); if (b.ice > 0) d *= 1.5; if (b.sh > 0) d *= kind === 0 ? .5 : .1; else if (b.brk > 0) d *= 1.5;
-    if (b.info.boss && !this.noD) d = this.steady(b, d); b.hp -= d; this.armor(); b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
+    if (b.info.boss) d = this.steady(b, d); b.hp -= d; this.armor(); b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
     b.acc += Math.min(d, b.max) / b.max * b.info.n * b.info.rx; const c = Math.min(Math.floor(b.acc), 14); if (b.acc >= 1) { const v = Math.floor(b.acc) * this.sliceVal() / c; b.acc -= Math.floor(b.acc); for (let i = 0; i < c; i++) { this.dropSlice(x, z, v, kind); if (this.st.twin && R() < this.st.twin) this.dropSlice(x, z, v, kind); } }
     this.ev('hit', { d, x, z, kind, cr, far }); { const l = this.layers(), n = b.ly - l; b.ly = l; if (n > 0) this.breakBars(n); } if (b.hp <= 0) this.killBeast();
   }
@@ -591,11 +626,11 @@ class Sim {
   boneGain() { return this.migNeed().every(q => q[1] >= q[2]) ? this.boneAt() : 0; }
   boneAt() { return this.s.stage < 20 ? 0 : Math.floor((1 + .08 * this.wl('altar')) * BAL.boneC[0] * Math.pow(1 + BAL.boneC[1] * (this.s.stage - 20), BAL.boneC[2])); }
   migrate(tr) {
-    const g = this.boneGain(); if (!g) return false; const o = this.s, s = freshState(); s.bone = o.bone + g; s.bonesEver = o.bonesEver + g; s.perk = o.perk; s.camp = o.camp + 1; s.best = o.best; s.kills = o.kills; s.time = o.time; s.set = o.set; s.seen = o.seen; for (const k of ['fish', 'star', 'rank', 'pick', 'boon', 'offer', 'miss', 'wpk', 'wep', 'wq', 'ws']) if (o[k] !== undefined) s[k] = o[k]; s.own = Object.fromEntries(this.weps().map(q => [q.id, 1])); s.trait = tr === undefined ? this.campOffer()[0] : tr; for (const b of this.bonesD) s.bone += b.n; this.load(s); this.applyStart(); this.ev('migrate', g); return true;
+    const g = this.boneGain(); if (!g) return false; const o = this.s, s = freshState(); s.bone = o.bone + g; s.bonesEver = o.bonesEver + g; s.perk = o.perk; s.camp = o.camp + 1; s.cold = coldOf(s.camp); s.best = o.best; s.kills = o.kills; s.time = o.time; s.set = o.set; s.seen = o.seen; for (const k of ['fish', 'star', 'rank', 'pick', 'boon', 'offer', 'miss', 'wpk', 'wep', 'wq', 'ws']) if (o[k] !== undefined) s[k] = o[k]; s.own = Object.fromEntries(this.weps().map(q => [q.id, 1])); s.trait = tr === undefined ? this.campOffer()[0] : tr; for (const b of this.bonesD) s.bone += b.n; this.load(s); this.applyStart(); this.ev('migrate', g); return true;
   }
   applyStart() { const l = this.plv('pstart'), P = this.s.pads; if (l >= 1) for (const k of ['store', 'furnace', 'anvil', 'table', 'miner', 'smith', 'courier']) P[k] = 1; if (l >= 1) this.s.made = 1; if (l >= 2) { P.hauler = 1; this.s.up.nhaul = 2; this.s.up.nmine = 1; } if (l >= 3) { P.stall = P.forest = P.jack = P.stoker = 1; this.s.stock.fuel = 20; this.s.up.adm = 5; this.s.up.dmg = 5; } if (l >= 4) { P.market = P.runner = P.waiter = P.street = 1; this.s.sold = 10; for (let i = 0; i < 2; i++) { this.s.shop[i].o = this.s.shop[i].h = 1; this.s.shop[i].st = 12; } } this.recalc(); this.syncWorkers(); }
   /* ---- 離線收成 ---- */
-  offline(sec) { const t = Math.min(sec, this.st.pidle * 3600); if (t < 120 || !this.s.pads.hauler) return null; const m = Math.floor(this.s.rate.m * t * .35), c = Math.floor(this.s.rate.c * t * .35), w = this.s.pads.jack ? Math.floor((this.s.rate.w || 0) * t * .35) : 0; if (m < 1 && c < 1) return null; return { t, m, c, w }; }
+  offline(sec) { const t = Math.min(sec, this.st.pidle * 3600); if (t < 120 || !this.s.pads.hauler) return null; const m = Math.floor(this.s.rate.m * t * .35), c = Math.floor(this.s.rate.c * t * .35), w = this.s.pads.jack ? Math.floor((this.s.rate.w || 0) * t * .35) : 0; if (m < 1 && c < 1) return null; return { t, m, c, w, cap: sec > t ? this.st.pidle : 0 }; }
   /* ---- 目標指引 ---- */
   goal() {
     const s = this.s, P = s.pads, S = s.stock, p = this.p, M = MAP, W = this.wealth; const out = (x, z, txt, k) => ({ x, z, txt, k });
@@ -635,5 +670,5 @@ class Sim {
     for (const g of this.gone) { g.t += dt; g.vy -= 9 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; } this.gone = this.gone.filter(g => g.t < 2.2);
     this.rateT += dt; if (this.rateT > 5) { const k = this.s.time < 60 ? .3 : .06; this.s.rate.m = lerp(this.s.rate.m, this.inM / this.rateT, k); this.s.rate.c = lerp(this.s.rate.c, this.inC / this.rateT, k); this.s.rate.w = lerp(this.s.rate.w || 0, this.inW / this.rateT, k); this.rateT = this.inM = this.inC = this.inW = 0; if (!this.s.mig && this.boneGain()) { this.s.mig = 1; this.ev('migReady'); } }
   }
-  save() { const s = JSON.parse(JSON.stringify(this.s)); s.meat += this.sum; s.wood += this.logSum; const h = this.p.hand; if (h) s.stock[{ ore: 'ore', ingot: 'ain', blade: 'tbl', dish: 'cnt' }[h.k]] += h.n; for (const w of this.workers) if (w.role === 'cashier') s.coin += w.val[0] || 0; for (const b of this.bonesD) { s.bone += b.n; s.bonesEver += b.n; } s.t = Date.now(); return s; }
+  save() { const s = JSON.parse(JSON.stringify(this.s)); s.meat += this.sum; s.wood += this.logSum; const h = this.p.hand; if (h) s.stock[{ ore: 'ore', ingot: 'ain', blade: 'tbl', dish: 'cnt' }[h.k]] += h.n; for (const w of this.workers) if (w.role === 'cashier') s.coin += w.val[0] || 0; for (const b of this.bonesD) { s.bone += b.n; s.bonesEver += b.n; } s.t = Date.now(); s.ec = s.time; return s; }
 }

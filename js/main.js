@@ -6,7 +6,15 @@
   const load = () => Keep.peek();
   /* 同時開兩個分頁時，只有最後操作的那個能存檔；切回舊分頁會先讀最新的，才不會把搬來的進度蓋掉 */
   const OWN = KEY + '-tab', ME = String(Date.now()) + Math.random(); const mine = () => { try { return localStorage.getItem(OWN) === ME; } catch (e) { return true; } }; const claim = () => { if (mine()) return; const s = load(); if (game && s) game.reset(s); if (cloud) cloud.s = ckv.get() || {}; try { localStorage.setItem(OWN, ME); } catch (e) { /* 無妨 */ } };
-  const save = () => { if (!game || !mine()) return; try { const s = game.sim.save(); if (Keep.save(s, game.sim.s) !== 'bad') handOver(s); } catch (e) { console.error(e); } };
+  /* 經濟改版：換算前的進度另外收一份（最多三份），到「雲端存檔／進度備份」可以拿回來 */
+  const BEF = KEY + '-eco', befores = () => { try { return JSON.parse(localStorage.getItem(BEF)) || []; } catch (e) { return []; } };
+  /* 一定先收好、讀回來一樣，才會寫換算後的進度。空間滿了就讓位給它：先丟自動備份，再不行放到第二個地方（IndexedDB） */
+  const keepOld = () => {
+    const b = game && game.sim.before; if (!b) return; game.sim.before = null; if (!(b.kills >= 1)) return; const K = typeof Keep === 'undefined' ? null : Keep, L = [b, ...befores().filter(q => q.time !== b.time)].slice(0, 3);
+    const put = a => { try { const j = JSON.stringify(a); localStorage.setItem(BEF, j); return localStorage.getItem(BEF) === j; } catch (e) { return false; } }; let ok = put(L); if (!ok && K) for (const n of K.DROP) { if (K.get(K.key(n)) === null) continue; K.del(K.key(n)); if (ok = put(L)) break; }
+    if (!ok) ok = put([b]); if (!ok && K) K.db().then(d => { if (d) d.transaction('kv', 'readwrite').objectStore('kv').put(JSON.stringify(b), 'eco'); }).catch(() => { });
+  };
+  const save = () => { if (!game || !mine()) return; keepOld(); try { const s = game.sim.save(); if (Keep.save(s, game.sim.s) !== 'bad') handOver(s); } catch (e) { console.error(e); } };
   /* iPhone 的主畫面圖示有自己的一份儲存空間，但加入主畫面那一刻會把 Safari 的 cookie 一起帶過去，所以進度也放一份在 cookie */
   const ICON = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches), CK = 'chop='; let ckT = 0;
   const handOver = (s) => { if (navigator.standalone !== false || !HOME || Date.now() - ckT < 6e4) return; ckT = Date.now(); const c = SaveCode.encode(s); document.cookie = CK + (c.length < 3800 ? c : '') + '; path=' + location.pathname.replace(/[^/]*$/, '') + '; max-age=34560000; samesite=lax; secure'; };
@@ -19,7 +27,7 @@
   const PREV = KEY + '-prev'; let box = null;
   const prev = () => { try { const s = JSON.parse(localStorage.getItem(PREV)); return s && s.v === 1 ? s : null; } catch (e) { return null; } };
   const mkBox = () => { if (HOME && CLOUD.project) { cloud = new Cloud({ get: () => game.sim.save(), mine, store: ckv, changed: () => { game.hud.cloud = cloud; } }); game.hud.cloud = cloud; }
-    box = new SaveBox($('sv'), { home: HOME, cloud, icon: ICON, ios: navigator.standalone === false, get: () => game.sim.save(), prev, use: (st, fresh, src) => { Keep.before(fresh ? null : game.sim.save()); game.reset({ ...JSON.parse(JSON.stringify(st)), t: Date.now() }); ckT = 0; save(); if (cloud) { if (src) cloud.link(src.code, src.got); else cloud.drop(); } }, closed: () => { for (const k in kd) kd[k] = 0; } }); game.saveBox = () => box.main(); { const ui = game.ui; game.ui = function (e) { if (e === 'wipe') Keep.before(this.sim.save()); return ui.call(this, e); }; } safe = new SafeFlow({ game, box, cloud, save, home: HOME, icon: ICON, calm }); game.hud.home = HOME;
+    box = new SaveBox($('sv'), { home: HOME, cloud, icon: ICON, ios: navigator.standalone === false, get: () => game.sim.save(), prev, befores, use: (st, fresh, src) => { Keep.before(fresh ? null : game.sim.save()); game.reset({ ...JSON.parse(JSON.stringify(st)), t: Date.now() }); ckT = 0; save(); if (cloud) { if (src) cloud.link(src.code, src.got); else cloud.drop(); } }, closed: () => { for (const k in kd) kd[k] = 0; } }); game.saveBox = () => box.main(); { const ui = game.ui; game.ui = function (e) { if (e === 'wipe') Keep.before(this.sim.save()); return ui.call(this, e); }; } safe = new SafeFlow({ game, box, cloud, save, home: HOME, icon: ICON, calm }); game.hud.home = HOME;
     game.backup = () => { const url = SaveCode.link(game.sim.save()), ok = () => { game.sim.s.bk = game.sim.s.stage; game.sim.s.bkt = game.sim.s.time; game.hud.toast('備份複製好了，貼到 LINE 存起來', 'up'); save(); }, no = () => box.main(); try { navigator.clipboard.writeText(url).then(ok, no); } catch (e) { no(); } }; };
   /* 請瀏覽器不要自動清掉這裡的資料（不支援就算了） */
   let asked = false; const persist = () => { if (asked || !HOME) return; asked = true; try { navigator.storage.persist().catch(() => { }); } catch (e) { /* 舊瀏覽器沒有 */ } };

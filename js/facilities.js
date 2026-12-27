@@ -14,7 +14,7 @@ const FACS = [], FAC = (() => {
   const boneOk = S => { const t = S.s.seen.fbone; return !(t > 0) || t > S.s.time || S.s.time - t >= 3600; }, boneUse = S => { S.s.seen.fbone = Math.max(1, S.s.time); };
   const round2 = v => { if (v < 100) return Math.ceil(v); const k = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.ceil(v / k) * k; };
   const rateOf = (S, c) => c === 'coin' ? S.s.rate.c : c === 'wood' ? S.s.rate.w || 0 : S.s.rate.m;
-  const cost0 = d => cur && cur.s.fac && cur.s.fac.c[d.id] || d.price[1];
+  const cost0 = d => cur && cur.s.fac && cur.s.fac.c[d.id] || Math.ceil(ecoCost(d.price[1], d.price[0]));
 
   /* ---- 位置 ----
      有 Lay（每座營地一張地圖）就照它的區塊和門；沒有就照 MAP 的邊界 */
@@ -66,7 +66,7 @@ const FACS = [], FAC = (() => {
     for (const d of FACS) {
       if (d.stops) for (const a of ['camp', 'forest', 'market', 'street']) SPOTS.push({ ...d, key: d.id + '_' + a, area: [a], near: a === 'camp' ? 'battle' : 'far', side: -1 }); else SPOTS.push({ ...d, key: d.id });
       const pad = { id: d.pid, fac: d, name: d.name, desc: d.desc, cur: d.price[0], icon: d.icon, req: s => open(s, d) }; Object.defineProperty(pad, 'at', { get: () => front(d.stops ? d.id + '_camp' : d.id), enumerable: true }); Object.defineProperty(pad, 'cost', { get: () => cost0(d), enumerable: true }); PADS.push(pad); padById[pad.id] = pad;
-      if (d.up) { const u = { tab: 10, icon: d.icon, req: s => !!s.pads[d.pid], fac: d, name: d.name, ...d.up, id: 'f' + d.id, cur: d.up.cur || d.price[0] }; if (!u.c) u.c = [.3, 3]; Object.defineProperty(u, 'base', { get: () => Math.ceil(cost0(d) * (d.up.k || .3)) }); d.u = u; UPS.push(u); upById[u.id] = u; if (d.gain) GAIN[u.id] = d.gain; }
+      if (d.up) { const u = { tab: 10, icon: d.icon, req: s => !!s.pads[d.pid], fac: d, name: d.name, ...d.up, id: 'f' + d.id, cur: d.up.cur || d.price[0] }; if (!u.c) u.c = [.3, 3]; Object.defineProperty(u, 'base', { get: () => Math.ceil(unCost(cost0(d) * (d.up.k || .3), u.cur)) }); d.u = u; UPS.push(u); upById[u.id] = u; if (d.gain) GAIN[u.id] = d.gain; }
     } TABS[10] = '設施'; SPOTS.sort((a, b) => (a.pri || 5) - (b.pri || 5));
   };
   return { boneOk, boneUse, by, add, bind, st0, built, round2, rateOf, at, loc, front, check, doors, cells, relayout, ready, areaBox, open, get cur() { return cur; }, get pos() { return pos; }, TA };
@@ -77,7 +77,7 @@ const FACS = [], FAC = (() => {
   const P = Sim.prototype, wrap = (k, f) => { const o = P[k]; P[k] = function (...a) { return f.call(this, o, ...a); }; };
   wrap('load', function (o, s) { FAC.bind(this); this.F = { near: null, open: null, ride: null, t: 0 }; o.call(this, s); this.s.fac = { ...FAC.st0(), ...(this.s.fac || {}) }; this.s.fac.c = { ...this.s.fac.c }; this._fk = null; FAC.check(); for (const d of FACS) if (d.init) d.init(this, this.F); this.recalc(); });
   wrap('recalc', function (o) { FAC.bind(this); o.call(this); if (this.s.fac) for (const d of FACS) if (d.stat && FAC.built(this, d.id)) d.stat(this, this.st, this.st['f' + d.id]); });
-  wrap('padList', function (o) { FAC.bind(this); const c = this.s.fac && this.s.fac.c; if (c) for (const d of FACS) if (!c[d.id] && !FAC.built(this, d.id) && FAC.open(this.s, d)) c[d.id] = FAC.round2(Math.max(d.price[1], FAC.rateOf(this, d.price[0]) * d.price[2])); return o.call(this); });
+  wrap('padList', function (o) { FAC.bind(this); const c = this.s.fac && this.s.fac.c; if (c) for (const d of FACS) if (!c[d.id] && !FAC.built(this, d.id) && FAC.open(this.s, d)) c[d.id] = FAC.round2(Math.max(ecoCost(d.price[1], d.price[0]), FAC.rateOf(this, d.price[0]) * d.price[2])); return o.call(this); });
   wrap('finishPad', function (o, p) { o.call(this, p); if (p.fac) { this.s.seen[p.id] = 1; this._fk = null; this.recalc(); if (p.fac.built) p.fac.built(this, this.F); } });
   wrap('cols', function (o) { const b = o.call(this); let n = ''; for (const d of FACS) if (this.s.pads[d.pid]) n += d.id; if (this._fb === b && this._fk === n && this._fk !== null) return this._fc; this._fb = b; this._fk = n; const L = b.slice(); for (const d of FACS) if (this.s.pads[d.pid]) for (const k of d.stops ? FAC_CAR.stops(this).map(q => q.key) : [d.id]) { const p = FAC.at(k); if (p) for (const c of d.cols) L.push([...FAC.loc(p, c[0], c[1]), c[2]]); } return this._fc = L; });
   wrap('tally', function (o, e, d) { o.call(this, e, d); if (this.F && this.s.fac) for (const f of FACS) if (f.on && this.s.pads[f.pid]) f.on(this, this.F, e, d); });
