@@ -120,7 +120,7 @@ const BUTL = (() => {
   const waits = S => {
     const s = S.s, o = [], go = (f) => H => { H.modal = null; f(H); };
     const pk = S.weps().filter(w => S.wantPick(w.id)), me = pk.find(w => w === S.wep()) || pk[0]; if (me) o.push({ icon: me.icon, t: pk.length > 1 ? pk.length + ' 把武器可以選一條路了' : me.name + '可以選一條路了', d: pk.length > 1 ? me.name + '、' + pk.filter(w => w !== me).slice(0, 2).map(w => w.name).join('、') + (pk.length > 3 ? '…' : '') + '，選完可以換' : '選完可以隨時換', b: '去選', go: go(H => { H.panel = null; H.openWep(me.id); }) });
-    if (s.pick && s.offer) o.push({ icon: 'star', t: '升階獎勵還沒選', d: '三選一，永久有效', b: '去選', go: go(H => { H.modal = { k: 'quest' }; }) });
+    if (s.pick && s.offer) o.push({ icon: 'star', t: '升階獎勵還沒選', d: '三選一，永久有效', b: '去選', go: go(H => { H.openBoon(); }) });
     if (S.boneGain()) o.push({ icon: 'camp', t: '可以搬營地了', d: '要不要搬由你決定', b: '去看', go: go(H => { H.panel = null; H.open(4); }) });
     if (s.bone > 0 && PERKS.some(u => !(u.max && S.plv(u.id) >= u.max) && S.pcost(u) <= s.bone)) o.push({ icon: 'bone', t: '獸骨夠買永久升級了', d: '獸骨管家不會動', b: '去看', go: go(H => { H.panel = null; H.open(4); }) });
     if (typeof FAC !== 'undefined' && s.pads.f_port !== undefined && FAC.by.port && s.fac && !s.fac.ship && !s.fac.last && FAC.built(S, 'port')) o.push({ icon: 'f_port', t: '船塢的船還沒出海', d: '派過一次，之後管家會照著派', b: '帶我去', go: go(H => { H.panel = null; S.guide = { at: FAC.front('port'), txt: '去船塢派船', t: S.time + 60 }; }) });

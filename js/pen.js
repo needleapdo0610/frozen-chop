@@ -11,7 +11,7 @@ const PEN = {
   pal(name, c) { let i = this.nm[name]; if (i === undefined) { if (this.np > 15) return 0; i = this.nm[name] = this.np++; } if (c) c.forEach((q, k) => { const v = typeof q === 'number' ? this.hex(q) : q; this.P.set(v, (i * 3 + k) * 4); }); return i; },
   L: [0, 1, 2, 3, 4].map(() => ({ a: new Float32Array(14 * 4 * 256), n: 0 })),
   /* 一個四邊形：p=四個角（12 個數），uv=四組 */
-  /* 營地的地面有高有低，跟模型一樣要墊高 */ y(x, z) { return typeof Lay !== 'undefined' && Lay.y ? Lay.y(x, z) : 0; }, B: 0, cb: 0, h1: null, gk: 1,
+  /* 營地的地面有高有低，跟模型一樣要墊高 */ hold: null, y(x, z) { return this.hold !== null ? this.hold : typeof Lay !== 'undefined' && Lay.y ? Lay.y(x, z) : 0; }, B: 0, cb: 0, h1: null, gk: 1,
   quad(l, p, u, kind, seed, life, pal, a = 1, add = 0, bias = 0, x0 = 0, x1 = 0) {
     if (this.n >= this.MAXQ || a <= .004) return; this.n++; const Q = this.L[l], F = this.F, h1 = this.h1; if (l > 2) bias += this.cb; else if (!l) { a *= this.gk; if (a <= .004) { this.n--; return; } } if ((Q.n + 1) * 4 * F > Q.a.length) { const o = Q.a; Q.a = new Float32Array(o.length * 2); Q.a.set(o); }
     let o = Q.n++ * 4 * F; const A = Q.a; for (let i = 0; i < 4; i++) { A[o] = p[i * 3]; A[o + 1] = p[i * 3 + 1] + (h1 !== null ? h1 : this.y(p[i * 3], p[i * 3 + 2])); A[o + 2] = p[i * 3 + 2]; A[o + 3] = u[i * 2]; A[o + 4] = u[i * 2 + 1]; A[o + 5] = kind; A[o + 6] = seed; A[o + 7] = life; A[o + 8] = pal; A[o + 9] = a; A[o + 10] = add; A[o + 11] = bias; A[o + 12] = x0; A[o + 13] = x1; o += F; }
@@ -98,8 +98,10 @@ PEN.VS = VS_INK; PEN.FS = FS_INK;
   /* 收集這一格要畫的，回傳連在一起的一包 */
   PEN.pack = () => { const F = PEN.F * 4; let n = 0; for (const q of PEN.L) n += q.n; if (!PEN.buf || PEN.buf.length < n * F) PEN.buf = new Float32Array(Math.max(256, n * 2) * F); let o = 0; for (const q of PEN.L) { if (q.n) PEN.buf.set(q.a.subarray(0, q.n * F), o * F); o += q.n; } return n; };
   PEN.clear = () => { for (const q of PEN.L) q.n = 0; PEN.n = 0; };
+  /* 著色器和索引先做好，第一次出招才不會頓 */
+  PEN.ready = G => { const gl = G.gl; if (G.pI) return true; try { G.pI = G.prog(VS_INK, FS_INK, ['a0', 'a1', 'a2', 'a3']); } catch (e) { console.warn('pen.js：這支手機畫不出筆刷特效', e); PEN.on = false; PEN.bad = 1; return false; } G.kb = gl.createBuffer(); G.kx = gl.createBuffer(); const ix = new Uint16Array(PEN.MAXQ * 6); for (let i = 0; i < PEN.MAXQ; i++) ix.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.kx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);  return true; };
   PEN.paint = G => {
-    const n = PEN.pack(); PEN.st.q = n; if (!n) return; const gl = G.gl, F = PEN.F * 4; if (!G.pI) { try { G.pI = G.prog(VS_INK, FS_INK, ['a0', 'a1', 'a2', 'a3']); } catch (e) { console.warn('pen.js：這支手機畫不出筆刷特效', e); PEN.on = false; PEN.bad = 1; return; } G.kb = gl.createBuffer(); G.kx = gl.createBuffer(); const ix = new Uint16Array(PEN.MAXQ * 6); for (let i = 0; i < PEN.MAXQ; i++) ix.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.kx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); }
+    const n = PEN.pack(); PEN.st.q = n; if (!n) return; const gl = G.gl, F = PEN.F * 4; if (!PEN.ready(G)) return;
     const u = G.pI.u; if (G.vx) G.vx.bindVertexArrayOES(null); gl.useProgram(G.pI.p); G.attrs(4); gl.uniformMatrix4fv(u.uVP, false, G.VP); gl.uniform3fv(u.uE, G.eye); gl.uniform4fv(u.uPal, PEN.P); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.bindBuffer(gl.ARRAY_BUFFER, G.kb); gl.bufferData(gl.ARRAY_BUFFER, PEN.buf.subarray(0, n * F), gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.vertexAttribPointer(i, i < 3 ? 4 : 2, gl.FLOAT, false, PEN.F * 4, i * 16); G.inst.vertexAttribDivisorANGLE(i, 0); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.kx); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); G.stats.calls++;
   };

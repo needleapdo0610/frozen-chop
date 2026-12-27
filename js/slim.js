@@ -69,7 +69,7 @@ const SLIM = (() => {
   const pillText = (H, c, w, tx, o = {}) => { H.font(c, 14, 900); const mx = low(H.h) ? bar(H, w) : w - 24, W = Math.min(mx, c.measureText(tx).width + (o.icon ? 44 : 24)), x = (w - W) / 2, y = slotY(H), h = 28; c.fillStyle = o.col || 'rgba(53,47,99,.72)'; rr(c, x, y, W, h, 14); c.fill(); if (o.col) { c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); } if (o.icon) H.I(c, o.icon, x + 16, y + 14, 22); H.fit(c, tx, x + (o.icon ? 30 : 12), y + 14.5, 14, o.tc || '#fff', 'left', 900, W - (o.icon ? 40 : 24)); H.gR = [x, y, W, h]; if (o.fn) H.hit(x - 4, y - 8, W + 8, 44, o.fn, { id: o.id }); };
   const notice = (H, c, w, h) => {
     const S = H.sim, g = H.view.goal, u = ui(H); H.gR = null; if (H.modal || H.panel || H.quiet && !yard(S)) return; const ft = boss(H); if (H.toasts.length && !H.quiet || H.title || H.pcB || pond(H) || wild(S) && S.wld.hold) return;
-    const pick = S.s.pick && S.s.offer && S.s.offer.length; if (!pick) u.bo = 0; if (pick && !u.bo && !(S.b.info.boss && S.b.st !== 'dead') && !wild(S) && !H.quiet) { pillText(H, c, w, '升階了，點這裡選獎勵', { icon: 'star', col: SUN, tc: INK, id: 'bnO', fn: () => { u.bo = 1; H.bnT = undefined; H.bnK = null; H.act('open'); } }); return; } if (u.bo) return;
+    const pick = S.s.pick && S.s.offer && S.s.offer.length; if (pick && !yard(S) /* 練習場的上面放滿了，從選單的「任務」選 */) { pillText(H, c, w, '升階了，點我選獎勵', { icon: 'star', col: SUN, tc: INK, id: 'bnO', fn: () => H.openBoon() }); return; }
     if (typeof ELEM !== 'undefined' && ELEM.tip) { const n = H.hits.length; u.tip = 1; try { ELEM.tip(H, c, w, h); } finally { u.tip = 0; } if (H.hits.length > n) { const x = H.hits.find(q => q.id === 'elno'); if (x) { x.y -= 1; x.w = x.h = 48; } return; } } const K = S.K; if (u.kn > 0 && K && K.st === 'up' && !K.near && S.s.pads.forest && S.tkGo && !ft && !yard(S)) { u.ks = u.ks || H.t; if (H.t - u.ks > 6) u.kn = 0; pillText(H, c, w, '樹王回來了，點這裡帶路', { icon: 'tking', id: 'tkb', fn: () => { u.kn = 0; S.tkGo(); H.act('tap'); H.toast('跟著箭頭走，樹王就在林場', 'tking'); } }); return; } if (g && g.txt && !ft && !yard(S)) pillText(H, c, w, g.txt);
   };
 
@@ -77,7 +77,7 @@ const SLIM = (() => {
   wrap('top', function (o, c, w, h) { const S = this.sim, K = S.K, u = ui(this); u.in = 1; if (K !== undefined) S.K = null; try { o.call(this, c, w, h); } finally { if (K !== undefined) S.K = K; u.in = 0; } this.tkR = null; if (this.modal || this.panel !== null) { if (!wild(S)) status(this, c, w); return; } if (wild(S)) return; status(this, c, w); if (typeof MM !== 'undefined' && !boss(this) && !yard(S)) MM.draw(this, c, w, this.h); else if (typeof MM !== 'undefined') MM.R = null;  });
   wrap('bottom', function (o, c, w, h) { this.dmR = null; column(this, c, w, h); });
   wrap('drawFeed', function (o, c, h) { this.fdR = null; if (this.modal) return; if (this.facCard) this.facCard(c, this.w, h); if (this.dmyCard) this.dmyCard(c, this.w, h); notice(this, c, this.w, h); });
-  wrap('drawBoon', function (o, ...a) { if (ui(this).bo && !(this.sim.b.info.boss && this.sim.b.st !== 'dead')) o.apply(this, a); });
+  wrap('drawBoon', function () { }); /* 手機上一律是那一行字，點了開視窗選 */
   wrap('newsSpot', function (o, w, h, tw) { const u = ui(this), W = u.tip ? tw : Math.min(low(h) ? bar(this, w) : w - 24, tw * .87); return { x: (w - W) / 2, y: slotY(this), W, H: 30, sm: 1 }; });
   wrap('feed', function (o, d) { if (d.me) { this.toast(d.name, d.icon); return; } const u = ui(this); u.n = this.t - u.nt < 1.6 ? u.n + 1 : 1; u.nt = this.t; });
   /* 大標題和「新玩法」的大牌子：手機上縮成上面一塊，不擋中間 */

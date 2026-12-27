@@ -85,8 +85,8 @@ class Sim {
   campOffer() { const c = this.s.camp, o = []; for (let i = 0; o.length < 3; i++) { const k = 1 + (c * 3 + i * 5) % 8; if (k !== this.s.trait && !o.includes(k)) o.push(k); } return o; }
   /* 這種素材現在能用在哪：升級、踏板、工程，便宜的排前面 */
   uses(cur) {
-    if (cur === 'bone') return PERKS.filter(u => !(u.max && this.plv(u.id) >= u.max)).map(u => ({ icon: u.icon, t: u.eff, c: this.pcost(u), buy: () => this.buyPerk(u) })).sort((a, b) => a.c - b.c).slice(0, 5);
-    const U = UPS.filter(u => (u.cur || 'meat') === cur && this.canUp(u)).map(u => ({ icon: u.icon, t: u.eff, c: this.cost(u), buy: () => this.buy(u) })).sort((a, b) => a.c - b.c), D = this.padList().filter(d => (d.cur || 'meat') === cur).map(d => ({ icon: d.icon, t: d.name, c: d.cost - (this.s.paid[d.id] || 0), pad: d.id })).sort((a, b) => a.c - b.c), W = this.s.pads.street ? WORKS.filter(w => w.base[cur]).map(w => { const q = this.wneed(w).find(k => k.c === cur); return { icon: w.icon, t: w.name + '：' + w.eff, c: q.n - q.a, work: w }; }).filter(q => q.c > 0).sort((a, b) => a.c - b.c) : [];
+    if (cur === 'bone') return PERKS.filter(u => !(u.max && this.plv(u.id) >= u.max)).map(u => ({ k: u.id, pk: u, icon: u.icon, t: u.eff, c: this.pcost(u), buy: () => this.buyPerk(u) }));
+    const U = UPS.filter(u => (u.cur || 'meat') === cur && this.canUp(u)).map(u => ({ k: u.id, u, icon: u.icon, t: u.eff, c: this.cost(u), buy: () => this.buy(u) })).sort((a, b) => a.c - b.c), D = this.padList().filter(d => (d.cur || 'meat') === cur).map(d => ({ icon: d.icon, t: d.name, c: d.cost - (this.s.paid[d.id] || 0), pad: d.id, k: 'p:' + d.id })).sort((a, b) => a.c - b.c), W = this.s.pads.street ? WORKS.filter(w => w.base[cur]).map(w => { const q = this.wneed(w).find(k => k.c === cur); return { icon: w.icon, t: w.name + '：' + w.eff, c: q.n - q.a, work: w, k: 'w:' + w.id }; }).filter(q => q.c > 0).sort((a, b) => a.c - b.c) : [];
     const o = [...(this.s.pads.stall ? U.slice(0, 2) : []), ...(cur === 'coin' ? U.filter((u, i) => i > 1 && /：/.test(u.t)).slice(0, 1) : []), ...D.slice(0, 2), ...W.slice(0, 1)]; for (const q of [...U.slice(2), ...D.slice(2)]) if (o.length < 5 && !o.includes(q)) o.push(q); return o.sort((a, b) => a.c - b.c);
   }
   /* 銀魚幣能買的東西，一類一列：最便宜的那項、多少錢、去哪裡買 */
@@ -134,6 +134,8 @@ class Sim {
   shopTo(i) { return this.stepTo({ base: SHOPS[i].ex, c: SHOPC, cur: 'coin' }, this.s.shop[i].l); }
   fairPrice(sec, min = 0, cur = 'coin') { const v = Math.max(min, sec * (this.s.rate[{ coin: 'c', meat: 'm', wood: 'w' }[cur]] || 0)), e = Math.pow(10, Math.max(0, Math.floor(Math.log10(v || 1)) - 1)); return Math.ceil(v / e) * e; } // 照收入訂價（寶箱、冰塊）：sec 是幾秒的收入，取兩位有效數字
   buyPerk(u) { const c = this.pcost(u); if (this.s.bone < c || (u.max && this.plv(u.id) >= u.max)) return false; this.s.bone -= c; this.s.perk[u.id] = this.plv(u.id) + 1; this.recalc(); this.ev('up', u); return true; }
+  /* 一次買好幾級獸骨升級：一級一級算錢，不夠或滿級就停；數值最後才重算一次 */
+  buyPerks(u, n) { const s = this.s, l0 = this.plv(u.id); let l = l0; for (; l < l0 + n && !(u.max && l >= u.max); l++) { const c = Math.ceil(rawCost(u, l)); if (s.bone < c) break; s.bone -= c; } if (l === l0) return 0; s.perk[u.id] = l; this.recalc(); this.ev('up', u); return l - l0; }
   gainM(v) { this.s.earned = Math.min(1e300, this.s.earned + v); this.inM += v; } gainW(v) { this.inW += v; } gift(v) { this.s.coin = Math.min(1e300, this.s.coin + v); } /* 禮物不算進每秒收入，不然照收入算的獎勵會自己滾大 */ gainC(v) { this.s.coin = Math.min(1e300, this.s.coin + v); this.inC += v; }
   /* ---- 踏板 ---- */
   /* 踏板（火鍋、火把柱、菜單、擴店）沒有「一次買幾級」，所以一次升一段：10 級前一次 1 級，之後挑整數停（12、20、25、50…），大約是一分半的收入買得起、最多多兩成五 */

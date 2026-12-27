@@ -35,9 +35,10 @@ const CR = (() => {
 
   /* ---- 位置 ---- 都從 MAP 現算，避開建築、踏板 */
   const pads = S => { const o = [POT.at, TOTEM.at, MENUP.at]; for (const p of PADS) if (!S.s.pads[p.id]) o.push(p.at); return o; };
+  const NR = {}, near = R => { if (NR[R]) return NR[R]; const o = []; for (let i = -R; i <= R; i += .4) for (let j = -R; j <= R; j += .4) o.push([i, j, i * i + j * j]); return NR[R] = o.sort((a, b) => a[2] - b[2]); }; /* 由近到遠找，第一個空位就是最近的，不用整片找完 */
   const free = (S, x, z, r, reg, used, R = 6) => { // 離 (x,z) 最近的空位
     const C = S.cols(), P = pads(S), P0 = S.s.pads, A = MAP.auto ? Object.values(MAP.auto) : []; let best = null, bs = 1e9;
-    for (let i = -R; i <= R; i += .4) for (let j = -R; j <= R; j += .4) { const q = i * i + j * j; if (q >= bs) continue; const a = x + i, b = z + j; if (S.region(a, b) !== reg) continue; if (L() && Lay.dist(a, b, P0) > -r - .25) continue;
+    for (const [i, j, q] of near(R)) { if (q >= bs) break; const a = x + i, b = z + j; if (S.region(a, b) !== reg) continue; if (L() && Lay.dist(a, b, P0) > -r - .25) continue;
       if (C.some(c => D(a, b, c[0], c[1]) < c[2] + r) || P.some(p => Math.abs(a - p[0]) < 1.2 + r && Math.abs(b - p[1]) < 1.2 + r) || A.some(c => D(a, b, c[0], c[1]) < 1.2 + r) || used.some(c => D(a, b, c[0], c[1]) < c[2] + r)) continue; bs = q; best = [a, b]; }
     return best;
   };
