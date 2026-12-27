@@ -154,7 +154,14 @@ class Gfx {
     this.VP = new Float32Array(16); this.LP = new Float32Array(16); this.eye = [0, 0, 0]; this.R = [1, 0, 0]; this.U = [0, 1, 0];
     this.env = { L: [-.45, .82, .36], sun: [.6, .55, .45], amb: [.4, .42, .6], sky: [.6, .62, .75], fog: [.8, .85, 1], fogP: [-24, .07, 15, .12] };
     this.pl = new Float32Array(20); this.pc = new Float32Array(15); this.stats = { calls: 0, inst: 0 };
+    this.hook = null;
+    /* 要暫時改畫法（巨獸皇冠、打擊震動、武器縮放……）就串在 hook 上，不再每幀換掉、刪掉 draw：draw 一直留在原型上，營地起伏、會動的造型這些包在原型上的也照樣接得到 */
+    Object.defineProperty(this, 'draw', { value: Gfx.pass, writable: true, configurable: true });
   }
+  static pass(m, x, r, g, b, glow) { const h = this.hook; return h ? h.fn(h, this, m, x, r, g, b, glow) : Gfx.prototype.draw.call(this, m, x, r, g, b, glow); }
+  /* 接一個 hook，回傳原本的那個；畫完把 G.hook 設回原本的那個，巢狀幾層都不會互相蓋掉 */
+  static hook(g, fn, a, b, c, d, e) { const h = { fn, prev: g.hook, a, b, c, d, e }; g.hook = h; return h.prev; }
+  static next(h, g, m, x, r, gg, b, gl) { const p = h.prev; return p ? p.fn(p, g, m, x, r, gg, b, gl) : Gfx.prototype.draw.call(g, m, x, r, gg, b, gl); }
   prog(v, f, at) {
     const gl = this.gl, p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
@@ -2103,7 +2110,8 @@ class View {
   /* 畫巨獸，順便記下皇冠在哪：鏡頭用它把整隻留在血條下面 */
   /* 跑起來時腳邊揚起雪 */
   dust(p) { if ((p.dash || 0) > .9 && R() < .35) this.part({ x: p.x - p.vx * .03 + (R() - .5) * .4, y: .15, z: p.z - p.vz * .03 + (R() - .5) * .4, vx: -p.vx * .08, vy: .8 + R(), vz: -p.vz * .08, k: 10, s: .22 + R() * .2, c: [1, 1, 1], a: .6, life: .35 + R() * .2, grow: .9, g: 0 }); }
-  drawTop(vis) { const G = this.g, b = this.sim.b, od = G.draw; let y = 0, z = MAP.beast[1]; if (!b.info.boss) { this.bTop = null; return this.drawBeast(vis); } G.draw = function (m, X, ...a) { if (m === this._crown) { const q = X.pt(0, .9, 0); if (q[1] > y) { y = q[1]; z = q[2]; } } return od.call(this, m, X, ...a); }; G._crown = this.M.crown; try { this.drawBeast(vis); } finally { delete G.draw; } this.bTop = b.st === 'on' || b.st === 'enter' && b.t > 1 ? [y || 5 * b.size, z] : null; }
+  static crownHook(h, g, m, X, r, gr, b, gl) { if (m === g._crown) { const q = X.pt(0, .9, 0); if (q[1] > h.a) { h.a = q[1]; h.b = q[2]; } } return Gfx.next(h, g, m, X, r, gr, b, gl); }
+  drawTop(vis) { const G = this.g, b = this.sim.b, od = G.hook; let y = 0, z = MAP.beast[1]; if (!b.info.boss) { this.bTop = null; return this.drawBeast(vis); } G._crown = this.M.crown; Gfx.hook(G, View.crownHook, y, z); try { this.drawBeast(vis); } finally { y = G.hook.a; z = G.hook.b; G.hook = od; } this.bTop = b.st === 'on' || b.st === 'enter' && b.t > 1 ? [y || 5 * b.size, z] : null; }
   render(w, h) {
     const G = this.g, M = this.M, X = this.x, S = this.sim, s = S.s, P = s.pads, p = S.p, t = this.t, c = this.cam, E = this.env, asp = this.asp = w / h, D = Math.max(5.7 / (.2867 * asp), 31) * c.d * this.zoom; const one = [1, 1, 1];
     const sx = c.shake ? Math.sin(t * 71) * c.shake * .22 : 0, sy = c.shake ? Math.cos(t * 83) * c.shake * .22 : 0, kx = this.kick.x, kz = this.kick.z; const dMod = D;
@@ -5051,8 +5059,12 @@ ARM.add({
   },
   snd(s, d) { if (d.k === 'smash') { s.tone(140, 38, .26, .85); s.noise(3400, 900, .14, .5, .8); [1900, 2500].forEach((f, i) => s.tone(f, f * .8, .1, .06, 'triangle', .02 + i * .03)); } else if (d.k === 'slap' || d.k === 'flop') { s.noise(1500, 420, .07, .6, .7); s.tone(420, 190, .07, .3, 'triangle'); if (d.sup) s.tone(110, 40, .25, .6); } else if (d.k === 'thaw') [900, 700, 520].forEach((f, i) => s.tone(f, f * .7, .09, .14, 'sine', i * .06)); else [1200, 1700, 2300].forEach((f, i) => s.tone(f, f, .1, .1, 'triangle', i * .04)); },
 });
+/* 畫巨獸時暫時改位置或大小：大釣竿大招往上抬、大錘大招壓扁 */
+ARM.liftHook = (h, g, m, X, r, gg, b, gl) => { const k = X.m[7]; X.m[7] += h.a; try { return Gfx.next(h, g, m, X, r, gg, b, gl); } finally { X.m[7] = k; } };
+const SQ = new Float32Array(12);
+ARM.squashHook = (h, g, m, X, r, gg, b, gl) => { const M = X.m, k = SQ, w = h.a, s = h.b, B = MAP.beast; k.set(M); for (let i = 0; i < 4; i++) { M[i] *= w; M[i + 4] *= s; M[i + 8] *= w; } M[3] += B[0] * (1 - w); M[11] += B[1] * (1 - w); try { return Gfx.next(h, g, m, X, r, gg, b, gl); } finally { for (let i = 0; i < k.length; i++) M[i] = k[i]; } };
 if (typeof View !== 'undefined') { const o = View.prototype.render; View.prototype.render = function (...a) { const f = ARM.by.fish; f.vm = this.M; f.vt = this.sim.wtier('fish'); return o.apply(this, a); }; /* 大釣竿的大招：把巨獸整隻往上抬 */
-  const d = View.prototype.drawTop; if (d) View.prototype.drawTop = function (...a) { const A = this.sim.A, l = A && A.id === 'rod' && !A.dm ? A.lift : 0; if (!(l > .01)) return d.apply(this, a); const G = this.g, own = Object.prototype.hasOwnProperty.call(G, 'draw'), g0 = G.draw, y = l * 3; G.draw = function (m, X, ...q) { const k = X.m[7]; X.m[7] += y; try { return g0.call(this, m, X, ...q); } finally { X.m[7] = k; } }; try { return d.apply(this, a); } finally { if (own) G.draw = g0; else delete G.draw; } }; }
+  const d = View.prototype.drawTop; if (d) View.prototype.drawTop = function (...a) { const A = this.sim.A, l = A && A.id === 'rod' && !A.dm ? A.lift : 0; if (!(l > .01)) return d.apply(this, a); const G = this.g, g0 = G.hook, y = l * 3; Gfx.hook(G, ARM.liftHook, y); try { return d.apply(this, a); } finally { G.hook = g0; } }; }
 /* ================= 第二輪六把：平底鍋、疊肉大棒、年糕炸彈、冰刀鞋、漩渦湯鍋、雷雲風箏 ================= */
 {
   const C = hex, W1 = [1, 1, 1], wood = C(0xb0764a), woodL = C(0xd29a63), iron = C(0x5d6480), ironL = C(0x8b94b4), gold = C(0xffc94d), red = C(0xe2574c), teal = C(0x2fb8a6), coral = C(0xff6b57), cream = C(0xfff3dc), dark = C(0x2a2740), ice = C(0x9fe6ff), purp = C(0x7a5cff);
@@ -5444,8 +5456,8 @@ if (typeof Hud !== 'undefined') {
   wrap(P, 'load', function (o, ...a) { this.U2 = null; this.flatT = 0; return o.apply(this, a); });
   wrap(P, 'migrate', function (o, ...a) { const k = this.s.ult, r = o.apply(this, a); if (r && k) this.s.ult = k; return r; });
   if (typeof View !== 'undefined' && View.prototype.drawTop) wrap(View.prototype, 'drawTop', function (o, ...a) {
-    const u = this.sim.U2, s = u && u.id === 'u_hammer' && u.k === 'b' && !(this.sim.D && this.sim.D.on) ? u.sq : 1; if (Math.abs(s - 1) < .01) return o.apply(this, a); const G = this.g, own = Object.prototype.hasOwnProperty.call(G, 'draw'), g0 = G.draw, B = MAP.beast, w = 1 + (1 - s) * .42;
-    G.draw = function (m, X, ...q) { const M = X.m, k = TMP; k.set(M); for (let i = 0; i < 4; i++) { M[i] *= w; M[i + 4] *= s; M[i + 8] *= w; } M[3] += B[0] * (1 - w); M[11] += B[1] * (1 - w); try { return g0.call(this, m, X, ...q); } finally { for (let i = 0; i < k.length; i++) M[i] = k[i]; } }; try { return o.apply(this, a); } finally { if (own) G.draw = g0; else delete G.draw; }
+    const u = this.sim.U2, s = u && u.id === 'u_hammer' && u.k === 'b' && !(this.sim.D && this.sim.D.on) ? u.sq : 1; if (Math.abs(s - 1) < .01) return o.apply(this, a); const G = this.g, g0 = G.hook, B = MAP.beast, w = 1 + (1 - s) * .42;
+    Gfx.hook(G, ARM.squashHook, w, s); try { return o.apply(this, a); } finally { G.hook = g0; }
   });
   /* 武器畫面：兩個大招並排，點了就換 */
   if (typeof Hud !== 'undefined') wrap(Hud.prototype, 'wepCard', function (o, c, ix, iw, y) {
@@ -6319,6 +6331,7 @@ const tkM = (V, k) => V.M['tk_' + k] || (V.M['tk_' + k] = (() => { const g = new
 
 /* ================= 畫面 ================= */
 if (typeof View !== 'undefined') {
+  TK.babyHook = (h, g, m, Q, r, gg, b, gl) => { const mm = Q.m, v = mm[7]; mm[7] += h.a; Gfx.next(h, g, m, Q, r, gg, b, gl); mm[7] = v; };
   const P = View.prototype, wrap = (k, f) => { const o = P[k]; P[k] = function (...a) { return f.call(this, o, ...a); }; }, WD = [[.94, .8, .55], [.82, .6, .36], [.6, .4, .26]];
   /* 一整棵樹王。s=大小, o={ph,hp,look,sw,shake,dir,awake,fl,snow,arm,talk} */
   P.tkDraw = function (x, z, s, n, o) {
@@ -6349,7 +6362,7 @@ if (typeof View !== 'undefined') {
       /* 沒人砍的時候，腳邊一圈金光，遠遠就看得到 */
       if (!K.on && D.hp > .99) { const k = .5 + .5 * Math.sin(t * 2.6); G.dec(x, .05, z, 6.4 + k * .5, 6.4 + k * .5, 4, .07, 1, .85, .35, .55 + .3 * k, 0, .3); G.dec(x, .04, z, 7.5, 7.5, 0, 0, 1, .82, .3, .3, 0, .4); if (R() < .16) { const a = R() * 6.28; this.part({ x: x + Math.sin(a) * 2.6, y: .3, z: z + Math.cos(a) * 2.6, vy: 2.2 + R() * 1.5, k: 14, s: .2 + R() * .16, c: [1, .88, .4], add: .3, life: 1.4, rot: R() * 6, sp: 2 }); } }
     } else if (K.st === 'burst') { const k = K.t; if (k < .16) this.tkDraw(x, z, SZ, D.n - 1, { ph: 3, hp: .02, look, shake: 1.2, dir: K.dir, fl: 1.4, snow: 0, sq: -k * 4 }); else this.tkDraw(x, z, SZ, 0, { hp: 0, stump: 1 }); }
-    else { this.tkDraw(x, z, SZ, 0, { hp: 0, stump: 1 }); const k = clamp(1 - D.cd / TKC.cd, 0, 1); this.tkDraw(x, z, 0.0001, 0, { hp: 1, stump: 1 }); X.reset(); /* 樹樁上長出下一棵的小寶寶，越來越大 */ const y = .62 * .66 * SZ, d0 = G.draw; G.draw = function (m, Q, ...a) { const mm = Q.m, v = mm[7]; mm[7] += y; d0.call(this, m, Q, ...a); mm[7] = v; }; try { this.tkBaby(x, z, .1 + .27 * k, D.n); } finally { delete G.draw; } }
+    else { this.tkDraw(x, z, SZ, 0, { hp: 0, stump: 1 }); const k = clamp(1 - D.cd / TKC.cd, 0, 1); this.tkDraw(x, z, 0.0001, 0, { hp: 1, stump: 1 }); X.reset(); /* 樹樁上長出下一棵的小寶寶，越來越大 */ const y = .62 * .66 * SZ, d0 = G.hook; Gfx.hook(G, TK.babyHook, y); try { this.tkBaby(x, z, .1 + .27 * k, D.n); } finally { G.hook = d0; } }
     /* 該站的位置 */
     const c = K.crk; if (c && up) { const inn = S.tkIn(), fx = x + Math.sin(c.a) * 2.05, fz = z + Math.cos(c.a) * 2.05, k = .5 + .5 * Math.sin(t * 8), a = Math.min(1, c.t * 4) * (c.t > 7.6 ? .5 + .5 * Math.sin(t * 22) : 1); G.dec(fx, .06, fz, 1.9 + k * .2, 1.9 + k * .2, 4, .13, inn ? .5 : 1, inn ? 1 : .85, inn ? .7 : .25, a, 0, .2); G.dec(fx, .055, fz, 1.8, 1.8, 0, 0, inn ? .4 : 1, inn ? 1 : .8, inn ? .6 : .2, .55 * a, 0, .3); for (const e of [-1, 1]) { const ca = Math.cos(c.a), sa = Math.sin(c.a); G.dec(fx + ca * e * .24, .065, fz - sa * e * .24, .3, .46, 5, 0, 1, 1, .92, .9 * a, c.a + Math.PI); } const g = 1.0 + (1.6 - c.hp) * .35, h = 1.0; X.reset().move(x + Math.sin(c.a) * 1.42 * SZ * .82, h, z + Math.cos(c.a) * 1.42 * SZ * .82).ry(c.a).scale(g * (1 + k * .1)); G.draw(tkM(this, 'crk'), X, 1, 1, 1, .9); G.dec(x + Math.sin(c.a) * 1.5, h, z + Math.cos(c.a) * 1.5, 2.1, 2.1, 10, 0, 1, .8, .3, .5 + .2 * k, 0, .6); }
     if (c && up && !S.tkIn() && this.M.guide) { X.reset().move(x + Math.sin(c.a) * 2.05, 1.5 + Math.sin(t * 6) * .2, z + Math.cos(c.a) * 2.05).rx(-.5).ry(Math.sin(t * 2.4) * .6).scale(.72); G.draw(this.M.guide, X, 1, 1, 1, .55); }
@@ -7731,6 +7744,15 @@ const LOOKS = {
   /* 主角真的被房子或拱門擋住時，那家店才畫成網點半透明 */
   const veil = (S, d, st) => { const x = Math.abs(S.p.x - d.x), z = d.z - S.p.z; return (x > .95 && x < 3.3 && z > .9 && z < [0, 3.4, 4, 4.9, 4.9][st]) || (st > 2 && x < 1.9 && z > 4.5 && z < (st > 3 ? 7.4 : 6.2)) ? -.55 : 0; };
 
+/* 畫法 hook：接在 Gfx.hook 串上，h.a..h.e 放這一次要用的東西，畫完由呼叫的人把 G.hook 還原成上一層 */
+function shopHook(h, g, m, x, r, gg, b, gl) {
+  const V = h.a, M = h.b;
+  if (m === M.shopB || m === M.shopT || m === M.shopG) { const px = x.m[3], pz = x.m[11]; let i = SHOPS.findIndex(q => Math.abs(q.x - px) < .3 && Math.abs(q.z - pz) < .3); if (i >= 0) { const [st, mo] = shopStage(V, i); if (st > 1) return; if (mo) x.scale(mo.sx, mo.sy, mo.sx); const v = Gfx.next(h, g, m, x, r, gg, b, gl); if (mo) x.scale(1 / mo.sx, 1 / mo.sy, 1 / mo.sx); return v; } }
+  return Gfx.next(h, g, m, x, r, gg, b, gl);
+}
+function glowHook(h, g, m, x, r, gg, b, gl) {
+  const V = h.a, f = h.c.get(m); if (f) Gfx.next(h, g, m, x, 1, 1, 1, f); else Gfx.next(h, g, m, x, r, gg, b, gl); const e = h.b.get(m); if (e) Gfx.next(h, g, e, x, 1, 1, 1, f || .85 + .15 * Math.sin(V.t * 2.4));
+}
   /* ---- 店鋪 ---- */
   L.cur = cur;
   const shopStage = (V, i) => cur(V, 'shop' + i, L.stage(V.sim, 'shop', i));
@@ -7751,10 +7773,9 @@ const LOOKS = {
       if (!m && Math.random() < .05) V.part({ x: d.x + (Math.random() - .5) * 4.6, y: 2.4 + Math.random() * 2, z: Z - 1 + Math.random(), vy: .3, k: 14, s: .16, c: [1, .9, .5], life: .7, add: .5, rot: Math.random() * 6, sp: 3 }); }
   };
   wrap(View, 'street', function (o, vis, s, t) {
-    if (!L.on.shop) return o.call(this, vis, s, t); const G = this.g, M = this.M, d0 = G.draw, V = this, own = Object.prototype.hasOwnProperty.call(G, 'draw');
+    if (!L.on.shop) return o.call(this, vis, s, t); const G = this.g, M = this.M, V = this, od = G.hook;
     /* 原本的櫃台：第三階起換成新的，所以不畫舊的；第二階保留舊櫃台 */
-    G.draw = function (m, x, ...a) { if (m === M.shopB || m === M.shopT || m === M.shopG) { const px = x.m[3], pz = x.m[11]; let i = SHOPS.findIndex(q => Math.abs(q.x - px) < .3 && Math.abs(q.z - pz) < .3); if (i >= 0) { const [st, mo] = shopStage(V, i); if (st > 1) return; if (mo) x.scale(mo.sx, mo.sy, mo.sx); const r = d0.call(this, m, x, ...a); if (mo) x.scale(1 / mo.sx, 1 / mo.sy, 1 / mo.sx); return r; } } return d0.call(this, m, x, ...a); };
-    try { o.call(this, vis, s, t); } finally { if (own) G.draw = d0; else delete G.draw; }
+    Gfx.hook(G, shopHook, V, M); try { o.call(this, vis, s, t); } finally { G.hook = od; }
     SHOPS.forEach((d, i) => { if (s.shop[i].o && vis(d.x, d.z, 6)) drawShop(this, i, t); });
   });
 
@@ -7800,10 +7821,10 @@ const LOOKS = {
   L.hide = (V, id) => { const S = V.sim, [k] = stOf(V, id); if (id === 'store') return k > 2 ? hide(S, MAP.store, 2.1, 4.6, 1.2) : 0; if (id === 'table') return k > 1 ? hide(S, MAP.table, 2.1, 4.4, .5) : 0; if (id === 'totem') { const n = Math.min(6, S.s.totem); return n > 2 ? hide(S, MAP.totem, 1.35, n * .8 + (k > 2 ? 1.5 : .7), .8) : 0; } return 0; };
   /* 亮的那一半跟著本體畫 */
   wrap(View, 'render', function (o, w, h) {
-    L.seen(this); const back = SWAP(this), G = this.g, V = this, M = this.M, d0 = G.draw, own = Object.prototype.hasOwnProperty.call(G, 'draw'), tw = new Map(), hd = new Map(); for (const k in V._lk || {}) { const p = V._lk[k]; if (p.g && p.e && /^(store|table|dog|totH)\d/.test(k)) tw.set(p.g, p.e); }
+    L.seen(this); const back = SWAP(this), G = this.g, V = this, M = this.M, od = G.hook, tw = new Map(), hd = new Map(); for (const k in V._lk || {}) { const p = V._lk[k]; if (p.g && p.e && /^(store|table|dog|totH)\d/.test(k)) tw.set(p.g, p.e); }
     if (L.on.store) { const f = L.hide(V, 'store'); if (f) hd.set(M.store, f); } if (L.on.table) { const f = L.hide(V, 'table'); if (f) hd.set(M.table, f); } if (L.on.totem) { const f = L.hide(V, 'totem'); if (f) for (let j = 0; j < 3; j++) hd.set(M['tot' + j], f); }
-    if (tw.size || hd.size) G.draw = function (m, x, r, g, b, gl) { const f = hd.get(m); if (f) d0.call(this, m, x, 1, 1, 1, f); else d0.call(this, m, x, r, g, b, gl); const e = tw.get(m); if (e) d0.call(this, e, x, 1, 1, 1, f || .85 + .15 * Math.sin(V.t * 2.4)); };
-    try { return o.call(this, w, h); } finally { if (own) G.draw = d0; else delete G.draw; back(); if (this._lkH) { this._lkH[0].n = this._lkH[1]; this._lkH = null; } }
+    if (tw.size || hd.size) Gfx.hook(G, glowHook, V, tw, hd);
+    try { return o.call(this, w, h); } finally { G.hook = od; back(); if (this._lkH) { this._lkH[0].n = this._lkH[1]; this._lkH = null; } }
   });
 
   /* ---- 變身的那一刻 ---- */
@@ -7997,17 +8018,17 @@ const LOOKS = {
   /* 夥伴小屋裡睡的是小隻的：拖車、大砲、冰王座太佔位子，不帶進去 */
   const HOME = { seal: [0, 1, 1, 1, 1], fox: [0, 1, 1, 1, 4] };
   const o = View.prototype.drawPets; View.prototype.drawPets = function (s, t, ...rest) {
-    const G = this.g, V = this, M = this.M, X = this.x, S = V.sim, d0 = G.draw, own = Object.prototype.hasOwnProperty.call(G, 'draw'), mm = new Map(); let ok = 0, nw = 0;
+    const G = this.g, V = this, M = this.M, X = this.x, S = V.sim, od = G.hook, mm = new Map(); let ok = 0, nw = 0;
     for (const m in MD) { const id = MD[m]; if (!L.on[id] || !S.lv(PET[id])) continue; const [k, mo] = L.cur(V, id, L.stage(S, id)); if (!k && !mo) continue; mm.set(M[m], { id, k, p: k ? L.part(V, id + k, L.def[id][k]) : null, b: L.def.big[id][k], mo }); if (id === 'owl') ok = k; }
     if (ok) mm.set(M.owlW, { w: 1 });
     for (const id of IDS) { const sw = D[id].swap; if (!sw || !s.pads['f_' + id]) continue; const [k] = L.cur(V, 'f_' + id, L.stage(S, 'f_' + id)); if (k) for (const n in sw) if (sw[n][k]) mm.set(facM(V, n), { p: L.part(V, n + '_' + k, sw[n][k]), b: 1 }); }
     if (!mm.size) return o.call(this, s, t, ...rest);
-    const raw = own ? d0 : null, plain = () => { if (raw) G.draw = raw; else delete G.draw; }, hook = function (m, x, ...a) {
-      const q = mm.get(m); if (!q) return d0.call(this, m, x, ...a); plain(); try {
+    const hook = (h, g, m, x, r, gg, b, gl) => {
+      const q = mm.get(m); if (!q) return Gfx.next(h, g, m, x, r, gg, b, gl); G.hook = h.prev; try {
         if (q.w) { const lf = nw++ % 2 === 0, bk = lf ? -1 : 1, p = L.part(V, (lf ? 'owlV' : 'owlW') + ok, (lf ? L.def.owlV : L.def.owlW)[ok]); put(V, p); if (ok === 4) { x.push().ry(.5 * bk).move(.1, -.12, -.25 * bk).scale(.72); put(V, p); x.pop(); } return; }
-        const hm = V._lkK && HOME[q.id], p = hm ? hm[q.k] ? L.part(V, q.id + hm[q.k], L.def[q.id][hm[q.k]]) : null : q.p, mo = V._lkK ? null : q.mo; x.push().scale(q.b * (mo ? mo.sx : 1), q.b * (mo ? mo.sy : 1), q.b * (mo ? mo.sx : 1)); if (p) put(V, p); else d0.call(this, m, x, ...a); x.pop();
-      } finally { G.draw = hook; } };
-    G.draw = hook; try { o.call(this, s, t, ...rest); } finally { plain(); }
+        const hm = V._lkK && HOME[q.id], p = hm ? hm[q.k] ? L.part(V, q.id + hm[q.k], L.def[q.id][hm[q.k]]) : null : q.p, mo = V._lkK ? null : q.mo; x.push().scale(q.b * (mo ? mo.sx : 1), q.b * (mo ? mo.sy : 1), q.b * (mo ? mo.sx : 1)); if (p) put(V, p); else Gfx.next(h, g, m, x, r, gg, b, gl); x.pop();
+      } finally { G.hook = h; } };
+    Gfx.hook(G, hook); try { o.call(this, s, t, ...rest); } finally { G.hook = od; }
     const q = S.pets.seal, z = mm.get(M.petSeal); if (q && z && z.k === 4) for (let i = 0; i < 5; i++) { const a = t * 1.1 + i * 1.257; X.reset().move(q.x + Math.sin(a) * 1.9, 1.5 + Math.sin(t * 2 + i) * .15, q.z + Math.cos(a) * 1.9); G.draw(L.part(V, 'sealO', L.def.sealO).g, X, ...[[.5, .95, .9], [.75, .62, 1], [1, .65, .85]][i % 3], .6); }
   };
   /* 設施：原本的照畫，多的蓋在後面和上面。主角走到後面時，多的那部分變網點半透明 */
@@ -9249,11 +9270,13 @@ if (typeof View !== 'undefined') {
       default: if (id === 'uq' && typeof ARM !== 'undefined' && ARM.fall) ARM.fall(V, d.far.w, x, z, c);
     }
   };
+  /* 武器外觀的裝飾：本體畫下去之後，再把裝飾畫在同一個位置 */
+  CHEST.ornHook = (h, g, w, X, r, gg, b, gl) => { Gfx.next(h, g, w, X, r, gg, b, gl); if (w === h.d) CHEST.orn(h.a, h.b, h.c, X, h.a.t); };
   const vw = (k, f) => CHEST.wrap(View, k, f);
   vw('drawPets', function (o, a) { o.apply(this, a); CHEST.draw(this, a[1]); CHEST.flies(this, a[1]); });
   vw('peng', function (o, a) {
-    const q = a[4]; if (!q || !q.coat || !q.mesh || !CHEST.open(this.sim)) return o.apply(this, a); const m = CHEST.cur(this.sim); if (!m) return o.apply(this, a); const G = this.g, id = this.sim.wep().id, dr = G.draw, me = this; CHEST.aura(this, m.r, a[0], a[2], this.t);
-    G.draw = function (w, X, ...r) { dr.call(G, w, X, ...r); if (w === q.mesh[1]) CHEST.orn(me, id, m.r, X, me.t); }; try { o.apply(this, a); } finally { delete G.draw; }
+    const q = a[4]; if (!q || !q.coat || !q.mesh || !CHEST.open(this.sim)) return o.apply(this, a); const m = CHEST.cur(this.sim); if (!m) return o.apply(this, a); const G = this.g, id = this.sim.wep().id, dr = G.hook, me = this; CHEST.aura(this, m.r, a[0], a[2], this.t);
+    Gfx.hook(G, CHEST.ornHook, me, id, m.r, q.mesh[1]); try { o.apply(this, a); } finally { G.hook = dr; }
     if (m.fx.ghost && this.sim.p.near) { const [x, y, z, rot] = a, s = Math.sin(rot + 1.9), c = Math.cos(rot + 1.9); o.call(this, x + s * 1.05, y, z + c * 1.05, rot, { ...q, coat: false, scarf: null, tint: [.45, .8, 1], flash: .55 + .15 * Math.sin(this.t * 9), s: q.s * .9, ph: 3, walk: 0, mv: 0 }); }
   });
   vw('on', function (o, a) {
@@ -12623,6 +12646,7 @@ if (typeof Game !== 'undefined') WLK.wrap(Game, 'on', function (o, a) {
    五段：1 一般、2 爆擊、3 收尾招、4 收尾招＋爆擊、大招收招、破冰甲、5 打倒。
    定格只停「武器和巨獸」，腳步、鏡頭、紅圈、按鈕都照常走，所以不會覺得卡。 */
 'use strict';
+/* 巨獸被打飛的高度和表情：畫巨獸時把每一塊往上抬 hv，順便記下眼皮在哪 */
 const IMP = {
   // stop 定格秒數, shake 鏡頭, push 巨獸被推多遠, star 爆開的圖形, bits 肉塊, hop 巨獸離地, face 表情幾秒, zoom 鏡頭往前頂, num 數字放大
   LV: [null,
@@ -12637,6 +12661,7 @@ const IMP = {
   MAX: 84, calm: false, on: true,
 };
 try { IMP.calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+IMP.hopHook = (h, g, m, X, r, gg, b, gl) => { const y = X.m[7]; X.m[7] = y + h.a; Gfx.next(h, g, m, X, r, gg, b, gl); if (h.b && m === h.c.lid) { const q = X.m; h.d.push([q[3], q[7], q[11], Math.hypot(q[0], q[4], q[8])]); } X.m[7] = y; };
 IMP.wrap = (C, k, f) => { const o = C.prototype[k]; if (typeof o !== 'function') { console.warn('impact.js 找不到 ' + C.name + '.' + k); return; } C.prototype[k] = function (...a) { return f.call(this, o, a); }; };
 /* 這一下算第幾段 */
 IMP.level = (d, sup, ice) => { let l = sup ? (d.cr ? 4 : 3) : d.cr ? 2 : 1; if (ice) l = Math.min(l, 3); return l; };
@@ -12738,9 +12763,9 @@ if (typeof View !== 'undefined') {
   /* 巨獸的表情和被打飛的高度：攔下眼皮，換成 > <、X、漩渦 */
   IMP.wrap(View, 'drawBeast', function (o, a) {
     const t = this.t, b = this.sim.b, face = this.imFx > t && b.st !== 'enter' ? this.imFk : null, hv = this.imHop > 0 ? Math.sin(Math.min(1, (this.imHt || 0) / .3) * 3.1416) * this.imHop : 0; if (!face && !hv) return o.apply(this, a);
-    const G = this.g, M = this.M, own = Object.prototype.hasOwnProperty.call(G, 'draw'), od = G.draw, eyes = [], pu = b.punch; if (face) b.punch = Math.max(pu, .56);
-    G.draw = function (m, X, ...r) { const y = X.m[7]; X.m[7] = y + hv; od.call(this, m, X, ...r); if (face && m === M.lid) { const q = X.m; eyes.push([q[3], q[7], q[11], Math.hypot(q[0], q[4], q[8])]); } X.m[7] = y; };
-    try { o.apply(this, a); } finally { if (own) G.draw = od; else delete G.draw; b.punch = pu; }
+    const G = this.g, M = this.M, od = G.hook, eyes = [], pu = b.punch; if (face) b.punch = Math.max(pu, .56);
+    Gfx.hook(G, IMP.hopHook, hv, face, M, eyes);
+    try { o.apply(this, a); } finally { G.hook = od; b.punch = pu; }
     if (face) { const me = IMP.mesh(this, face), X = this.x; for (const [x, y, z, s] of eyes) { const d = x > MAP.beast[0] ? 1 : -1; X.reset().move(x, y + s * .5, z + s * .9).rx(-.62); if (face === 'gt') X.scale(-d, 1, 1); if (face === 'swirl') X.rz(t * 7 * d); X.scale(s * (face === 'swirl' ? .72 : .78)); if (face === 'gt' && d > 0) X.scale(1, -1, -1); G.draw(me, X, 1, 1, 1, .2); } }
     if (this.imDz > t && b.st === 'on') { const X = this.x, s = b.size, y = ((this.bTop && this.bTop[0]) || 4.4 * s) + .4; for (let i = 0; i < 4; i++) { const k = t * 4 + i * 1.571; X.reset().move(MAP.beast[0] + Math.sin(k) * 1.5 * s, y + Math.sin(k * 2) * .12, MAP.beast[1] + 2.4 * s + Math.cos(k) * .8).rx(-.7).rz(t * 5).scale(1.15); G.draw(IMP.mesh(this, 'starB'), X, 1, .85, .3, .6); } }
   });

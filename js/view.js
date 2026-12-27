@@ -198,7 +198,8 @@ class View {
   /* 畫巨獸，順便記下皇冠在哪：鏡頭用它把整隻留在血條下面 */
   /* 跑起來時腳邊揚起雪 */
   dust(p) { if ((p.dash || 0) > .9 && R() < .35) this.part({ x: p.x - p.vx * .03 + (R() - .5) * .4, y: .15, z: p.z - p.vz * .03 + (R() - .5) * .4, vx: -p.vx * .08, vy: .8 + R(), vz: -p.vz * .08, k: 10, s: .22 + R() * .2, c: [1, 1, 1], a: .6, life: .35 + R() * .2, grow: .9, g: 0 }); }
-  drawTop(vis) { const G = this.g, b = this.sim.b, od = G.draw; let y = 0, z = MAP.beast[1]; if (!b.info.boss) { this.bTop = null; return this.drawBeast(vis); } G.draw = function (m, X, ...a) { if (m === this._crown) { const q = X.pt(0, .9, 0); if (q[1] > y) { y = q[1]; z = q[2]; } } return od.call(this, m, X, ...a); }; G._crown = this.M.crown; try { this.drawBeast(vis); } finally { delete G.draw; } this.bTop = b.st === 'on' || b.st === 'enter' && b.t > 1 ? [y || 5 * b.size, z] : null; }
+  static crownHook(h, g, m, X, r, gr, b, gl) { if (m === g._crown) { const q = X.pt(0, .9, 0); if (q[1] > h.a) { h.a = q[1]; h.b = q[2]; } } return Gfx.next(h, g, m, X, r, gr, b, gl); }
+  drawTop(vis) { const G = this.g, b = this.sim.b, od = G.hook; let y = 0, z = MAP.beast[1]; if (!b.info.boss) { this.bTop = null; return this.drawBeast(vis); } G._crown = this.M.crown; Gfx.hook(G, View.crownHook, y, z); try { this.drawBeast(vis); } finally { y = G.hook.a; z = G.hook.b; G.hook = od; } this.bTop = b.st === 'on' || b.st === 'enter' && b.t > 1 ? [y || 5 * b.size, z] : null; }
   render(w, h) {
     const G = this.g, M = this.M, X = this.x, S = this.sim, s = S.s, P = s.pads, p = S.p, t = this.t, c = this.cam, E = this.env, asp = this.asp = w / h, D = Math.max(5.7 / (.2867 * asp), 31) * c.d * this.zoom; const one = [1, 1, 1];
     const sx = c.shake ? Math.sin(t * 71) * c.shake * .22 : 0, sy = c.shake ? Math.cos(t * 83) * c.shake * .22 : 0, kx = this.kick.x, kz = this.kick.z; const dMod = D;

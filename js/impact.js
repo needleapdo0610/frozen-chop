@@ -2,6 +2,7 @@
    五段：1 一般、2 爆擊、3 收尾招、4 收尾招＋爆擊、大招收招、破冰甲、5 打倒。
    定格只停「武器和巨獸」，腳步、鏡頭、紅圈、按鈕都照常走，所以不會覺得卡。 */
 'use strict';
+/* 巨獸被打飛的高度和表情：畫巨獸時把每一塊往上抬 hv，順便記下眼皮在哪 */
 const IMP = {
   // stop 定格秒數, shake 鏡頭, push 巨獸被推多遠, star 爆開的圖形, bits 肉塊, hop 巨獸離地, face 表情幾秒, zoom 鏡頭往前頂, num 數字放大
   LV: [null,
@@ -16,6 +17,7 @@ const IMP = {
   MAX: 84, calm: false, on: true,
 };
 try { IMP.calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { }
+IMP.hopHook = (h, g, m, X, r, gg, b, gl) => { const y = X.m[7]; X.m[7] = y + h.a; Gfx.next(h, g, m, X, r, gg, b, gl); if (h.b && m === h.c.lid) { const q = X.m; h.d.push([q[3], q[7], q[11], Math.hypot(q[0], q[4], q[8])]); } X.m[7] = y; };
 IMP.wrap = (C, k, f) => { const o = C.prototype[k]; if (typeof o !== 'function') { console.warn('impact.js 找不到 ' + C.name + '.' + k); return; } C.prototype[k] = function (...a) { return f.call(this, o, a); }; };
 /* 這一下算第幾段 */
 IMP.level = (d, sup, ice) => { let l = sup ? (d.cr ? 4 : 3) : d.cr ? 2 : 1; if (ice) l = Math.min(l, 3); return l; };
@@ -117,9 +119,9 @@ if (typeof View !== 'undefined') {
   /* 巨獸的表情和被打飛的高度：攔下眼皮，換成 > <、X、漩渦 */
   IMP.wrap(View, 'drawBeast', function (o, a) {
     const t = this.t, b = this.sim.b, face = this.imFx > t && b.st !== 'enter' ? this.imFk : null, hv = this.imHop > 0 ? Math.sin(Math.min(1, (this.imHt || 0) / .3) * 3.1416) * this.imHop : 0; if (!face && !hv) return o.apply(this, a);
-    const G = this.g, M = this.M, own = Object.prototype.hasOwnProperty.call(G, 'draw'), od = G.draw, eyes = [], pu = b.punch; if (face) b.punch = Math.max(pu, .56);
-    G.draw = function (m, X, ...r) { const y = X.m[7]; X.m[7] = y + hv; od.call(this, m, X, ...r); if (face && m === M.lid) { const q = X.m; eyes.push([q[3], q[7], q[11], Math.hypot(q[0], q[4], q[8])]); } X.m[7] = y; };
-    try { o.apply(this, a); } finally { if (own) G.draw = od; else delete G.draw; b.punch = pu; }
+    const G = this.g, M = this.M, od = G.hook, eyes = [], pu = b.punch; if (face) b.punch = Math.max(pu, .56);
+    Gfx.hook(G, IMP.hopHook, hv, face, M, eyes);
+    try { o.apply(this, a); } finally { G.hook = od; b.punch = pu; }
     if (face) { const me = IMP.mesh(this, face), X = this.x; for (const [x, y, z, s] of eyes) { const d = x > MAP.beast[0] ? 1 : -1; X.reset().move(x, y + s * .5, z + s * .9).rx(-.62); if (face === 'gt') X.scale(-d, 1, 1); if (face === 'swirl') X.rz(t * 7 * d); X.scale(s * (face === 'swirl' ? .72 : .78)); if (face === 'gt' && d > 0) X.scale(1, -1, -1); G.draw(me, X, 1, 1, 1, .2); } }
     if (this.imDz > t && b.st === 'on') { const X = this.x, s = b.size, y = ((this.bTop && this.bTop[0]) || 4.4 * s) + .4; for (let i = 0; i < 4; i++) { const k = t * 4 + i * 1.571; X.reset().move(MAP.beast[0] + Math.sin(k) * 1.5 * s, y + Math.sin(k * 2) * .12, MAP.beast[1] + 2.4 * s + Math.cos(k) * .8).rx(-.7).rz(t * 5).scale(1.15); G.draw(IMP.mesh(this, 'starB'), X, 1, .85, .3, .6); } }
   });

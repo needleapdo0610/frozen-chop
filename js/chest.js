@@ -483,11 +483,13 @@ if (typeof View !== 'undefined') {
       default: if (id === 'uq' && typeof ARM !== 'undefined' && ARM.fall) ARM.fall(V, d.far.w, x, z, c);
     }
   };
+  /* 武器外觀的裝飾：本體畫下去之後，再把裝飾畫在同一個位置 */
+  CHEST.ornHook = (h, g, w, X, r, gg, b, gl) => { Gfx.next(h, g, w, X, r, gg, b, gl); if (w === h.d) CHEST.orn(h.a, h.b, h.c, X, h.a.t); };
   const vw = (k, f) => CHEST.wrap(View, k, f);
   vw('drawPets', function (o, a) { o.apply(this, a); CHEST.draw(this, a[1]); CHEST.flies(this, a[1]); });
   vw('peng', function (o, a) {
-    const q = a[4]; if (!q || !q.coat || !q.mesh || !CHEST.open(this.sim)) return o.apply(this, a); const m = CHEST.cur(this.sim); if (!m) return o.apply(this, a); const G = this.g, id = this.sim.wep().id, dr = G.draw, me = this; CHEST.aura(this, m.r, a[0], a[2], this.t);
-    G.draw = function (w, X, ...r) { dr.call(G, w, X, ...r); if (w === q.mesh[1]) CHEST.orn(me, id, m.r, X, me.t); }; try { o.apply(this, a); } finally { delete G.draw; }
+    const q = a[4]; if (!q || !q.coat || !q.mesh || !CHEST.open(this.sim)) return o.apply(this, a); const m = CHEST.cur(this.sim); if (!m) return o.apply(this, a); const G = this.g, id = this.sim.wep().id, dr = G.hook, me = this; CHEST.aura(this, m.r, a[0], a[2], this.t);
+    Gfx.hook(G, CHEST.ornHook, me, id, m.r, q.mesh[1]); try { o.apply(this, a); } finally { G.hook = dr; }
     if (m.fx.ghost && this.sim.p.near) { const [x, y, z, rot] = a, s = Math.sin(rot + 1.9), c = Math.cos(rot + 1.9); o.call(this, x + s * 1.05, y, z + c * 1.05, rot, { ...q, coat: false, scarf: null, tint: [.45, .8, 1], flash: .55 + .15 * Math.sin(this.t * 9), s: q.s * .9, ph: 3, walk: 0, mv: 0 }); }
   });
   vw('on', function (o, a) {
