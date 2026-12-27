@@ -229,10 +229,11 @@ class Gfx {
       this.attrs(sh ? 4 : 7);
       for (const m of this.meshes) {
         if (!m.n || (sh && !m.cast)) continue; this.stats.calls++;
-        gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); ext.vertexAttribDivisorANGLE(0, 0);
+        const gm = sh && m.shMesh || m; /* shadow proxy */
+        gl.bindBuffer(gl.ARRAY_BUFFER, gm.vb); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); ext.vertexAttribDivisorANGLE(0, 0);
         if (!sh) { gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); ext.vertexAttribDivisorANGLE(1, 0); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24); ext.vertexAttribDivisorANGLE(2, 0); }
         gl.bindBuffer(gl.ARRAY_BUFFER, this.ib); const b = sh ? 1 : 3, k = sh ? 3 : 4; for (let i = 0; i < k; i++) { gl.vertexAttribPointer(b + i, 4, gl.FLOAT, false, 64, m.off * 64 + i * 16); ext.vertexAttribDivisorANGLE(b + i, 1); }
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.eb); ext.drawElementsInstancedANGLE(gl.TRIANGLES, m.ct, m.it, 0, m.n);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gm.eb); ext.drawElementsInstancedANGLE(gl.TRIANGLES, gm.ct, gm.it, 0, m.n);
       }
     };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, this.LP); pass(true);
