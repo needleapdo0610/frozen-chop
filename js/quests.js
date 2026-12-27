@@ -69,7 +69,7 @@ QST.OLD = Object.keys(QUESTS).filter(k => ['kill', 'boss', 'slice', 'rage', 'up'
 {
   const P = Sim.prototype, wrap = (k, f) => { const o = P[k]; if (!o) { console.warn('quests.js 找不到 Sim.' + k); return; } P[k] = function (...a) { return f.call(this, o, ...a); }; };
   /* 舊存檔：做到一半的舊任務直接算完成，星星照給 */
-  wrap('load', function (o, s) { this.qB = null; this.qT = null; this.qCall = undefined; if (s && s.qs) s = { ...s, qs: s.qs.map(q => q.v2 || QST.D[q.k.split('_')[0]] && q.v2 !== undefined ? q : QST.OLD.includes(q.k) && !q.v2 ? { k: 'old', n: 1, a: 1, v2: 1 } : q).filter(q => QST.reg(q.k)) }; o.call(this, s); const t = this.s; if (!t.qn) { t.qn = 1; if (t.star) t.star = Math.min(this.starNeed(), Math.ceil(t.star * this.starNeed() / old.call(this))); } }); /* 原本集到一半的星星照比例換算，不會退步 */
+  wrap('load', function (o, s) { this.qB = null; this.qT = null; this.qCall = undefined; if (s && s.qs) s = { ...s, qs: s.qs.map(q => q.v2 || QST.D[q.k.split('_')[0]] && q.v2 !== undefined ? q : QST.OLD.includes(q.k) && !q.v2 ? { k: 'old', n: 1, a: 1, v2: 1 } : q).map(q => q.v2 && q.cp === undefined ? { ...q, cp: s.camp || 0 } : q).filter(q => QST.reg(q.k)) }; o.call(this, s); const t = this.s; if (!t.qn) { t.qn = 1; if (t.star) t.star = Math.min(this.starNeed(), Math.ceil(t.star * this.starNeed() / old.call(this))); } }); /* 原本集到一半的星星照比例換算，不會退步 */
   P.newQuest = function () {
     const s = this.s, H = this.qh || (this.qh = []), have = s.qs.map(q => QST.slot(q.k)), order = [...['f', 'a', 'l'].filter(k => !have.includes(k)), 'l', 'f', 'a'], L = [], add = (id, w) => L.push([id, w]);
     for (const sl of order) { if (L.length) break; for (const id in QST.D) if (QST.D[id].sl === sl && !s.qs.some(q => QST.key(q.k)[0] === id) && QST.can(this, id) && !(QST.D[id].mk && !QST.D[id].mk(this, s).length)) add(id, H.includes(id) ? .05 : 1); if (sl === 'a') for (const k in QUESTS) if (!QUESTS[k].qst && !QST.OLD.includes(k) && (!QUESTS[k].req || QUESTS[k].req(s)) && !s.qs.some(q => q.k === k)) add(k, H.includes(k) ? .05 : 1); }
@@ -88,6 +88,7 @@ QST.OLD = Object.keys(QUESTS).filter(k => ['kill', 'boss', 'slice', 'rage', 'up'
   /* 新任務不會越做越久，所以十二階以後，一階慢慢多要一點星星（最多 14 顆），升階速度才跟以前差不多 */
   const old = P.starNeed; P.starNeed = function () { const r = this.s.rank; return r < 12 ? 2 + Math.floor(r / 2) : Math.min(14, 8 + Math.floor((r - 12) / 5)); };
   /* 換掉放著沒動的：兩隻獸王過去、箭頭帶去兩次、或六分鐘都沒進度，就換一個。按過「帶我去」的留著 */
+  wrap('save', function (o) { const s = o.call(this); for (const q of s.qs || []) { if (q.cp === s.camp) delete q.cp; if (q.z !== undefined && !(QST.slot(q.k) === 'l' || q.k === 'hare')) { delete q.z; delete q.za; } } if (s.pc) s.pc.l = Math.round(s.pc.l); return s; }); /* 存檔連結短一點 */
   P.qSwap = function (q) { const s = this.s, i = s.qs.indexOf(q); if (i < 0) return; const f = QST.slot(q.k) === 'f'; s.qs.splice(i, 1); if (f && !s.qs.some(k => k.k === 'boss1')) { QST.reg('boss1'); s.qs.push({ k: 'boss1', n: 1, a: 0, v2: 1, cp: s.camp }); } else this.newQuest(); s.qs.splice(i, 0, s.qs.pop()); this.ev('qSwap', s.qs[i]); };
   wrap('tally', function (o, e, d) { o.call(this, e, d); if (e !== 'kill' || !d.boss || !this.s.qs) return; for (const q of [...this.s.qs]) if (q.v2 && !q.led && !q.a && QST.slot(q.k) === 'f' && q.k !== 'boss1' && (q.bk = (q.bk || 0) + 1) >= 2) this.qSwap(q); });
   /* 地上的箭頭：在等肉的時候（沒有獸王、沒東西可蓋），每隔一陣子帶去做「走一趟」的任務 */

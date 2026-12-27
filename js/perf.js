@@ -180,7 +180,7 @@ if (typeof window !== 'undefined' && window.addEventListener) { const o = { capt
   };
 })();
 
-/* 圓球、圓柱、管子、圓角方塊：照大小決定切幾邊（PERF.e = 0 時跟原本一模一樣） */
+/* 圓球、圓柱、管子、圓角冰塊：照大小決定切幾邊（PERF.e = 0 時跟原本一模一樣） */
 (() => {
   if (typeof Geo === 'undefined') return; const P = Geo.prototype, z = g => { const m = g.x.m; return Math.sqrt(Math.max(m[0] * m[0] + m[4] * m[4] + m[8] * m[8], m[1] * m[1] + m[5] * m[5] + m[9] * m[9], m[2] * m[2] + m[6] * m[6] + m[10] * m[10])); }, mx = L => { let r = 0; for (const q of L) if (q[0] > r) r = q[0]; return r; };
   const b0 = P.ball, l0 = P.lathe, t0 = P.tube, o0 = P.torus, x0 = P.box;

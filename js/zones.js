@@ -306,7 +306,7 @@ if (ZN && CR.JOB) Object.assign(CR.JOB, { ice: '鋸冰磚', brick: '搬冰磚', 
 if (ZN) (globalThis.NAVQ = globalThis.NAVQ || []).push(M => {
   const off = j => !!j && (j.k === 'rest' || j.k === 'sweep'), mood = (S, z) => { let n = 0, f = 0; for (const w of S.workers) if (ZN.OF[w.role] === z.id) { n++; if (off(w.job)) f++; } return !f ? ['每個人都在忙', '#15877a'] : f < n / 2 ? ['大多在忙', '#15877a'] : f < n ? ['有人有空', '#5b5488'] : ['都有空', '#5b5488']; };
   const doing = (S, z) => { const m = {}; for (const w of S.workers) if (ZN.OF[w.role] === z.id) { const j = w.job, k = !j ? { hauler: '撿肉', courier: '發刀', miner: '挖礦', smith: '打刀', stoker: '添柴', jack: '砍樹', runner: '送肉上架', waiter: '上菜', porter: '補貨', cashier: '收錢' }[w.role] : CR.jobName(S, j); m[k] = (m[k] || 0) + 1; } return Object.keys(m).sort((a, b) => m[b] - m[a]).slice(0, 3).map(k => k + ' ' + m[k]).join('、'); };
-  M.add({ group: 'camp', id: 'zone', name: '工作區', icon: 'hauler', ord: 4, req: S => ZN.on(S) && ZN.zones(S).length > 1, say: '哪一區有幾個人，忙不忙',
+  M.add({ group: 'camp', id: 'zone', name: '分區', icon: 'hauler', ord: 4, req: S => ZN.on(S) && ZN.zones(S).length > 1, say: '哪一區有幾個人，忙不忙',
     draw(H, c, x, y, w, S) {
       const L = ZN.zones(S), mv = S.s.crew.mv || {}, moved = Object.keys(mv).filter(r => mv[r]), G = ZN.geom(S); let n = 0; for (const z of L) n += z.n;
       y = M.head(H, c, x, y, w, '每一區自己的工人', '共 ' + n + ' 位');

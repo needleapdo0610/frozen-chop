@@ -138,3 +138,7 @@ test('隨身三把：自己排、換武器會留在格子裡、舊存檔照最�
 test('獸王至少撐 20 秒：第 200 到 400 隻，火力再大也一樣', () => {
   for (const st of [199, 249, 299, 349, 399]) { const s = new Sim(null); s.s.stage = st; s.s.pads.street = 1; s.load(s.s); s.recalc(); assert.ok(s.b.info.boss, st + ' 不是獸王'); s.b.st = 'on'; let t = 0; const n = s.s.stage; while (s.s.stage === n && s.b.st === 'on' && t < 60) { s.b.ai = 99; s.time += .1; t += .1; s.hurt(s.b.max * .02, 0, -12, 1); } assert.ok(t >= 20 && t < 30, st + ' 只撐 ' + t.toFixed(1)); }
 });
+test('極光石：搬營地才有，能力和加成跟著走，武器等級不會不見', () => {
+  const s = new Sim(null); s.s.stage = 72; s.s.up.lspear = 6; s.s.up.pdog = 3; s.boneGain = () => 20; assert.ok(s.migrate(s.campOffer()[0])); delete s.boneGain; assert.equal(s.s.au.n, 10); assert.equal(s.lv('lspear'), 6); assert.equal(s.lv('pdog'), 3); assert.equal(s.s.coin, 0);
+  const { AUR } = globalThis.X; assert.ok(AUR.buyA(s, 'echo')); assert.ok(!AUR.buyA(s, 'dice')); assert.ok(AUR.buyP(s, 0)); const k = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.deepEqual(k.s.au, s.s.au); assert.ok(AUR.reset(k)); assert.equal(k.s.au.n, 10); assert.ok(!AUR.canReset(k));
+});
