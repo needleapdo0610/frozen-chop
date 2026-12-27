@@ -25,3 +25,4 @@ test('邊玩邊存一萬次：函式沒有越包越多，也沒有越疊越深',
   assert.deepEqual([...same(p0, snap()), ...same(o0, objs())], []); void t2; assert.ok(Number(t3 - t2) < Number(t1 - t0) * 4 + 5e7, '存檔變慢了');
   const q = JSON.parse(JSON.stringify(last)); assert.ok(q.pa && q.pa.kid >= 4 && q.pa.med && q.pa.med.blade === 2, '獎牌和小企鵝沒有寫進存檔'); const r = new Sim(q); assert.equal(PACE.of(r).med.blade, 2); assert.ok(PACE.of(r).kid >= 4); void Hud;
 });
+test('S.W 是營地大事（漲潮、噴發），野區是 S.wld：只有 wonders.js 可以讀 S.W', () => { const bad = []; for (const f of files) if (f !== 'wonders.js') strip(fs.readFileSync(path.join(J, f), 'utf8')).split('\n').forEach((l, i) => { if (/(?<![\w$])(?:S|S2|sim|this)\.W\b/.test(l)) bad.push(f + ':' + (i + 1)); }); assert.deepEqual(bad, []); });

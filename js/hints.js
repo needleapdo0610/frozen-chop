@@ -77,7 +77,7 @@ if (typeof Hud !== 'undefined') {
     if (open && b && b.id === open) return { q, d: null }; if (q.d && q.d !== b && cur < PLACE.FAR && bd > cur - .7) return { q, d: q.d }; return { q, d: b && bd < (b === q.d ? PLACE.FAR : PLACE.NEAR) ? b : null };
   };
   /* 打架的時候一句都不說：在戰場裡、獸王還在、正在連砍或剛被打，停手兩秒後才算打完 */
-  H.hintBusy = function (q) { const S = this.sim, p = S.p, b = S.b, on = Lay.inF(p) || (b.info.boss && b.st !== 'dead') || p.combo > 0 || p.hurt > 0 || p.aim === 'beast' || !!(S.W && S.W.on); if (on) q.fT = this.t; return on || this.t - (q.fT === undefined ? -9 : q.fT) < 2; };
+  H.hintBusy = function (q) { const S = this.sim, p = S.p, b = S.b, on = Lay.inF(p) || (b.info.boss && b.st !== 'dead') || p.combo > 0 || p.hurt > 0 || p.aim === 'beast' || !!(S.wld && S.wld.on); if (on) q.fT = this.t; return on || this.t - (q.fT === undefined ? -9 : q.fT) < 2; };
   /* 找空位：不蓋按鈕、主角、價格牌、目標字。先試建築頭上，再試下面和兩旁 */
   H.hintSpot = function (x, y0, y1, W, h0, w, h) {
     const p = this.sim.p, O = this.hits.filter(k => k.fn).map(k => [k.x, k.y, k.w, k.h]), a = this.P(p.x, 1.9, p.z), e = this.P(p.x, 0, p.z); const me = O.length; O.push([a[0] - 26, a[1], 52, e[1] - a[1] + 12]); for (const k of ['ptR', 'fdR', 'gR', 'edR', 'scR']) if (this[k]) O.push(this[k]);

@@ -23,11 +23,26 @@ const TIDY = {
     if (/^貴客來了/.test(s)) return !busy && every('vip', 150) ? s : null; if (/^釣魚工帶回/.test(s)) return !busy && every('fisher', 90) ? s : null; if (/^只差木材了/.test(s)) return every('wood', 240) ? s : null; if (/^極光出現了/.test(s)) return !busy && every('aur', 420) ? s : null;
     if (busy && /^金毛雪兔跑來了|^新菜 | [0-9]+ 層$| [0-9]+ 級$/.test(s)) return null; return s;
   },
+  /* 帶客人進店：先帶去找閒逛的企鵝，跟夠了再帶到店門口。以前箭頭直接指著空的店門口，要站 75 秒才放人走 */
+  conga(S, q) {
+    const Z = S.Z, p = S.p, n = Z.cg.length, need = Math.max(1, q ? q.n - q.a : 5), d = (x, z) => Math.hypot(x - p.x, z - p.z), w = Z.cgW.slice().sort((a, b) => d(a.x, a.z) - d(b.x, b.z))[0];
+    if (n && (n >= need || n >= S.cgMax() || !w || d(w.x, w.z) > 30)) { const L = SHOPS.map((v, i) => S.s.shop[i].h ? v : null).filter(Boolean).sort((a, b) => d(a.x, a.z + 2.2) - d(b.x, b.z + 2.2))[0]; return L ? { x: L.x, z: L.z + 2.2, txt: '帶 ' + n + ' 位客人到店門口' } : null; }
+    return w ? { x: w.x, z: w.z, txt: '走過去，客人會跟上來 ' + n + '/' + need } : null;
+  },
+  /* 任務帶路：到了以後一直沒有進展就放人走；剛搬到新營地，先把基本的蓋起來再說 */
+  trip(S) {
+    const s = S.s, A = S.qA; if (s.camp && !s.pads.forest) { S.qA = null; S.qLast = S.time; return; } if (!A) { S.tdA = null; return; }
+    const q = A.q, [id, k] = q.k.split('_'), at = QST.at(S, q.k), v = q.a + (id === 'conga' ? S.Z.cg.length : 0), T = S.tdA && S.tdA.q === q ? S.tdA : (S.tdA = { q, v, t: 0, l: S.time }), dt = clamp(S.time - T.l, 0, .5); T.l = S.time;
+    if (v !== T.v) { if (id === 'conga' && v > T.v) A.t = S.time; T.v = v; T.t = 0; }
+    const busy = id === 'rush' || id === 'medal' && S.Z && S.Z.yd && !S.Z.yd.end || id === 'dmy' && S.D && S.D.on && S.wep().id === k || S.fs && S.fs.near; if (at && !busy && Math.hypot(at[0] - S.p.x, at[1] - S.p.z) < 4.5) T.t += dt;
+    if (T.t > 12) { S.qA = null; S.tdA = null; S.qLast = S.time; q.tr = (q.tr || 0) + 1; if (q.tr >= 2 && !q.led && s.qs.includes(q)) S.qSwap(q); }
+  },
 };
 if (typeof Hud !== 'undefined' && !TIDY.on) {
   TIDY.on = 1; const wrap = (C, k, f) => { const o = C.prototype[k]; if (o) C.prototype[k] = function (...a) { return f.call(this, o, a); }; };
   wrap(Hud, 'toast', function (o, a) { if (typeof a[0] === 'string') { let s = a[0]; try { s = TIDY.rule(this, s, a[1]); } catch (e) { s = a[0]; } if (s === null) return; a[0] = s; } return o.apply(this, a); });
-  wrap(Sim, 'goal', function (o, a) { const g = o.apply(this, a); if (g && g.txt === '繼續砍') { let n = null; try { n = TIDY.next(this); } catch (e) { /* 照舊 */ } if (n) g.txt = n; } return g; });
+  wrap(Sim, 'goal', function (o, a) { let c = null; try { TIDY.trip(this); } catch (e) { /* 照舊 */ } const g = o.apply(this, a); try { c = g && this.qA && this.qA.q.k === 'conga' && /^任務：/.test(g.txt) ? TIDY.conga(this, this.qA.q) : null; } catch (e) { /* 照舊 */ } if (c) return { x: c.x, z: c.z, txt: c.txt, k: 'w' }; if (g && g.txt === '繼續砍') { let n = null; try { n = TIDY.next(this); } catch (e) { /* 照舊 */ } if (n) g.txt = n; } return g; });
+  if (typeof QST !== 'undefined' && QST.D.conga) QST.D.conga.at = S => { const c = TIDY.conga(S, S.s.qs.find(q => q.k === 'conga')); return c ? [c.x, c.z] : QST.AT.street(); };
   /* 教走路：手機的版面把這段拿掉了。真的走了一小段才收起來，不小心碰到不算 */
   wrap(Hud, 'bottom', function (o, a) {
     const S = this.sim, s = S.s, [c, w, h] = a, p = S.p, mv = s.seen.move, tch = !s.kills && s.time < 240 && !s.seen.td_w; if (tch) s.seen.move = 1; try { o.apply(this, a); } finally { if (tch) { if (mv) s.seen.move = mv; else delete s.seen.move; } } if (!tch || this.modal || this.panel !== null) return;
