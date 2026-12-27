@@ -121,14 +121,14 @@ if (typeof window !== 'undefined' && window.addEventListener) { const o = { capt
   G.setShadow = function (s) { if (this.ss === s && this.sf) return; set0.call(this, s); this.shT = -1e9; };
   /* 接線：哪個欄位在緩衝區的哪裡 */
   const wire = (g, m, sh) => {
-    const gl = g.gl, e = g.inst, S = sh ? g.sS : g.sM, st = m.sm ? 20 : 36, k = S.k; gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, st, 0); e.vertexAttribDivisorANGLE(0, 0);
+    const gm = sh && m.shMesh || m; /* 影子可以用低面數替身 m.shMesh */ const gl = g.gl, e = g.inst, S = sh ? g.sS : g.sM, st = gm.sm ? 20 : 36, k = S.k; gl.bindBuffer(gl.ARRAY_BUFFER, gm.vb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, st, 0); e.vertexAttribDivisorANGLE(0, 0);
     if (!sh) { gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); if (m.sm) { gl.vertexAttribPointer(1, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(2, 3, gl.UNSIGNED_BYTE, true, 20, 16); } else { gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24); } e.vertexAttribDivisorANGLE(1, 0); e.vertexAttribDivisorANGLE(2, 0); }
     gl.bindBuffer(gl.ARRAY_BUFFER, S.b); const b = sh ? 1 : 3, n = sh ? 3 : 4, w = S.w * 4; for (let i = 0; i < n; i++) { gl.enableVertexAttribArray(b + i); gl.vertexAttribPointer(b + i, 4, gl.FLOAT, false, w, m[k + 'o'] * w + i * 16); e.vertexAttribDivisorANGLE(b + i, 1); }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.eb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gm.eb);
   };
   const drawAll = (g, L, cnt, sh) => {
     const S = sh ? g.sS : g.sM, k = S.k, V = g.vx, e = g.inst, gl = g.gl; if (!V) g.attrs(sh ? 4 : 7);
-    for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); e.drawElementsInstancedANGLE(gl.TRIANGLES, m.ct, m.it, 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += m.ct / 3 * n; }
+    for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); const gm = sh && m.shMesh || m; e.drawElementsInstancedANGLE(gl.TRIANGLES, gm.ct, gm.it, 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += gm.ct / 3 * n; }
   };
   G.flush = function (w, h, tex) {
     const gl = this.gl, e = this.env, V = this.VP, LP0 = this.LP, st = PERF.stats; if (!this.pg) init(this); this.fr++; st.calls = st.tris = st.shTris = st.sh = 0;

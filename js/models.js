@@ -20,7 +20,7 @@ function buildModels(G) {
     const A = ring(.97), B = ring(1.03), b = g.p.length / 3; for (let i = 0; i <= N; i++) { const k = i % N, a = k / N * 6.28318, nx = Math.sin(a), nz = Math.cos(a); g.v(A[k][0], H, A[k][1], nx * .5, .86, nz * .5, cf); g.v(B[k][0], 0, B[k][1], nx, 0, nz, mixC(cf, cm, .55)); g.v(A[k][0], -H, A[k][1], nx * .5, -.86, nz * .5, cf); } for (let i = 0; i < N; i++) { const q = b + i * 3; g.i.push(q, q + 1, q + 3, q + 3, q + 1, q + 4, q + 1, q + 2, q + 4, q + 4, q + 2, q + 5); }
   };
   mk('slice', g => slice(g, C(0xe0484f), C(0xf4777a), C(0xfff0e4), C(0xfffaf0), C(0xf0a58a)));
-  mk('sliceS', g => slice(g, C(0xe0484f), C(0xf4777a), C(0xfff0e4), C(0xfffaf0), C(0xf0a58a), true));
+  mk('sliceS', g => slice(g, C(0xe0484f), C(0xf4777a), C(0xfff0e4), C(0xfffaf0), C(0xf0a58a), true), { cast: false });
   mk('gslice', g => slice(g, C(0xffb629), C(0xffd45e), C(0xfff6cf), C(0xffffff), C(0xff9a2e)));
   mk('roast', g => { g.tf(x => x.rz(1.5708), q => q.lathe([[0, 1.0], [.42, .95], [.66, .7], [.74, .2], [.72, -.3], [.6, -.75], [.36, -.95], [0, -1]], [C(0xb5552f), C(0xc8653a), C(0xd97a45), C(0xc8653a), C(0xd97a45), C(0xb5552f), C(0xa24a2a)], 16)); g.tf(x => x.rz(1.5708), q => { q.at(0, -1.7, 0, z => z.cyl(.12, .12, 3.4, cream, 8)); for (const s of [1, -1]) q.at(.1, s * 1.7, 0, z => z.ball(.2, .2, .2, cream, 10)).at(-.1, s * 1.7, 0, z => z.ball(.2, .2, .2, cream, 10)); }); });
 
