@@ -45,7 +45,7 @@ const RM = {
   /* 大招打樹：附近沒有怪、身邊有樹，就從一棵跳到下一棵，整片放倒；最後 fin 那一下把剩下的一次放倒。
      木頭總量照「平常砍樹的七成五」慢慢存起來再分給掉下來的每一根，所以倒很多棵也不會一次大招就發財。
      回傳這一次砍到的樹（照順序），沒有樹就是 null */
-  GROVE: { kite: 4.8, whis: 5, mochi: 2.6, fish: 2.2, lid: 2.2 }, GR: 8.5,
+  GROVE: { kite: 4.8, gun: 7, whis: 5, mochi: 2.6, fish: 2.2, lid: 2.2 }, GR: 8.5,
   grove(S, x, z, r) { if (!S.s.pads.forest || S.region(S.p.x, S.p.z) !== 3) return []; const L = []; for (const t of S.trees) if (t.st === 'up' && t.hp > 0) { const d = Math.hypot(t.x - x, t.z - z); if (d < r) L.push([d, t]); } return L.sort((a, b) => a[0] - b[0]).map(q => q[1]); },
   fell(S, A, dt, o = {}) {
     const p = S.p, W = S.wep(), g = A.gv && S.time - A.gv.at < .4 ? A.gv : (A.gv = { wb: 0, tk: .1, x: A.x ?? p.x, z: A.z ?? p.z, tot: 0 }); g.at = S.time; if (S.time - (A.wd || -9) >= S.gap(W)) { A.wd = S.time; p.hits++; } /* 樹王是數「出手幾下」扣血的 */ g.wb += (this.GROVE[W.id] || 2) * S.st.aspd / 1.2155 * dt; g.tk -= dt; if (g.tk > 0 && !o.fin) return null; g.tk = o.every || .1;
@@ -61,6 +61,8 @@ const RM = {
   },
 };
 globalThis.RM = RM;
+/* 樹王旁邊有一圈（大約 0.7 公尺寬）什麼都打不到：規則那邊用樹幹邊緣算，已經只准砍樹王，武器這邊用樹幹中心算，還搆不到。這裡補起來 */
+{ const o = ARM.tree; ARM.tree = function (S, x, z, r) { const t = o.call(this, S, x, z, r); if (t) return t; const K = S.K; return K && K.st === 'up' && K.tree && K.tree.hp > 0 && S.s.pads.forest && S.region(S.p.x, S.p.z) === 3 && Math.hypot(x - K.x, z - K.z) - .7 < r ? K.tree : null; }; }
 {
   const P = Sim.prototype, ld = P.load; P.load = function (...a) { this._rm = null; return ld.apply(this, a); };
   const D3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), flat = (x, z, f) => Math.atan2(f.x - x, f.z - z);
