@@ -78,7 +78,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div><div class="la-tip">會閃、會震動，怕閃可以到設定關小</div><button id="again" type="button" hidden>再試一次</button></div>
 <script>
 /* 換版那一分鐘可能抓到缺檔或新舊混在一起：還沒開起來就出錯時，隔幾秒自己重開；重開四次還不行才請玩家按 */
-window.VER = '20261227004530';
+window.VER = '20261227011327';
 window.BOOT = (function () {
   var K = 'chop-again', n = 9, t = 0, up = false, $ = function (i) { return document.getElementById(i); };
   try { n = +sessionStorage.getItem(K) || 0; } catch (e) { /* 記不住次數就不自動重開 */ }

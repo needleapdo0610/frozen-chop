@@ -44,9 +44,9 @@
   let shownUp = false; /* 第一張畫面畫好才收掉載入畫面：地形要長個一兩秒 */
   const loop = (t) => {
     requestAnimationFrame(loop); if (document.hidden) return; keys(); const go = PERF.tick(t, game, box && box.open); if (!go) return; const raw = (t - last) / 1000; last = t; if (!raw || raw > 1) { PERF.dirty = true; return; }
-    game.step(PERF.pace(raw, t)); if (go & 2) game.view.render(cv.width, cv.height); if (go & 4) game.hud.draw(hc, W, Hh, hv._d); if (!shownUp) { shownUp = true; $('load').hidden = true; if (window.BOOT) BOOT.up(); } // 間隔的小抖動抹平，移動才滑順
+    sv += raw; if (sv > 8) { sv = 0; save(); if (cloud) cloud.push(); if (safe) safe.tick(8); } /* 存檔排在畫圖前面：畫面出錯也照樣存 */ game.step(PERF.pace(raw, t)); if (go & 2) game.view.render(cv.width, cv.height); if (go & 4) game.hud.draw(hc, W, Hh, hv._d); if (!shownUp) { shownUp = true; $('load').hidden = true; if (window.BOOT) BOOT.up(); } // 間隔的小抖動抹平，移動才滑順
     /* 跟不上時的處理在 perf.js 的 PERF.pace */
-    swap(raw); sv += raw; if (sv > 8) { sv = 0; save(); if (cloud) cloud.push(); if (safe) safe.tick(8); }
+    swap(raw);
   };
   /* 輸入：手指拖曳搖桿，或方向鍵 / WASD */
   try { if (matchMedia('(hover: hover) and (pointer: fine)').matches) addEventListener('pointermove', () => { if (game) game.hud.keys = true; }, { once: true }); } catch (e) { }

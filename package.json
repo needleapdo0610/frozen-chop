@@ -1,1 +1,1 @@
-{"name":"frozen-chop","private":true,"scripts":{"test":"node --test tools/progress.test.js tools/yard.test.js"}}
+{"name":"frozen-chop","private":true,"scripts":{"test":"node --test tools/progress.test.js tools/yard.test.js tools/source.test.js"}}
