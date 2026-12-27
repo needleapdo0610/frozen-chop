@@ -158,13 +158,13 @@ if (typeof window !== 'undefined' && window.addEventListener) { const o = { capt
     }
     st.inst = this.stats.inst = tot;
     const put = (S, bit, L) => { const k = S.k + 'o', W = S.w, T = S.a; for (const l of L) for (const m of l) { let o = m[k] * W; const a = m.a, fa = m.fa, n = m.n; for (let i = 0; i < n; i++) if (fa[i] & bit) { const q = i * 16; for (let j = 0; j < W; j++) T[o + j] = a[q + j]; o += W; } } if (!S.tot) return; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); gl.bufferData(gl.ARRAY_BUFFER, T.subarray(0, S.tot * W), gl.DYNAMIC_DRAW); };
-    const all = [A, B, C, D]; this.sM.fit(this._l = [].concat(A, B, C, D), 'k1'); put(this.sM, 1, all);
+    const all = [A, B, C, D], L = this._l || (this._l = []); L.length = 0; for (let j = 0; j < 4; j++) { const l = all[j]; for (let i = 0; i < l.length; i++) L.push(l[i]); } this.sM.fit(L, 'k1'); put(this.sM, 1, all);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     if (re) { st.sh = 1; this.sS.fit(Sh, 'k2'); put(this.sS, 2, [Sh]); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, P); drawAll(this, Sh, 'k2', 1); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st);
     const use = (cut, n) => { const p = prog(this, cut, n), u = p.u; gl.useProgram(p.p); if (p.fr === this.fr) return; p.fr = this.fr; gl.uniformMatrix4fv(u.uVP, false, V); gl.uniformMatrix4fv(u.uLP, false, P); gl.uniform3fv(u.uL, Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); if (n) { gl.uniform4fv(u.uPL, U.pl.subarray(0, n * 4)); gl.uniform3fv(u.uPC, U.pc.subarray(0, n * 3)); } gl.uniform1f(u.uTx, 1.3 / this.ss); gl.uniform1i(u.uSh, 0); };
     const NL = nl === 0 ? 0 : nl < 3 ? 2 : 5; /* 人和東西先畫，地面最後：被擋住的地面就不用算了 */ if (A.length) { use(1, 5); drawAll(this, A, 'k1', 0); } if (B.length) { use(0, NL); drawAll(this, B, 'k1', 0); } if (C.length) { use(0, 0); drawAll(this, C, 'k1', 0); }
-    if (D.length) { const a = D.filter(m => !m.li), b = D.filter(m => m.li); if (a.length) { use(0, 0); drawAll(this, a, 'k1', 0); } if (b.length) { use(0, NL); drawAll(this, b, 'k1', 0); } }
+    if (D.length) { const a = this._dA || (this._dA = []), b = this._dB || (this._dB = []); a.length = 0; b.length = 0; for (let i = 0; i < D.length; i++) (D[i].li ? b : a).push(D[i]); if (a.length) { use(0, 0); drawAll(this, a, 'k1', 0); } if (b.length) { use(0, NL); drawAll(this, b, 'k1', 0); } }
     if (this.vx) this.vx.bindVertexArrayOES(null);
     if (this.vx && this.fr < 4 && gl.getError && gl.getError() && !gl.isContextLost()) { console.warn('VAO 不能用，改回一個一個接線'); this.vx = null; this.shT = -1e9; } /* 有的顯示卡說有 VAO 卻不能用，畫面會整片空白 */
     if (this.decN) {

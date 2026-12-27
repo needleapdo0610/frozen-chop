@@ -136,7 +136,7 @@ class Hud {
   draw(c, w, h, dpr) {
     if (this.dpr !== dpr) { this.dpr = dpr; this.spClear(); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); this.w = w; this.h = h; this.hits = []; const S = this.sim; 
-    this.world(c, w, h); this.top(c, w, h); if (!this.panel) { this.bottom(c, w, h); this.funBtn(c, w, h); if (!this.modal && !this.quiet) this.drawBoon(c, w, h); if (!this.quiet || this.sim.D && this.sim.D.on) this.drawFeed(c, h); if (this.late && !this.modal && !this.quiet) this.late(); } this.drawEdge(c, w, h); this.drawJoy(c); this.drawToasts(c, w, h); if (this.k > 0) this.drawPanel(c, w, h); if (this.modal) this.drawModal(c, w, h); void S;
+    this.world(c, w, h); this.drawTop(c, w, h, dpr); if (!this.panel) { this.bottom(c, w, h); this.funBtn(c, w, h); if (!this.modal && !this.quiet) this.drawBoon(c, w, h); if (!this.quiet || this.sim.D && this.sim.D.on) this.drawFeed(c, h); if (this.late && !this.modal && !this.quiet) this.late(); } this.drawEdge(c, w, h); this.drawJoy(c); this.drawToasts(c, w, h); if (this.k > 0) this.drawPanel(c, w, h); if (this.modal) this.drawModal(c, w, h); void S;
   }
   P(x, y, z) { const q = this.view.g.project(x, y, z); return [(q[0] * .5 + .5) * this.w, (.5 - q[1] * .5) * this.h]; }
   bubble(c, x, y, icon, s, k = 1) { const w = s ? 58 : 40; c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 2.5; rr(c, -w / 2, -44, w, 34, 15); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-6, -11.5); c.lineTo(0, -3); c.lineTo(6, -11.5); c.fill(); c.stroke(); c.fillRect(-5, -14, 10, 3); this.I(c, icon, s ? -12 : 0, -27, 27); if (s) this.T(c, s, 13, -26, 17, INK, 'center', 900); c.restore(); }
@@ -422,3 +422,99 @@ class Hud {
       const hw = low ? (W - 58) / 2 : W - 48, sy2 = low ? yy + 4 : yy + 56, wy = low ? yy + 54 : yy + 106; this.btn(c, x + 24, yy + 4, hw, 44, '繼續砍', true, () => { this.modal = null; this.act('close'); }, { size: 18, id: 'go' }); this.btn(c, low ? x + 34 + hw : x + 24, sy2, hw, low ? 44 : 40, this.home ? (this.cloud ? (s.kills ? '雲端存檔' : '用救援碼拿回進度') : '進度備份') : low ? '搬到新網址' : '搬到新網址，進度帶走', true, () => { this.arm = 0; this.act('save'); }, { size: 16.5, id: 'save', col: '#fff', sh: '#cfc3ea', tc: INK }); this.btn(c, x + 24, wy, W - 48, 36, this.arm > 0 ? '真的要全部清掉？再按一次' : '刪除進度，從頭開始', true, () => { if (this.arm > 0) { this.arm = 0; this.modal = null; this.act('wipe'); } else { this.arm = 3; this.act('tap'); } }, { col: this.arm > 0 ? CORAL : '#ece4fa', sh: this.arm > 0 ? '#c9402f' : '#cfc3ea', tc: this.arm > 0 ? '#fff' : '#7a72a3', size: 15, id: 'wipe' }); }
   }
 }
+
+/* ---- top bar cache ----
+   top() and its wrappers (mobile status row, minimap, menu hit areas) are drawn into one small canvas and blitted
+   onto the single HUD canvas. The cache is reused only while a signature of everything top() can show is unchanged,
+   and while nothing in it animates with time; otherwise top() draws straight onto the HUD canvas as before.
+   Desktop top content sits in separated clusters, so those clusters are packed into the small canvas to stay under 0.25M pixels. */
+Hud.prototype.topSig = function (w, h, dpr) {
+  const S = this.sim, s = S.s, b = S.b, p = S.p;
+  const ft = this.t - (this.hpF === undefined ? -9 : this.hpF), ka = this.t - (this.koA || -9), lk = this.t - (this.koT || -9);
+  if ((S.wld && S.wld.on) || S.frenzy > 0 || this.aurDi || this.late || ft < .6 || ka < 1.7 || lk < .9 || this.meatPop > 0 || (S.p.cb || 0) > 0) return null;
+  if (this.hpS !== undefined && b.st !== 'enter' && Math.abs(this.hpS - clamp(b.hp / b.max, 0, 1) * b.info.bars) > 1e-4) return null;
+  if (Math.abs(S.wealth - this.shown) > .01 || Math.abs(s.coin - this.shownC) > .01 || Math.abs(S.has('wood') - (this.shownW || 0)) > .01) return null;
+  const u = this.sl;
+  if (u && (this.t - (u.wt === undefined ? -9 : u.wt) < 2.1 || this.t - u.bt < 4.1 || this.t - u.nt < 1.7)) return null;
+  if (typeof MM !== 'undefined' && MM.pop) for (const k in MM.pop) return null;
+  if (b.info.boss && b.st !== 'dead' && (b.st === 'enter' || S.gHot)) return null;
+  const A = [w, h, dpr, this.safe.t, this.safe.b, this.safe.l || 0, this.safe.r || 0, this.panel, this.modal ? this.modal.k : '', this.press, this.k > 0 ? 1 : 0,
+    b.info.name, b.info.bars, b.info.boss ? 1 : 0, b.hp, b.max, b.st, b.mad ? 1 : 0, b.sh, b.brk, s.stage, s.kills, zoneName(s.stage),
+    fmt(Math.floor(this.shown)), fmt(Math.floor(this.shownC)), fmt(Math.floor(this.shownW || 0)), s.bone, s.coin, S.pow, S.fighters.length, S.crew, S.st.acnt,
+    p.x, p.z, p.rot, p.logs.length, s.rate.c, this.home, this.cloud ? this.cloud.st : '', s.time - (s.bkt || 0) >= 2400 ? 1 : 0,
+    s.pads.stall ? 1 : 0, s.pads.market ? 1 : 0, s.pads.street ? 1 : 0, s.pads.forest ? 1 : 0, s.pads.table ? 1 : 0, s.pads.store ? 1 : 0, s.pads.butler ? 1 : 0,
+    s.set.auto ? 1 : 0, s.set.map, s.pick ? 1 : 0, s.qs.map(q => q.k + ':' + q.a + '/' + q.n).join(','), this.quiet ? 1 : 0, S.might > 0 ? 1 : 0,
+    typeof Lay !== 'undefined' && Lay.now ? (Lay.now.id || Lay.ver) : '', typeof MM !== 'undefined' ? MM.rev : ''];
+  if (u) A.push(u.fan, u.n, u.bn, u.wt, u.bt);
+  if (this.useN) A.push(this.useN.meat ? 1 : 0, this.useN.coin ? 1 : 0, this.useN.wood ? 1 : 0, this.useN.bone ? 1 : 0);
+  return A.join('|');
+};
+Hud.prototype.topCacheInfo = function () {
+  const T = this._tc;
+  if (!T) return null;
+  const n = T.hit + T.miss;
+  return { w: T.cv ? T.cv.width : 0, h: T.cv ? T.cv.height : 0, px: T.cv ? T.cv.width * T.cv.height : 0, tiles: T.tiles ? T.tiles.length : 0, hit: T.hit, miss: T.miss, direct: T.direct, hitRate: n ? +(T.hit / n).toFixed(3) : 0, hitRateAll: (T.hit + T.miss + T.direct) ? +(T.hit / (T.hit + T.miss + T.direct)).toFixed(3) : 0 };
+};
+Hud.prototype.drawTop = function (c, w, h, dpr) {
+  const sig = TOPC_OK ? this.topSig(w, h, dpr) : null;
+  const T = this._tc || (this._tc = { cv: null, sig: null, hits: null, late: null, barB: 0, hit: 0, miss: 0, direct: 0, tiles: null });
+  if (sig === null) { T.sig = null; T.direct++; this.top(c, w, h); return; }
+  const slim = typeof SLIM !== 'undefined' && SLIM.on(w, h);
+  const st = this.safe.t || 0;
+  let tiles, cw, ch;
+  if (slim) {
+    const cssH = Math.min(h, Math.ceil(st + 150));
+    tiles = [{ x: 0, y: 0, w: w, h: cssH, px: 0, py: 0 }];
+    cw = w; ch = cssH;
+  } else {
+    /* Desktop top clusters span almost the full width and reach ~370 CSS px, so one rectangle is over 0.25M px.
+       Packing clusters would redraw top() once per tile, and top() wrappers advance animation state (for example wild wS).
+       Keep the desktop path direct so those side effects stay once per frame. */
+    T.sig = null; T.direct++; this.top(c, w, h); return;
+  }
+  const dw = Math.ceil(cw * dpr), dh = Math.ceil(ch * dpr);
+  if (dw * dh >= 250000) { T.sig = null; T.direct++; this.top(c, w, h); return; }
+  if (!T.cv) { T.cv = document.createElement('canvas'); T.cx = T.cv.getContext('2d'); }
+  if (T.cv.width !== dw || T.cv.height !== dh) { T.cv.width = dw; T.cv.height = dh; T.sig = null; }
+  T.tiles = tiles;
+  const blit = () => {
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < tiles.length; i++) {
+      const q = tiles[i];
+      c.drawImage(T.cv, Math.round(q.px * dpr), Math.round(q.py * dpr), Math.round(q.w * dpr), Math.round(q.h * dpr), Math.round(q.x * dpr), Math.round(q.y * dpr), Math.round(q.w * dpr), Math.round(q.h * dpr));
+    }
+    c.restore();
+  };
+  if (T.sig === sig && T.hits) {
+    T.hit++;
+    blit();
+    for (let i = 0; i < T.hits.length; i++) this.hits.push(T.hits[i]);
+    this.late = T.late; this.view.barB = T.barB;
+    return;
+  }
+  T.miss++;
+  const x = T.cx, n0 = this.hits.length;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, dw, dh);
+  for (let i = 0; i < tiles.length; i++) {
+    const q = tiles[i];
+    x.save();
+    x.beginPath(); x.rect(Math.round(q.px * dpr), Math.round(q.py * dpr), Math.round(q.w * dpr), Math.round(q.h * dpr)); x.clip();
+    x.setTransform(dpr, 0, 0, dpr, Math.round((q.px - q.x) * dpr), Math.round((q.py - q.y) * dpr));
+    x.globalAlpha = 1;
+    this.top(x, w, h);
+    x.restore();
+  }
+  if (this.late) {
+    T.sig = null; T.hits = null;
+    this.hits.length = n0;
+    this.top(c, w, h);
+    return;
+  }
+  T.hits = this.hits.slice(n0).map(q => ({ ...q }));
+  T.late = this.late; T.barB = this.view.barB; T.sig = sig;
+  blit();
+};
+const TOPC_OK = typeof document !== 'undefined' && typeof document.createElement === 'function';
+
+/* measureText cache: repeated width measurements of the same text in the same font reuse the previous result */
+if (typeof CanvasRenderingContext2D !== 'undefined') { const P = CanvasRenderingContext2D.prototype, m0 = P.measureText, MC = new Map(); if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => MC.clear()); P.measureText = function (s) { const k = this.font + '\0' + s; let v = MC.get(k); if (v !== undefined) { MC.delete(k); MC.set(k, v); return v; } v = m0.call(this, s); if (MC.size >= 512) MC.delete(MC.keys().next().value); MC.set(k, v); return v; }; }
