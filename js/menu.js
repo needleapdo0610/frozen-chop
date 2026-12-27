@@ -427,7 +427,7 @@ NAV.ready = () => { // 屬性和寶箱在圖鑑裡的說明，還有分階段開
     NAV.next(S => { const q = PACE.next(S, 1)[0], l = q && PACE.lock(S, q.id); return l ? { icon: l.i, name: l.n, t: l.t, f: l.f, go: H => NAV.go(H, 'camp/next') } : null; });
   }
   if (typeof ELEM !== 'undefined') NAV.bossLine((S, I) => { const e = I.el || (ELEM.of && ELEM.of(I)); if (!e) return null; const k = ELEM.weakTo(e); return { icon: ELEM.by[k].icon, t: '怕' + ELEM.by[k].n, d: '牠是' + ELEM.by[e].n + '屬性，用' + ELEM.by[k].n + '打最痛' }; });
-  if (typeof CHEST !== 'undefined') { const req = S => CHEST.open(S); NAV.drop({ req, icon: 'chest1', t: '免費寶箱', d: Math.round(CHEST.boss * 100) + '% 機率' }); NAV.drop({ req, icon: 'cube0', t: '雪方塊', d: Math.round(CHEST.bossQ * 100) + '% 機率' }); }
+  if (typeof CHEST !== 'undefined') { const req = S => CHEST.open(S); NAV.drop({ req, icon: 'chest1', t: '免費寶箱', d: Math.round(CHEST.boss * 100) + '% 機率' }); NAV.drop({ req, icon: 'cube0', t: '雪冰塊', d: Math.round(CHEST.bossQ * 100) + '% 機率' }); }
 };
 NAV.ready();
 for (const f of [...(globalThis.NAVQ || []), ...(Array.isArray(globalThis.MENUQ) ? globalThis.MENUQ : [])]) { try { f(NAV); } catch (e) { console.error('NAVQ', e); } }

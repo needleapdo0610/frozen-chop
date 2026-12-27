@@ -29,7 +29,7 @@
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const snd = new Sound();
   /* 解析度：先看螢幕，再壓在大約 260 萬像素內；大螢幕多畫的像素看不太出來，卻會讓畫面變慢 */
-  const size = () => { W = innerWidth; Hh = innerHeight; const sd = devicePixelRatio || 1; dpr = Math.min(sd, 2.5, Math.max(1, Math.sqrt(2.6e6 / (W * Hh)))) * q; const hd = Math.min(sd, 2); cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); hv.width = Math.round(W * hd); hv.height = Math.round(Hh * hd); hv._d = hd; if (game) { const cs = getComputedStyle($('safe')); game.hud.safe = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 }; } };
+  const size = () => { W = innerWidth; Hh = innerHeight; const sd = devicePixelRatio || 1; dpr = PERF.dpr(W, Hh, sd); if (game) game.gfx.setShadow(PERF.shadow()); const hd = Math.min(sd, 2); cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); hv.width = Math.round(W * hd); hv.height = Math.round(Hh * hd); hv._d = hd; if (game) { const cs = getComputedStyle($('safe')); game.hud.safe = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 }; } };
   const away = (sec) => { const o = game.sim.offline(sec); if (o) game.hud.modal = { k: 'off', o }; };
   const start = async () => {
     const got = await Keep.open(); let s = got.st, carried = false; if (!s && (s = fromSafari())) carried = true; try { game = Keep.boot(s, q => new Game(gl, q, mk, snd)); } catch (e) { console.error(e); window.BOOT && !Keep.stuck ? BOOT.bad() : fail(Keep.stuck || '畫面啟動失敗，重新整理再試一次'); return; } try { localStorage.setItem(OWN, ME); } catch (e) { /* 無妨 */ } window.__game = game; { let v = .7; try { const q = parseFloat(localStorage.getItem('chop-vol')); if (q >= 0 && q <= 1) v = q; } catch (e) { /* 無妨 */ } game.hud.vol = v; game.keepVol = q => { try { localStorage.setItem('chop-vol', String(q)); } catch (e) { /* 無妨 */ } }; game.vol(); } game.dirty = save; game.wipe = () => { save(); if (cloud) cloud.drop(); }; mkBox(); size(); if (carried) { save(); game.hud.toast('進度接過來了', 'up'); } else if (s && s.t) away((Date.now() - s.t) / 1000); fromLink(); safe.begin(got); look(); if (HOME) checkNew(); else if (!box.open) box.hello(); addEventListener('hashchange', fromLink); requestAnimationFrame(loop);
@@ -40,13 +40,12 @@
   const swap = (dt) => { if (!fresh || !HOME) return; /* 只在自己的網址換；claude.ai 上不主動重新載入 */ const g = game, idle = !g.input.x && !g.input.z && J.id === null && !g.hud.panel && !g.hud.modal && !(box && box.open) && !Lay.inF(g.sim.p); quiet = idle ? quiet + dt : 0; if (quiet < 1.2) return; quiet = 0; const v = fresh; fresh = null; ver = v; try { if (sessionStorage.getItem(KEY + '-new') === v) return; sessionStorage.setItem(KEY + '-new', v); } catch (e) { return; } save(); Promise.race([Promise.all([...document.scripts].filter(s => s.src).map(s => fetch(s.src, { cache: 'reload' }).catch(() => { }))), new Promise(r => setTimeout(r, 8000))]).then(() => { save(); location.reload(); }); };
   setInterval(() => { if (game && !document.hidden) checkNew(); }, 6e5);
   let last = 0, acc = 1 / 60, slowN = 0, sv = 0, lock = false, chk = null;
+  PERF.change = () => { if (game) size(); }; PERF.hook();
   let shownUp = false; /* 第一張畫面畫好才收掉載入畫面：地形要長個一兩秒 */
   const loop = (t) => {
-    requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (!raw || raw > 1 || document.hidden) return; acc += (raw - acc) * .05;
-    keys(); game.step(Math.abs(raw - acc) < .006 ? acc : raw); game.view.render(cv.width, cv.height); game.hud.draw(hc, W, Hh, hv._d); if (!shownUp) { shownUp = true; $('load').hidden = true; if (window.BOOT) BOOT.up(); } // 間隔的小抖動抹平，移動才滑順
-    /* 跟不上 60 格就把解析度往下調一級；調了也沒變快（例如省電模式固定 30 格）就調回來，不白白變糊 */
-    if (chk) { if (++chk.n > 90) { if (acc > chk.a * .94) { q = chk.q; lock = true; game.gfx.setShadow(chk.s); size(); } chk = null; } }
-    else if (acc > .0192 && !lock) { if (++slowN > 45 && q > .55) { chk = { a: acc, q, s: game.gfx.ss, n: 0 }; q = Math.max(.55, q - .15); slowN = 0; if (q < .8) game.gfx.setShadow(1024); size(); } } else slowN = Math.max(0, slowN - 1);
+    requestAnimationFrame(loop); if (document.hidden) return; keys(); const go = PERF.tick(t, game, box && box.open); if (!go) return; const raw = (t - last) / 1000; last = t; if (!raw || raw > 1) { PERF.dirty = true; return; }
+    game.step(PERF.pace(raw, t)); if (go & 2) game.view.render(cv.width, cv.height); if (go & 4) game.hud.draw(hc, W, Hh, hv._d); if (!shownUp) { shownUp = true; $('load').hidden = true; if (window.BOOT) BOOT.up(); } // 間隔的小抖動抹平，移動才滑順
+    /* 跟不上時的處理在 perf.js 的 PERF.pace */
     swap(raw); sv += raw; if (sv > 8) { sv = 0; save(); if (cloud) cloud.push(); if (safe) safe.tick(8); }
   };
   /* 輸入：手指拖曳搖桿，或方向鍵 / WASD */

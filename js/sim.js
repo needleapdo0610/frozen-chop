@@ -298,9 +298,14 @@ class Sim {
   bounty(k) { if (!(this.s.pads.market || this.s.pads.street)) return 0; const c = Math.ceil((8 + this.s.stage * 1.5) * this.st.coinMul * k); this.gainC(c); return c; }
   bones() { const n = Math.max(1, Math.round(this.boneAt() * .05)) * this.st.boneN, k = Math.min(5, n); for (let j = 0; j < k; j++) { const a = (j - (k - 1) / 2) * .5; this.bonesD.push({ x: MAP.beast[0] + Math.sin(a), y: 3, z: MAP.beast[1] + 2, vx: Math.sin(a) * 4, vy: 9, vz: 4 + R() * 2, n: n / k, t: 0, rot: R() * 6, rest: false }); } this.ev('boneDrop', n); }
   chip(v) { const b = this.b; if (!(b.sh > 0)) return; b.sh -= v; if (b.sh > 0) return; b.sh = 0; b.brk = 2.5; b.cd = Math.max(b.cd, 2.7); b.ch = 0; this.hazards = []; for (let i = 0; i < 10; i++) this.dropSlice(this.p.x, this.p.z, this.sliceVal(), 0); this.ev('armorBreak', b); }
+  /* 獸王至少撐 STEADY 秒：打得比這快的部分只算兩成。屬性、寶箱、野區加成怎麼疊，王都不會幾秒就倒 */
+  steady(b, d) {
+    if (typeof DMY !== 'undefined' && DMY.busy) return d; if (b.t0 === undefined) { b.t0 = this.time; b.h0 = b.hp / b.max; }
+    const free = Math.max(0, b.hp - b.max * (b.h0 - (this.time - b.t0) / STEADY)); return d <= free ? d : free + (d - free) * .2;
+  }
   hurt(d, x, z, kind, far) {
     const b = this.b; if (b.st !== 'on') return; let cr = false; d *= (1 + this.st.powl) * (this.might > 0 ? 1.5 : 1) * (kind !== 0 && this.frostT > 0 ? 1.15 : 1); if (R() < this.st.crit) { d *= 3; cr = true; } if (b.info.hp0 && !this.noD) this.dA = (this.dA || 0) + d * (kind === 0 ? 1 - (this.mS || 0) : 1); if (b.ice > 0) d *= 1.5; if (b.sh > 0) d *= kind === 0 ? .5 : .1; else if (b.brk > 0) d *= 1.5;
-    b.hp -= d; this.armor(); b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
+    if (b.info.boss && !this.noD) d = this.steady(b, d); b.hp -= d; this.armor(); b.flash = 1; b.punch = Math.min(1, b.punch + (kind === 0 ? .8 : .25)); b.lean = clamp((MAP.beast[0] - x) * .1, -.5, .5);
     b.acc += Math.min(d, b.max) / b.max * b.info.n * b.info.rx; const c = Math.min(Math.floor(b.acc), 14); if (b.acc >= 1) { const v = Math.floor(b.acc) * this.sliceVal() / c; b.acc -= Math.floor(b.acc); for (let i = 0; i < c; i++) { this.dropSlice(x, z, v, kind); if (this.st.twin && R() < this.st.twin) this.dropSlice(x, z, v, kind); } }
     this.ev('hit', { d, x, z, kind, cr, far }); { const l = this.layers(), n = b.ly - l; b.ly = l; if (n > 0) this.breakBars(n); } if (b.hp <= 0) this.killBeast();
   }

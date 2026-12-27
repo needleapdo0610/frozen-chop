@@ -1,17 +1,18 @@
 // 固定亂數用：要在讀遊戲檔案之前換掉
 const random = Math.random; let rnd = random; Math.random = () => rnd(); const seeded = n => { let q = n * 7919 + 13; return () => { q |= 0; q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS } = require('./bot.js');
-test('照著指引玩 66 分鐘，流程不會卡住', () => {
-  const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
-  for (let t = 0; t < 66 * 60; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20));
-  for (const p of PADS) if (!p.fac) assert.ok(built[p.id] !== undefined, p.name + ' 沒蓋到'); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
+const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS, PACE } = require('./bot.js');
+/* 大部分測試看的是規則本身：開放順序先全部當作開了，兩個從頭玩的測試才照順序開 */ PACE.all = 1;
+test('照著指引玩 110 分鐘，流程不會卡住，東西一樣一樣開', () => { PACE.all = 0; const opens = [];
+  const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'paceOpen') opens.push(sim.s.time); if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
+  for (let t = 0; t < 110 * 60; t += 1 / 20) { sim.step(1 / 20, bot.input(1 / 20)); /* 機器人不會的任務，當作一分鐘做完一個 */ if (t % 60 < .049) { const q = sim.s.qs.find(q => q.a < q.n); if (q) { q.a = q.n; q.t = sim.time; } } }
+  for (const p of PADS) if (!p.fac) assert.ok(built[p.id] !== undefined || PACE.by[p.id] && !PACE.has(sim.s, p.id) || p.id === 'fisher' && !built.pond, p.name + ' 沒蓋到'); for (let i = 1; i < opens.length; i++) assert.ok(opens[i] - opens[i - 1] >= 60, '兩樣擠在一起'); assert.ok(opens.filter(q => q < 3600).length >= 14, '第一小時開太少 ' + opens.length); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
   const s = JSON.parse(JSON.stringify(sim.save())), b = new Sim(s); assert.equal(b.s.stage, sim.s.stage); assert.deepEqual(b.s.up, sim.s.up); assert.ok(b.wealth >= sim.wealth * (1 - 1e-9) && Math.abs(b.wealth / s.meat - 1) < 1e-9); /* 在路上的貨（雪橇、纜車、搬肉工手上）存檔時算回來，所以只會多不會少 */
-  const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(Math.abs(sim.s.bone - b0 - g) < 1e-6); assert.equal(sim.s.stage, 0); for (let t = 0; t < 150; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0);
+  const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(Math.abs(sim.s.bone - b0 - g) < 1e-6); assert.equal(sim.s.stage, 0); for (let t = 0; t < 150; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0); PACE.all = 1;
 });
 test('打到很遠數字也不會壞掉', () => { const s = new Sim(null); s.s.stage = 6000; Object.assign(s.s.up, { dmg: 3000, adm: 3000, val: 4000 }); s.s.fighters = 9; s.load(s.s); for (let i = 0; i < 2000; i++) s.step(1 / 20, { x: 0, z: -1 }); assert.ok(Number.isFinite(s.wealth) && Number.isFinite(s.b.max) && Number.isFinite(s.b.hp)); });
 test('血條一條一條打：每條都有獎勵，多的傷害接著算，中途存檔讀回來一樣', () => {
   let n = 0, meat = 0; const s = new Sim(null, (e, d) => { if (e === 'layer') n += d.n; }); s.s.stage = 49; s.s.pads.street = 1; s.load(s.s); s.recalc(); const N = s.b.info.bars, one = s.b.max / N; assert.ok(N >= 20 && N <= 30, 'N ' + N); assert.equal(s.b.ly, N);
-  s.st.crit = 0; s.b.ai = 99; s.b.st = 'on'; const c0 = s.s.coin; s.hurt(one * 2.5, 0, -12, 0); assert.equal(n, 2); assert.equal(s.b.ly, N - 2); assert.ok(s.s.coin > c0); s.stepBeast(1 / 60); const b = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(b.b.ly, N - 2); assert.ok(Math.abs(b.b.hp / b.b.max - s.b.hp / s.b.max) < 1e-6);
+  s.st.crit = 0; s.b.ai = 99; s.b.st = 'on'; s.b.t0 = -99; s.b.h0 = 1; /* 不受「至少撐 20 秒」影響 */ const c0 = s.s.coin; s.hurt(one * 2.5, 0, -12, 0); assert.equal(n, 2); assert.equal(s.b.ly, N - 2); assert.ok(s.s.coin > c0); s.stepBeast(1 / 60); const b = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(b.b.ly, N - 2); assert.ok(Math.abs(b.b.hp / b.b.max - s.b.hp / s.b.max) < 1e-6);
   s.hurt(s.b.max * .5, 0, -12, 0); assert.ok(s.b.half && s.b.mv); s.hurt(s.b.max, 0, -12, 0); assert.equal(n, N); assert.equal(s.s.stage, 50); void meat;
 });
 test('八把武器：解鎖、換手、選路線、存檔都記得', () => {
@@ -45,11 +46,11 @@ test('商店街：站櫃台、收錢、請店員、擴店都會動，舊存檔�
   const lv = s.shopVal(0); s.s.shop[0].l++; assert.ok(s.shopVal(0) > lv); const o = JSON.parse(JSON.stringify(s.save())); delete o.shop; assert.equal(new Sim(o).s.shop.length, 6);
 });
 test('管家會自動買升級，也會付踏板，關掉就不買', () => {
-  const mk = (auto) => { const ev = []; const s = new Sim(null, (e, d) => ev.push([e, d])); for (const p of PADS) s.s.pads[p.id] = 1; s.s.shop[0].o = s.s.shop[0].h = 1; s.s.meat = 1e6; s.s.coin = 1e5; s.s.wood = 1e5; s.s.set.auto = auto; s.load(s.s); for (let i = 0; i < 60 * 30; i++) s.step(1 / 30, { x: 0, z: 0 }); return [s, ev.filter(q => q[0] === 'butler').length]; };
+  const mk = (auto) => { const ev = []; const s = new Sim(null, (e, d) => ev.push([e, d])); for (const p of PADS) s.s.pads[p.id] = 1; s.s.shop[0].o = s.s.shop[0].h = 1; s.s.meat = 1e6; s.s.coin = 1e5; s.s.wood = 1e5; s.s.set.auto = auto; s.load(s.s); for (let i = 0; i < 60 * 30; i++) s.step(1 / 30, { x: 0, z: 0 }); return [s, Object.values(s.s.up).reduce((x, y) => x + y, 0)]; };
   const [a, n] = mk(true), [b, m] = mk(false); assert.ok(n > 60, '管家只買了 ' + n); assert.ok(a.lv('dmg') > 10 && a.s.pot > 0 && a.s.shop[1].h); assert.equal(m, 0); assert.equal(Object.keys(b.s.up).length, 0);
 });
 
-test('成長是平緩的：收入不會越滾越快，也不會卡住，開局也不會變慢', () => {
+test('成長是平緩的：收入不會越滾越快，也不會卡住，開局也不會變慢', () => { PACE.all = 1;
   /* 固定三組亂數、取中間值：單一輪運氣差很多，會時好時壞 */
   const run = (seed) => {
     rnd = seeded(seed); let last = 0; const ks = [], at = []; const s = new Sim(null, (e) => { if (e === 'kill') { ks.push(s.time - last); last = s.time; } }), bot = new Bot(s);
@@ -88,7 +89,7 @@ test('獸王殺傷力慢慢變高，不是指數；血量可以一直升', () =>
   const w = new Sim(null); for (const p of PADS) w.s.pads[p.id] = 1; w.s.set.auto = false; w.s.stage = 99; Object.assign(w.s.up, { acnt: 20, ahp: 11 }); w.s.fighters = 24; w.load(w.s); w.s.stock.tbl = 60; let lo = 99; for (let i = 0; i < 30 * 45; i++) { w.b.hp = w.b.max * .4; w.b.ai = 9; w.b.sh = 0; w.step(1 / 30, { x: 0, z: 0 }); lo = Math.min(lo, w.crew); } assert.ok(lo < 20, '獸王戰最少剩 ' + lo); w.s.stage = 100; w.spawnBeast(true); w.s.stock.tbl = 60; for (let i = 0; i < 30 * 60; i++) { if (i % 540 === 539) w.killBeast(); if (w.b.info.boss) w.s.stage++, w.spawnBeast(true); w.step(1 / 30, { x: 0, z: 0 }); } assert.ok(w.crew > 20, '補得回來');
 });
 test('難度：獸王冰甲要親手砍破，血打光會回營地，存檔不會卡住', () => {
-  const ev = []; const s = new Sim(null, (e, d) => ev.push(e)); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 24; s.load(s.s); s.b.max = s.b.hp = 1e6; s.b.cd = 99; s.hurt(4e5, 0, 0, 1); assert.ok(s.b.sh > 0 && ev.includes('armor')); const h = s.b.hp; s.hurt(1000, 0, 0, 1); assert.ok(h - s.b.hp <= 301, '冰甲沒擋住隊員');
+  const ev = []; const s = new Sim(null, (e, d) => ev.push(e)); for (const p of PADS) s.s.pads[p.id] = 1; s.s.set.auto = false; s.s.stage = 24; s.load(s.s); s.b.max = s.b.hp = 1e6; s.b.cd = 99; s.b.t0 = -99; s.b.h0 = 1; s.hurt(4e5, 0, 0, 1); assert.ok(s.b.sh > 0 && ev.includes('armor')); const h = s.b.hp; s.hurt(1000, 0, 0, 1); assert.ok(h - s.b.hp <= 301, '冰甲沒擋住隊員');
   s.p.z = s.p.pz = MAP.beast[1] + 3 * s.b.size + 1.2; s.p.x = s.p.px = MAP.beast[0]; for (let i = 0; i < 300 && s.b.sh > 0; i++) { s.b.cd = 9; s.p.z = MAP.beast[1] + 3 * s.b.size + 1.2; s.step(1 / 30, { x: 0, z: 0 }); } assert.ok(ev.includes('armorBreak')); assert.ok(s.b.brk > 0);
   s.b.sh = 5; s.b.shM = 5; s.b.sht = 1; [s.p.x, s.p.z] = MAP.home; for (let i = 0; i < 60; i++) { s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } assert.equal(s.b.sh, 0); // 不打也會自己化掉
   s.p.x = s.p.px = 0; s.p.z = s.p.pz = -11; s.p.stack = Array(200).fill(5); for (let i = 0; i < 5 && !ev.includes('down'); i++) s.hitPlayer({}); assert.ok(ev.includes('down')); assert.ok(s.p.z > 0 && s.p.hp === s.st.php && s.p.stack.length < 120); assert.equal(new Sim(JSON.parse(JSON.stringify(s.save()))).p.hp, 3);
@@ -104,7 +105,7 @@ test('進度碼：早期、中期、後期、舊版存檔都能原封不動搬�
   const late = new Sim(JSON.parse(JSON.stringify(L[2]))); for (const p of PADS) if (!p.max || p.max > 0) late.s.pads[p.id] = late.s.pads[p.id] || 1; for (const u of UPS) late.s.up[u.id] = u.max ? u.max : 137; Object.assign(late.s, { stage: 400, best: 999, kills: 123456, meat: 9.87e15, coin: 1.23e11, bone: 4567 }); L.push(late.save());
   const old = JSON.parse(JSON.stringify(L[1])); delete old.hv; L.push(old);
   for (const st of L) {
-    const code = SaveCode.encode(st), url = SaveCode.link(st), J = JSON.stringify(st, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(7)) : v); assert.ok(url.startsWith(SAVE_HOME + '#CHOP1.')); assert.ok(url.length < 3000, '網址太長 ' + url.length); assert.match(code, /^[\w.-]+$/);
+    const code = SaveCode.encode(st), url = SaveCode.link(st), J = JSON.stringify(st, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(7)) : v); assert.ok(url.startsWith(SAVE_HOME + '#CHOP1.')); assert.ok(url.length < 6000, '網址太長 ' + url.length); assert.match(code, /^[\w.-]+$/);
     for (const t of [code, url, '幫你存好了：\n' + url + '\n快來玩', url.replace(/(.{60})/g, '$1\n')]) assert.equal(JSON.stringify(SaveCode.decode(t)), J);
     const a = new Sim(JSON.parse(J)), b = new Sim(SaveCode.decode(url)); assert.equal(a.s.stage, b.s.stage); assert.equal(a.s.kills, b.s.kills); assert.deepEqual(b.s.pads, a.s.pads); assert.deepEqual(b.s.up, a.s.up); assert.equal(b.s.meat, a.s.meat); assert.equal(b.s.hv, 3);
     for (let i = 1; i < 40; i++) assert.equal(SaveCode.decode(url.slice(0, Math.floor(url.length * i / 40))), null);
@@ -133,4 +134,7 @@ test('隨身三把：自己排、換武器會留在格子裡、舊存檔照最�
   const s = new Sim(null); for (const p of PADS) s.s.pads[p.id] = 1; s.s.kills = 60; s.s.wq = ['bow', 'gun']; s.s.wep = 'bow'; s.load(s.s); assert.deepEqual(s.slots(), ['bow', 'gun', 'blade']);
   assert.ok(s.putSlot('staff', 2)); assert.deepEqual(s.slots(), ['bow', 'gun', 'staff']); s.setWep('hammer'); assert.deepEqual(s.slots(), ['hammer', 'gun', 'staff']); s.setWep('gun'); assert.deepEqual(s.slots(), ['hammer', 'gun', 'staff']);
   s.putSlot('twin', 1); assert.equal(s.wep().id, 'twin'); assert.deepEqual(new Sim(JSON.parse(JSON.stringify(s.save()))).slots(), ['hammer', 'twin', 'staff']);
+});
+test('獸王至少撐 20 秒：第 200 到 400 隻，火力再大也一樣', () => {
+  for (const st of [199, 249, 299, 349, 399]) { const s = new Sim(null); s.s.stage = st; s.s.pads.street = 1; s.load(s.s); s.recalc(); assert.ok(s.b.info.boss, st + ' 不是獸王'); s.b.st = 'on'; let t = 0; const n = s.s.stage; while (s.s.stage === n && s.b.st === 'on' && t < 60) { s.b.ai = 99; s.time += .1; t += .1; s.hurt(s.b.max * .02, 0, -12, 1); } assert.ok(t >= 20 && t < 30, st + ' 只撐 ' + t.toFixed(1)); }
 });

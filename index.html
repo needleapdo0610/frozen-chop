@@ -5,6 +5,18 @@
 <title>砍到天荒地凍</title>
 <meta name="claude:search" content="手機直向的 3D 雪地砍肉遊戲，企鵝廚師團砍巨獸、疊肉塔、打菜刀、雇工人，把營地變成全自動，可以無限玩。放置經營、疊疊樂、砍巨獸、idle tycoon arcade game with penguins in the snow.">
 <meta name="description" content="企鵝廚師團的雪地砍肉遊戲：砍巨獸、疊肉塔、打菜刀、雇工人，把整座營地變成全自動。可以一直玩下去。">
+<link rel="canonical" href="https://needleapdo0610.github.io/frozen-chop/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="砍到天荒地凍">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://needleapdo0610.github.io/frozen-chop/">
+<meta property="og:title" content="砍到天荒地凍｜企鵝廚師的雪地砍肉遊戲">
+<meta property="og:description" content="免費，打開網址就能玩。砍巨獸、把肉疊到天上、開店雇工人，再穿成一杯珍珠奶茶去打王。">
+<meta property="og:image" content="https://needleapdo0610.github.io/frozen-chop/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="戴廚師帽的企鵝背著高高一疊肉片，站在雪地裡的巨獸前面">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#cbd7f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -39,6 +51,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .sv-box .sv-note{color:#15877a;font-weight:800}.sv-box .sv-note:empty{display:none}.sv-box .bad{color:#c0392b}
 .sv-box .sv-warn{padding:10px 14px;border-radius:16px;background:#ffe1d9;color:#a5281b;font-weight:900;font-size:16px}
 .sv-ol{margin:0;padding-left:1.4em;font-size:15.5px;color:#352f63}.sv-ol li{margin:0 0 6px}
+.sv-box .la-h{margin:8px 0 -4px;font-size:16.5px;font-weight:900;color:#352f63}
+.la-ul{margin:0;padding-left:1.2em;font-size:15px;color:#5b5488}.la-ul li{margin:0 0 5px}
+.sv-box .la-ln{display:inline;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:#15776c;font:inherit;font-weight:800;text-decoration:underline}
+.sv-box .la-red{background:#ffe1d9;color:#a5281b}
+#load .la-tip{margin-top:6px;font-size:14px;font-weight:700;opacity:.85}
 .sv-card{display:grid;padding:10px 14px;border-radius:16px;background:#efe8fa;font-size:14px;color:#5b5488}
 .sv-card.on{background:#fff;box-shadow:inset 0 0 0 2.5px #ffc21a}
 .sv-card b{font-size:24px;font-weight:900;line-height:1.25;color:#352f63}
@@ -58,10 +75,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <button id="setb" type="button" aria-label="設定"></button>
 <div id="safe"></div>
 <div id="sv" hidden></div>
-<div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div><button id="again" type="button" hidden>再試一次</button></div>
+<div id="load"><img src="icon-192.png" alt=""><h1>砍到天荒地凍</h1><div id="msg">磨刀中…</div><div class="la-tip">會閃、會震動，怕閃可以到設定關小</div><button id="again" type="button" hidden>再試一次</button></div>
 <script>
 /* 換版那一分鐘可能抓到缺檔或新舊混在一起：還沒開起來就出錯時，隔幾秒自己重開；重開四次還不行才請玩家按 */
-window.VER = '20261226221323';
+window.VER = '20261227000108';
 window.BOOT = (function () {
   var K = 'chop-again', n = 9, t = 0, up = false, $ = function (i) { return document.getElementById(i); };
   try { n = +sessionStorage.getItem(K) || 0; } catch (e) { /* 記不住次數就不自動重開 */ }
@@ -75,6 +92,7 @@ window.BOOT = (function () {
 })();
 </script>
 <script src="js/gfx.js"></script>
+<script src="js/perf.js"></script>
 <script src="js/data.js"></script>
 <script src="js/layout.js"></script>
 <script src="js/sim.js"></script>
@@ -89,6 +107,8 @@ window.BOOT = (function () {
 <script src="js/game.js"></script>
 <script src="js/freeze.js"></script>
 <script src="js/crew.js"></script>
+<script src="js/elements.js"></script>
+<script src="js/arms.js"></script>
 <script src="js/dummy.js"></script>
 <script src="js/facilities.js"></script>
 <script src="js/treeking.js"></script>
@@ -98,12 +118,20 @@ window.BOOT = (function () {
 <script src="js/sky.js"></script>
 <script src="js/looks.js"></script>
 <script src="js/outfits.js"></script>
+<script src="js/chest.js"></script>
+<script src="js/wild.js"></script>
 <script src="js/minimap.js"></script>
 <script src="js/hints.js"></script>
 <script src="js/zones.js"></script>
+<script src="js/unlock.js"></script>
+<script src="js/quests.js"></script>
 <script src="js/fish.js"></script>
+<script src="js/butler.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/slim.js"></script>
+<script src="js/silly.js"></script>
+<script src="js/launch.js"></script>
+<script src="js/tune.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

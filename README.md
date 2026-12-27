@@ -22,4 +22,8 @@
 
 `npm test`：機器人照遊戲指引快轉玩 45 分鐘，確認流程不會卡住、存檔讀得回來。`node tools/bot.js 60` 會印出每個階段花多久。
 
-字型：Chiron GoRound TC（SIL Open Font License 1.1）。
+## 關於
+
+個人做好玩的免費遊戲，沒有廣告、不收錢，跟任何公司、品牌或別的遊戲都沒有合作或授權關係。造型和聲音都是用程式做出來的，沒有用別人的圖檔或音檔。
+
+字型：昭源環方 Chiron GoRound TC，只留遊戲用到的字，照 SIL Open Font License 1.1 使用，授權全文在 `fonts/OFL.txt`，換字型檔時要一起留著。

@@ -241,7 +241,7 @@ const beastPow = (st, camp = 0, boss = true) => 1 + .012 * Math.pow(st + 20 * ca
 const crewRef = (st, camp = 0) => (2 + .06 * Math.pow(st, 1.15)) * (1 + Math.min(.6, .06 * camp));
 const CREW = { boss: .27, half: 1.2, mad: 1.45, beast: .28, soft: .9, over: .2, wave: [.1, .15, .2], gap: 1.7, gapB: 6.5 };
 /* 獸王至少要打這麼久：血量不會低於「最近實際打出來的最高每秒傷害」× FLOOR 秒 */
-const FLOOR = 27;
+const FLOOR = 27, STEADY = 22;
 /* 血量倍數：前幾隻從 2 倍慢慢加到 10 倍，之後都是 10 倍。血條分成好幾條，一條大約是以前的一隻 */
 const hpX = st => [2, 3, 4, 6, 7, 9][st] || 10, hpN = (st, boss) => Math.round(hpX(st) * (1 + Math.min(1, st / 60)) * (boss ? 1.5 : 1));
 const clampN = (v, a, b) => v < a ? a : v > b ? b : v;
