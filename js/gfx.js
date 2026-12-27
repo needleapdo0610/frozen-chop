@@ -30,6 +30,8 @@ class Geo {
     this.p.push(P[0], P[1], P[2]); this.n.push(a / l, b / l, d / l); this.c.push(c[0], c[1], c[2]);
     return this.p.length / 3 - 1;
   }
+  /* 每一片三角形都照法線朝外：順序繞反的翻回來（從第 i0 個開始） */
+  face(i0 = 0) { const p = this.p, n = this.n, I = this.i; for (let t = i0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, N = n[a] + n[b] + n[c], M = n[a + 1] + n[b + 1] + n[c + 1], O = n[a + 2] + n[b + 2] + n[c + 2]; if (x * N + y * M + z * O < -.05 * Math.sqrt((x * x + y * y + z * z) * (N * N + M * M + O * O))) { const q = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = q; } } return this; }
   at(x, y, z, f) { this.x.push().move(x, y, z); f(this); this.x.pop(); return this; }
   tf(t, f) { this.x.push(); t(this.x); f(this); this.x.pop(); return this; }
   grid(nu, nv, f, c) { // f(u,v)->[x,y,z,nx,ny,nz]
@@ -70,11 +72,14 @@ class Geo {
     }
     return this;
   }
-  // 凸多邊形擠出，厚度沿 z，pts 逆時針
+  /* 多邊形擠出，厚度沿 z。順時針給的點會自己轉正、凹的形狀照角切，不然正面會不見，背面貼著別的面一直閃（風箏破圖就是這樣） */
   slab(pts, d, c, edge) {
-    const f = (z, nz, col) => { const b = this.p.length / 3; for (const q of pts) this.v(q[0], q[1], z, 0, 0, nz, col); for (let k = 1; k < pts.length - 1; k++) nz > 0 ? this.i.push(b, b + k, b + k + 1) : this.i.push(b, b + k + 1, b + k); };
+    const cr = (a, b, q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); let A = 0; for (let k = 1; k < pts.length - 1; k++) A += cr(pts[0], pts[k], pts[k + 1]); if (A < 0) pts = pts.slice().reverse(); const m = this.x.m, up = (m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8])) > 0; // 照鏡子翻過來的（斧頭另一半）也要朝外
+    let T = []; for (let k = 1; k < pts.length - 1; k++) { if (cr(pts[0], pts[k], pts[k + 1]) < -1e-6) { T = null; break; } T.push([0, k, k + 1]); }
+    if (!T) { T = []; const I = pts.map((_, i) => i); for (let go = 1; go && I.length > 3;) { go = 0; for (let k = 0; k < I.length; k++) { const n = I.length, a = I[(k + n - 1) % n], b = I[k], e = I[(k + 1) % n]; if (cr(pts[a], pts[b], pts[e]) < 1e-9 || I.some(j => j !== a && j !== b && j !== e && cr(pts[a], pts[b], pts[j]) > 0 && cr(pts[b], pts[e], pts[j]) > 0 && cr(pts[e], pts[a], pts[j]) > 0)) continue; T.push([a, b, e]); I.splice(k, 1); go = 1; break; } } if (I.length === 3) T.push(I); }
+    const f = (z, nz, col) => { const b = this.p.length / 3; for (const q of pts) this.v(q[0], q[1], z, 0, 0, nz, col); for (const t of T) nz > 0 === up ? this.i.push(b + t[0], b + t[1], b + t[2]) : this.i.push(b + t[0], b + t[2], b + t[1]); };
     f(d / 2, 1, c); f(-d / 2, -1, c);
-    for (let k = 0; k < pts.length; k++) { const a = pts[k], q = pts[(k + 1) % pts.length], nx = q[1] - a[1], ny = a[0] - q[0], l = Math.hypot(nx, ny) || 1, b = this.p.length / 3, e = edge || c; this.v(a[0], a[1], d / 2, nx / l, ny / l, 0, e); this.v(q[0], q[1], d / 2, nx / l, ny / l, 0, e); this.v(q[0], q[1], -d / 2, nx / l, ny / l, 0, e); this.v(a[0], a[1], -d / 2, nx / l, ny / l, 0, e); this.i.push(b, b + 2, b + 1, b, b + 3, b + 2); }
+    for (let k = 0; k < pts.length; k++) { const a = pts[k], q = pts[(k + 1) % pts.length], nx = q[1] - a[1], ny = a[0] - q[0], l = Math.hypot(nx, ny) || 1, b = this.p.length / 3, e = edge || c; this.v(a[0], a[1], d / 2, nx / l, ny / l, 0, e); this.v(q[0], q[1], d / 2, nx / l, ny / l, 0, e); this.v(q[0], q[1], -d / 2, nx / l, ny / l, 0, e); this.v(a[0], a[1], -d / 2, nx / l, ny / l, 0, e); up ? this.i.push(b, b + 2, b + 1, b, b + 3, b + 2) : this.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     return this;
   }
   // 沿路徑的管子，pts=[[x,y,z,r],...]
@@ -124,7 +129,7 @@ const VS_DEC = `attribute vec2 aQ; attribute vec4 iA,iB,iC,iD; uniform mat4 uVP;
 varying vec2 vQ,vUV; varying vec4 vCol,vD; varying float vK,vP;
 void main(){ float c=cos(iA.w),s=sin(iA.w); vec2 q=aQ*iB.xy*.5; q=vec2(q.x*c-q.y*s,q.x*s+q.y*c); vec3 w;
  if(iB.z<9.5) w=iA.xyz+vec3(q.x,0.,-q.y); else w=iA.xyz+uR*q.x+uU*q.y;
- vQ=aQ; vUV=mix(iD.xy,iD.zw,vec2(aQ.x*.5+.5,.5-aQ.y*.5)); vCol=iC; vD=iD; vK=iB.z; vP=iB.w; gl_Position=uVP*vec4(w,1.); }`;
+ vQ=aQ; vUV=mix(iD.xy,iD.zw,vec2(aQ.x*.5+.5,.5-aQ.y*.5)); vCol=iC; vD=iD; vK=iB.z; vP=iB.w; gl_Position=uVP*vec4(w,1.); if(iB.z<9.5) gl_Position.z-=.1/gl_Position.w; /* 地上的光圈往鏡頭拉近一點點，不跟木板、地斑搶同一層 */ }`;
 const FS_DEC = `precision highp float; varying vec2 vQ,vUV; varying vec4 vCol,vD; varying float vK,vP; uniform sampler2D uTex;
 float rb(vec2 p,float r){ vec2 q=abs(p)-(1.-r); return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 void main(){ float r=length(vQ),a=0.,add=vD.x; vec3 c=vCol.rgb;

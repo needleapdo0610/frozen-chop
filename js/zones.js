@@ -166,7 +166,7 @@ const ZN = typeof CR === 'undefined' || typeof Lay === 'undefined' ? null : (() 
     if (!w.zs) {
       if (w.tg && (w.tg.dead || w.tg.fly)) w.tg = null;
       if (!w.tg) { let b = null, bd = 1e9; for (const it of S.items) if (it.rest && !it.fly && !it.dead && !it.claim) { const d = D(w.x, w.z, it.x, it.z) + rnd() * .8; if (d < bd) { bd = d; b = it; } } if (b) { b.claim = w; w.tg = b; } }
-      if (w.tg) { const g = w.tg; if (D(w.x, w.z, g.x, g.z) < .55 || S.go(w, g.x, g.z, dt, 1.1)) { for (const it of S.items) if (it.rest && !it.fly && !it.dead && w.val.length < cap && D(w.x, w.z, it.x, it.z) < .8 * ov) { it.dead = true; if (it.claim && it.claim !== w) it.claim.tg = null; if (D(w.x, w.z, it.x, it.z) > .9) S.fly('meat', [it.x, .2, it.z], [w.x, 1.1, w.z], { d: .25 }); w.val.push(it.val); w.act = .15; } w.tg = null; if (w.val.length >= cap) w.zs = 1; } }
+      if (w.tg) { const g = w.tg; if (D(w.x, w.z, g.x, g.z) < .55 || S.go(w, g.x, g.z, dt, 1.1)) { for (const it of S.items) if (it.rest && !it.fly && !it.dead && w.val.length < cap && D(w.x, w.z, it.x, it.z) < .8 * ov) { it.dead = true; if (it.old) S.gainM(-it.val); if (it.claim && it.claim !== w) it.claim.tg = null; if (D(w.x, w.z, it.x, it.z) > .9) S.fly('meat', [it.x, .2, it.z], [w.x, 1.1, w.z], { d: .25 }); w.val.push(it.val); w.act = .15; } w.tg = null; if (w.val.length >= cap) w.zs = 1; } }
       else if (w.val.length) w.zs = 1; else { const j = pick(S, w); if (j) { w.job = j; w.t = 0; } else S.face(w, ...MAP.beast, dt); }
     } else if (S.go(w, ...near(f.a, w), dt)) { face(S, w, f.a, dt); if (w.t > .2) { let v = 0; for (const x of w.val) v += x; q.v += v; q.n += w.val.length; show(S, 'meat', [w.x, w.z, 1], [...f.a, .5], w.val.length); w.val = []; w.zs = 0; w.t = 0; } } else w.t = 0;
     w.n = w.val.length;
@@ -213,7 +213,7 @@ if (ZN) {
       if (k === 'meat') s.meat += v; else if (k === 'raw') s.stock.raw += n; else if (k === 'log') s.stock.fuel += n; else if (k === 'blade') s.stock.blade += n; else if (k === 'crate') box += n; }
     for (const w of this.workers) if (w.role === 'hauler') for (const x of w.val) s.meat += x;
     /* 路上的貨箱先擺到最缺貨的店 */ for (; box >= 1; box--) { let m = null; for (const q of s.shop) if (q.o && q.st < 60 && (!m || q.st < m.st)) m = q; if (!m) break; m.st++; }
-    return s; });
+    if (s.em) s.em[1] = Number((s.meat || 0).toPrecision(6)); /* 路上的肉也算進「已經換算過」的那一份 */ return s; });
   /* 交貨點擋一下路，才不會走進去 */
   wrap(P, 'cols', function (o) { const b = o.call(this); if (!ZN.on(this) || this._znB) return b; if (this._znC === b && this._znCK === this._znK && this._znD2) return this._znD2; this._znB = 1; try { const G = ZN.geom(this); this._znC = b; this._znCK = this._znK; const L = b.slice(); for (const id in G.f) for (const [p, e] of [[G.f[id].a, 0], [G.f[id].b, 1]]) if (!(G.f[id].fac && !e)) L.push(e || G.f[id].kind === 'meat' ? [p[0], p[1], .62] : [p[0] - .72, p[1] - .52, .16]); return this._znD2 = L; } finally { this._znB = 0; } });
   /* 原本的纜車：市集和商店街那兩條，除了原本順便帶的，也載工人要用的貨 */
@@ -225,7 +225,7 @@ if (ZN && typeof View !== 'undefined') {
   const wrap = CR.wrap, V = View.prototype, T = ZN.T, FC_ = typeof facM !== 'undefined';
   const HAT = { porter: 'hatPort', cashier: 'hatCash', jack: 'hatJack', stoker: 'hatStok', miner: 'hatMine', smith: 'hatSmith', courier: 'hatCour', hauler: 'hatHaul', runner: 'zwCap', waiter: 'hatCook' }, KIND = { porter: 'crate', cashier: 'bundle', jack: 'log', stoker: 'log', miner: 'ore', smith: 'ingot', courier: 'blade', hauler: 'meat', runner: 'meat', waiter: 'dish' }, STEP = { meat: .12, log: .24, crate: .25, bundle: .15 };
   const build = (M, G) => {
-    if (M.zwVest) return; const C = hex, W = [1, 1, 1], mk = (k, f, o) => { const g = new Geo(); f(g); M[k] = G.mesh(g, o); };
+    if (M.zwVest) return; const C = hex, W = [1, 1, 1], mk = (k, f, o) => { const g = new Geo(); f(g); M[k] = G.mesh(g.face(), o); };
     const wood = C(0xb0764a), woodD = C(0x8a5636), woodL = C(0xd29a63), gold = C(0xffc94d), cream = C(0xfff6e6), red = C(0xe2574c), dark = C(0x2a2740), iron = C(0x5d6480), snow = C(0xfafcff), fur = C(0xb98a5e), furD = C(0x8f6440), furL = C(0xf0dcc0), teal = C(0x3fb6a8);
     const rad = y => Math.sqrt(Math.max(.02, 1 - Math.pow((y - .47) / .47, 2)));
     /* 背心：前面開襟，顏色由哪一區決定 */
@@ -234,7 +234,7 @@ if (ZN && typeof View !== 'undefined') {
     mk('zwTrim', g => { g.at(0, .79, -.01, q => q.torus(.275, .075, cream, 16, 7)); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const y = .7 - i * .11, r = rad(y), a = .6 * s; g.at(Math.sin(a) * (r * .4 + .045), y, Math.cos(a) * (r * .385 + .045), q => q.ball(.04, .06, .04, cream, 6)); } g.at(0, .5, -.425, q => q.tf(k => k.rx(1.5708), z => z.cyl(.12, .12, .04, cream, 14, .01))); g.at(.13, .52, .4, q => q.ball(.035, .035, .03, gold, 6)); }, { cast: false });
     mk('zwCap', g => { g.at(0, 1.13, 0, q => q.torus(.28, .05, cream, 16, 6)); g.at(0, 1.19, 0, q => q.lathe([[0, .14], [.2, .12], [.3, 0], [.27, -.07]], [C(0xffb43c), C(0xffb43c), cream], 14)); g.at(0, 1.34, 0, q => q.ball(.06, .06, .06, red, 7)); g.at(0, .42, .33, q => q.box(.4, .42, .08, cream, .04)); g.at(0, .47, .375, q => q.box(.2, .12, .03, C(0xffb43c), .01)); });
     /* 掃把 */
-    mk('zwBroom', g0 => g0.tf(k => k.rx(1.5708), g => { g.at(0, -.3, 0, q => q.cyl(.03, .035, 1.25, woodL, 7)); g.at(0, .95, 0, q => q.cyl(.07, .07, .1, red, 8)); g.at(0, 1.02, 0, q => q.lathe([[.06, .02], [.16, .3], [.2, .42], [0, .42]], [C(0xe8c46a), C(0xd9ae4c), C(0xc99a3c)], 9)); }));
+    mk('zwBroom', g0 => g0.tf(k => k.rx(1.5708), g => { g.at(0, -.3, 0, q => q.cyl(.03, .035, 1.25, woodL, 7)); g.at(0, .95, 0, q => q.cyl(.07, .07, .1, red, 8)); g.at(0, 1.02, 0, q => q.lathe([[0, .42], [.2, .42], [.16, .3], [.06, .02]], [C(0xc99a3c), C(0xd9ae4c), C(0xe8c46a)], 9)); }));
     /* 交貨點：木棧板、兩根短柱、招牌 */
     mk('zwDock', g => { g.at(0, .06, 0, q => q.box(1.5, .06, 1.15, woodD, .02)); for (let i = 0; i < 5; i++) g.at(-.6 + i * .3, .12, 0, q => q.box(.26, .07, 1.22, i % 2 ? wood : woodL, .02)); g.at(-.72, 0, -.52, q => q.cyl(.05, .06, 1.5, woodD, 7)); g.at(-.72, 1.5, -.52, q => q.ball(.09, .06, .09, snow, 8)); for (const p of [[.66, -.48], [.66, .48], [-.66, .48]]) g.at(p[0], .1, p[1], q => { q.cyl(.05, .06, .26, wood, 7); q.at(0, .28, 0, z => z.ball(.07, .045, .07, snow, 7)); }); }, { cast: false });
     mk('zwPost', g => { g.cyl(.05, .06, 1.5, woodD, 7); g.at(0, 1.5, 0, q => q.ball(.09, .06, .09, snow, 8)); g.at(0, .06, 0, q => q.ball(.2, .1, .2, snow, 8)); });

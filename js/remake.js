@@ -255,7 +255,7 @@ globalThis.RM = RM;
     },
     /* 被電死：先定住變成黑白閃爍的骨架光，再變成一顆冒煙的焦麻糬掉下來 */
     die(S, q) { q.T = .62; q.vx *= .25; q.vz *= .25; q.vy = 3; q.sp = 0; q.w = R(); q.dr = (dw, V, q) => { const t = q.t, s = q.sc * (q.k === 'boss' ? 2.25 : 1.12), z = t < .2; if (z) { const on = Math.floor(t / .045) % 2; dw(V, q.k, q.x + (R() - .5) * .12, .35, q.z, q.rot, s * 1.12, { c: on ? [1, 1, 1] : [.12, .1, .28], sq: -.5, f: on ? 2 : 1, up: .1 }); } else { const k = (t - .2) / .42; dw(V, q.k, q.x, Math.max(0, .9 * Math.sin(Math.min(1, k * 1.7) * 3.14)), q.z, q.rot + k * 2, s * (k > .8 ? 1 - (k - .8) * 2 : 1), { c: [.2, .17, .3], sq: k > .6 ? .7 : 0, f: .05, rz: .25 }); if (!q.sm) { q.sm = 1; PEN.smoke(q.x, .8, q.z, .42, PEN.pal('char'), { n: 3, up: 1.5, T: .7 }); } } }; q.end = (V, q) => { PEN.spray(q.x, .5, q.z, 5, PEN.pal('meat'), { v: 5, w: .13 }); }; },
-    pose(A, o) { if (!A.on) return; const M = ARM.by.kite; if (M.vm) o.mesh = [M.vm.arm('reel', M.vt), M.vm.arm('reel', M.vt)]; o.mesh2 = null; o.hs = 1.2; const k = A.fl; o.ar = [-1.8 - k * .5, -.2]; o.al = [-1.7 - k * .5, -.3]; o.lean = -.12; },
+    pose(A, o) { if (!A.on) return; const M = ARM.by.kite; if (M.vm) o.mesh = [M.vm.arm('reel', M.vt)]; o.mesh2 = null; o.hs = 1.2; const k = A.fl; o.ar = [-1.8 - k * .5, -.2]; o.al = [-1.7 - k * .5, -.3]; o.lean = -.12; },
     fx(v, d) {
       const P = this.pals(d.tr), cm = RM.calm(v) ? .4 : 1; if (d.k === 'storm') { ARM.shake(v, .2 * cm); return; }
       if (d.k === 'hush') return; if (d.k === 'end') { ARM.shake(v, .55 * cm); ARM.knock(v, 1.3); v.stop = Math.max(v.stop, .07); PEN.push = Math.max(PEN.push || 0, .1 * cm); PEN.shock(d.x, d.z + .5, 6.5, P.z, { T: .5 }); PEN.dimA = 1 * cm; return; }
@@ -282,6 +282,7 @@ if (typeof View !== 'undefined') {
       el(0, .29, -.02, .31, .27, .48, (u, v) => v > .6 ? wh : nv, 8, 4); el(0, .46, .42, .23, .22, .22, (u, v, q) => q[2] > .1 && q[1] < .08 ? wh : nv, 7, 4); g.at(0, .58, .39, q => q.lathe([[0, .24], [.2, 0]], sc, 6)); g.at(0, .42, .62, q => q.tf(x => x.rx(1.5708), v => v.lathe([[0, .17], [.07, 0]], o, 4)));
       for (const s of [-1, 1]) { tri([[s * .22, .34, .16], [s * .62, .22, -.1], [s * .24, .3, -.2]], nv); tri([[s * .05, .2, -.42], [s * .26, .17, -.72], [s * .04, .17, -.7]], o); tri([[s * .05, .49, .645], [s * .13, .49, .625], [s * .09, .58, .6]], dk); }
       g.at(0, .36, .24, q => q.tf(x => x.rx(1.35), v => v.lathe([[.27, .07], [.29, -.05]], sc, 7)));
+      g.face();
     },
     cloudF(g) { const dk = hex(0x1f1a45), wh = [1, 1, 1]; for (const s of [-1, 1]) { g.at(s * .26, 0, 0, q => q.ball(.17, .2, .08, wh, 10)); g.at(s * .22, -.03, .06, q => q.ball(.075, .1, .05, dk, 8)); g.at(s * .25, .2, .06, q => q.tf(x => x.rz(s * .42), v => v.box(.36, .1, .06, dk, .02))); } },
     crownS(g) { const c = hex(0xffc94d); g.lathe([[.5, .34], [.62, 0]], c, 8); g.lathe([[.6, 0], [.48, .34]], mixC(c, [1, 1, 1], .3), 8); for (let i = 0; i < 5; i++) { const a = i * 1.2566; g.at(Math.sin(a) * .52, .3, Math.cos(a) * .52, q => q.lathe([[0, .42], [.2, 0]], c, 4)); } },

@@ -65,6 +65,26 @@ const PERF = {
     else { this.slow = Math.max(0, this.slow - 1); if ((this.k < 1 || this.lite) && a < T * 1.05 && (this.good += raw) > this.gw) { this.good = 0; this.up = t; if (this.k < 1) { this.k = Math.min(1, this.k + .15); ch = true; } else if (this.cpu < 9) this.thin(this.lite - 1); } }
     if (ch && this.change) this.change(); return Math.abs(raw - a) < .006 ? a : raw;
   },
+  /* ---- 先把整座營地看過一遍：每一區排一次、不送去畫。商店、設施、地標都是第一次看到才捏模型，先捏好，走過去才不會頓 ---- */
+  dry: false,
+  spots() { const o = [], L = typeof Lay !== 'undefined' && Lay.now; if (!L || !L.cells) return o; const C = Object.values(L.cells); let a = 1e9, b = -1e9, p = 1e9, q = -1e9; for (const c of C) { a = Math.min(a, c.x - c.w / 2); b = Math.max(b, c.x + c.w / 2); p = Math.min(p, c.z - c.h / 2); q = Math.max(q, c.z + c.h / 2); } for (let z = p + 8; z < q + 12; z += 24) for (let x = a + 6; x < b + 6; x += 18) if (C.some(c => Math.abs(c.x - x) < c.w / 2 + 12 && Math.abs(c.z - z) < c.h / 2 + 16)) o.push([x, z]); return o; },
+  look(g, at) { const V = g.view, c = V.cam, k = { ...c }, R = V.bTop, n = V.parts.length; this.dry = true; try { c.x = at[0]; c.z = at[1]; c.shake = 0; V.render(innerWidth, innerHeight); } finally { this.dry = false; Object.assign(c, k); V.bTop = R; V.parts.length = Math.min(n, V.parts.length); } },
+  /* 開遊戲時：在載入畫面後面做 */
+  warm(g) { for (const q of this.spots()) this.look(g, q); },
+  /* ---- 搬營地的幕：新營地的地形要算一下（慢的手機一兩秒）。先用雪把畫面蓋住，蓋好了才算，算好才拉開。
+     雪是 CSS 動畫，遊戲在算的時候它照樣在飄。回傳 true = 這一格別的都先不要做 ---- */
+  cov: null, layL: null,
+  cover(g, t) {
+    if (typeof Lay === 'undefined' || typeof document === 'undefined' || !document.body || !document.body.appendChild) return false; const C = this.cov;
+    if (!C) { const L = Lay.now, was = this.layL; this.layL = L; if (!was || was === L) return false; this.cov = { t, n: 0, q: null, el: this.sheet() }; return true; }
+    if (t - C.t < 320) return true; if (!C.q) { C.q = this.spots(); try { g.view.update(1 / 60); } catch (e) { /* 下面照畫 */ } this.look(g, [g.sim.p.x, g.sim.p.z]); this.look(g, [g.sim.p.x, g.sim.p.z]); return true; }
+    const t0 = performance.now(); while (C.n < C.q.length && performance.now() - t0 < 10) this.look(g, C.q[C.n++]); if (C.n < C.q.length) return true;
+    const el = C.el; this.cov = null; this.layL = Lay.now; this.dirty = true; el.style.animation = 'mvout .45s ease-in .12s both'; setTimeout(() => el.remove(), 700); return false;
+  },
+  sheet() {
+    if (!document.getElementById('mvcss')) { const s = document.createElement('style'); s.id = 'mvcss'; s.textContent = '@keyframes mvin{from{opacity:0}}@keyframes mvout{to{opacity:0}}@keyframes mvfall{to{transform:translate3d(-360px,360px,0)}}#mv{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none;background:linear-gradient(#dfe6fb,#f7f8ff);animation:mvin .28s ease-out both;display:flex;align-items:center;justify-content:center;font:900 24px GoRound,"PingFang TC","Noto Sans TC",sans-serif;color:#352f63}#mv i{position:absolute;inset:-370px -370px -10px -10px;background:radial-gradient(circle,#fff 0 6px,transparent 7px) 12px 31px/120px 120px,radial-gradient(circle,#fff 0 4px,transparent 5px) 41px 7px/90px 180px,radial-gradient(circle,#c3cff3 0 3px,transparent 4px) 22px 54px/72px 60px,radial-gradient(circle,#b4c3ef 0 2px,transparent 3px) 65px 80px/180px 90px,radial-gradient(circle,#fff 0 9px,transparent 10px) 140px 90px/360px 180px;animation:mvfall 2.6s linear infinite;will-change:transform}#mv b{position:relative;padding:8px 22px;border-radius:22px;background:#fff}@media (prefers-reduced-motion:reduce){#mv i{animation:none}}'; document.head.appendChild(s); }
+    const old = document.getElementById('mv'); if (old) old.remove(); const d = document.createElement('div'); d.id = 'mv'; d.appendChild(document.createElement('i')); const b = document.createElement('b'); b.textContent = '搬家中…'; d.appendChild(b); document.body.appendChild(d); return d;
+  },
   /* ---- 看張數：設定裡打開才有，平常連元素都不建 ---- */
   SHOW: 'chop-fps', show: false, fN: 0, fT: 0, fW: 0, fC: 0,
   meter(on) { this.show = on; this.fN = this.fW = this.fC = 0; this.fT = performance.now(); try { on ? localStorage.setItem(this.SHOW, '1') : localStorage.removeItem(this.SHOW); } catch (e) { /* 無妨 */ } let q = document.getElementById('fps'); if (!on) { if (q) q.remove(); return; } if (!q) { q = document.createElement('div'); q.id = 'fps'; q.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 2px);z-index:3;padding:1px 8px;border-radius:9px;background:rgba(35,30,71,.72);color:#fff;font:800 12px/1.5 ui-monospace,Menlo,monospace;pointer-events:none;white-space:pre'; q.textContent = '量張數中'; document.body.appendChild(q); } },
@@ -84,12 +104,14 @@ const PERF = {
     if (typeof Hud === 'undefined') return; const P = Hud.prototype, T0 = P.T, w0 = P.world, N = this.NUM, n = N.length; if (!T0 || !w0 || !/this\.spr\('t' \+ s \+ z/.test(String(T0))) return;
     P.world = function (...a) { this._wt = 1; try { return w0.apply(this, a); } finally { this._wt = 0; } };
     const num = s => { let d = 0; for (let i = 0; i < s.length; i++) { const k = N.indexOf(s[i]); if (k < 0) return false; if (k < 10) d = 1; } return d && s.length < 14; };
+    const SEEN = new Map();
     P.T = function (c, s, x, y, size, col, al = 'left', w = 800, st) {
       if (!st) return T0.call(this, c, s, x, y, size, col, al, w, st); s = String(s); const p = st[1]; let z = Math.round(size); if (this._wt && z > 12) z = PERF.SZ.find(v => v >= size) || z;
       if (num(s)) {
+        /* 同一個數字第二格還在，就拼成一張留著，之後一格只貼一次（不用每個字貼兩次） */ const nk = 'N' + s + '_' + z + w + col + st[0] + p, e = this.sp.get(nk); if (e) { e.f = this.t; const r = size / z, W = e.tw * r; c.drawImage(e.cv, x - (p + 2) * r - (al === 'center' ? W / 2 : al === 'right' ? W : 0), y - (z * .75 + p) * r, e.w * r, e.h * r); return; }
         const ch = Math.ceil(z * 1.5 + p * 2), cw = Math.ceil(z * 10.5 + 16 * (p * 2 + 2)), q = this.spr('n#' + z + w + col + st[0] + p, cw, ch * 2, () => { }), r = size / z, d = this.dpr || 2; if (!q.g) { q.g = new Float32Array(n).fill(-1); q.x = new Float32Array(n); q.nx = 0; } let W = 0, ok = true;
         for (let i = 0; i < s.length; i++) { const k = N.indexOf(s[i]); let v = q.g[k]; if (v < 0) { this.font(c, z, w); v = c.measureText(s[i]).width; const u = Math.ceil(v + p * 2 + 2); if (q.nx + u > cw) { ok = false; break; } q.g[k] = v; q.x[k] = q.nx; const g = q.cv.getContext('2d'), gx = q.nx + p + 1, gy = z * .75 + p; q.nx += u; g.save(); this.font(g, z, w); g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.miterLimit = 2; g.lineWidth = p; g.strokeStyle = st[0]; g.strokeText(s[i], gx, gy); g.fillStyle = col; g.fillText(s[i], gx, gy + ch); g.restore(); } W += v; }
-        if (ok) { const X0 = x - (al === 'center' ? W * r / 2 : al === 'right' ? W * r : 0), Y0 = y - (z * .75 + p) * r; for (let f = 0; f < 2; f++) { let X = X0; for (let i = 0; i < s.length; i++) { const k = N.indexOf(s[i]), u = q.g[k] + p * 2 + 1; if (s[i] !== ' ') c.drawImage(q.cv, q.x[k] * d, f * ch * d, u * d, ch * d, X - (p + 1) * r, Y0, u * r, ch * r); X += q.g[k] * r; } } return; }
+        if (ok) { if (c.fontReset && SEEN.get(nk) !== undefined && this.t - SEEN.get(nk) < .2 && this.t > SEEN.get(nk)) { const e2 = this.spr(nk, W + p * 2 + 4, ch, g => { const m = q.cv, y0 = 0; for (let f = 0; f < 2; f++) { let X = 1; for (let i = 0; i < s.length; i++) { const k = N.indexOf(s[i]), u = q.g[k] + p * 2 + 1; if (s[i] !== ' ') g.drawImage(m, q.x[k] * d, f * ch * d, u * d, ch * d, X, y0, u, ch); X += q.g[k]; } } }); e2.tw = W; SEEN.delete(nk); } else { if (SEEN.size > 300) SEEN.clear(); SEEN.set(nk, this.t); } const X0 = x - (al === 'center' ? W * r / 2 : al === 'right' ? W * r : 0), Y0 = y - (z * .75 + p) * r; for (let f = 0; f < 2; f++) { let X = X0; for (let i = 0; i < s.length; i++) { const k = N.indexOf(s[i]), u = q.g[k] + p * 2 + 1; if (s[i] !== ' ') c.drawImage(q.cv, q.x[k] * d, f * ch * d, u * d, ch * d, X - (p + 1) * r, Y0, u * r, ch * r); X += q.g[k] * r; } } return; }
       }
       const k = 't' + s + z + w + col + st[0] + p; let q = this.sp.get(k); if (q) q.f = this.t;
       if (!q || q.tw === undefined) { this.font(c, z, w); const tw = c.measureText(s).width; q = this.spr(k, tw + p * 2 + 4, z * 1.5 + p * 2, g => { this.font(g, z, w); g.textAlign = 'left'; g.textBaseline = 'middle'; strokeText(g, s, p + 2, z * .75 + p, col, st[0], p); }); q.tw = tw; }
@@ -160,7 +182,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); const gm = sh && m.shMesh || m; e.drawElementsInstancedANGLE(gl.TRIANGLES, gm.ct, gm.it, 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += gm.ct / 3 * n; }
   };
   G.flush = function (w, h, tex) {
-    const gl = this.gl, e = this.env, V = this.VP, LP0 = this.LP, st = PERF.stats; if (!this.pg) init(this); this.fr++; st.calls = st.tris = st.shTris = st.sh = 0;
+    const gl = this.gl, e = this.env, V = this.VP, LP0 = this.LP, st = PERF.stats; if (!this.pg) init(this); if (PERF.dry) { for (const m of this.meshes) m.n = 0; this.decN = 0; return; } this.fr++; st.calls = st.tris = st.shTris = st.sh = 0;
     /* 影子一秒畫 30 次就夠：人走一格才 5 公分，看不出來。鏡頭跳很遠或光變了就馬上重畫 */
     const now = PERF.t === null ? performance.now() : PERF.t, sl = this.sLP; let mv = 0; for (let i = 0; i < 12; i++) if (Math.abs(sl[i] - LP0[i]) > 1e-6) mv = 1; if (Math.abs(sl[12] - LP0[12]) + Math.abs(sl[13] - LP0[13]) > .06) mv = 1;
     const re = mv || now - this.shT > PERF.cfg().sh || now < this.shT; if (re) { sl.set(LP0); this.shT = now; } const P = sl;

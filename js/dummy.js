@@ -88,7 +88,7 @@ if (typeof View !== 'undefined') {
   DMYM.bossy = [g => { g.tf(k => k.move(0, 1.12, -.2), q => { q.grid(8, 4, (u, v) => { const a = (u - .5) * 2.3, r = .3 + v * .52; return [Math.sin(a) * r, -v * 1.15, -Math.cos(a) * r * .55 - .02, Math.sin(a), .15, -Math.cos(a)]; }, C(0xb93c6a)); q.grid(8, 4, (u, v) => { const a = (.5 - u) * 2.3, r = .29 + v * .5; return [Math.sin(a) * r, -v * 1.15, -Math.cos(a) * r * .55, -Math.sin(a), .15, Math.cos(a)]; }, C(0x7a2a50)); }); g.at(0, 1.24, -.02, q => q.torus(.36, .12, K.snow, 14, 6)); for (const s of [-1, 1]) { g.tube([[s * .34, 1.74, 0, .1], [s * .62, 1.8, .02, .085], [s * .76, 2.08, .06, .02]], K.cream, 7); g.at(s * .15, 1.83, .37, q => q.tf(k => k.rz(-s * .42), v => v.box(.22, .055, .05, K.dark, .015))); } }];
   DMYM.straw = [g => { for (let i = 0; i < 4; i++) g.tf(k => k.ry(i * 1.6).rz(.5 + (i % 2) * .35), q => q.cone(.034, .34, i % 2 ? K.st : K.s2, 4)); }, { cast: false }];
 }
-const dmyM = (V, k) => V.M['dmy_' + k] || (V.M['dmy_' + k] = (() => { const g = new Geo(); DMYM[k][0](g); return V.g.mesh(g, DMYM[k][1]); })());
+const dmyM = (V, k) => V.M['dmy_' + k] || (V.M['dmy_' + k] = (() => { const g = new Geo(); DMYM[k][0](g); return V.g.mesh(g.face(), DMYM[k][1]); })());
 
 /* ================= 畫面 ================= */
 if (typeof View !== 'undefined') {

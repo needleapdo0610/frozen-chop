@@ -5,7 +5,7 @@ function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math
 const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 function buildModels(G) {
-  const M = {}, W = [1, 1, 1], C = (h) => hex(h), mk = (k, f, o) => { const g = new Geo(); f(g); M[k] = G.mesh(g, o); };
+  const M = {}, W = [1, 1, 1], C = (h) => hex(h), mk = (k, f, o) => { const g = new Geo(); f(g); M[k] = G.mesh(g.face(), o); };
   const wood = C(0xb0764a), woodD = C(0x8a5636), woodL = C(0xd29a63), snow = C(0xfafcff), snowB = C(0xdfe9ff), iron = C(0x5d6480), ironL = C(0x8b94b4), gold = C(0xffc94d), red = C(0xe2574c), cream = C(0xfff3dc), dark = C(0x2a2740), ice = C(0x9fe6ff), iceD = C(0x5cbfe8);
 
   /* ---- 肉片：偏心骨髓、油花、白邊 ---- */

@@ -122,7 +122,7 @@ if (typeof View !== 'undefined') {
     const G = this.g, M = this.M, od = G.hook, eyes = [], pu = b.punch; if (face) b.punch = Math.max(pu, .56);
     Gfx.hook(G, IMP.hopHook, hv, face, M, eyes);
     try { o.apply(this, a); } finally { G.hook = od; b.punch = pu; }
-    if (face) { const me = IMP.mesh(this, face), X = this.x; for (const [x, y, z, s] of eyes) { const d = x > MAP.beast[0] ? 1 : -1; X.reset().move(x, y + s * .5, z + s * .9).rx(-.62); if (face === 'gt') X.scale(-d, 1, 1); if (face === 'swirl') X.rz(t * 7 * d); X.scale(s * (face === 'swirl' ? .72 : .78)); if (face === 'gt' && d > 0) X.scale(1, -1, -1); G.draw(me, X, 1, 1, 1, .2); } }
+    if (face) { const me = IMP.mesh(this, face), X = this.x; for (const [x, y, z, s] of eyes) { const d = x > MAP.beast[0] ? 1 : -1; X.reset().move(x, y + s * .5, z + s * .9).rx(-.62); if (face === 'gt') X.scale(-d, 1, 1); if (face === 'swirl') X.rz(t * 7 * d); X.scale(s * (face === 'swirl' ? .72 : .78)); if (face === 'gt' && d > 0) X.scale(1, -1, 1); G.draw(me, X, 1, 1, 1, .2); } }
     if (this.imDz > t && b.st === 'on') { const X = this.x, s = b.size, y = ((this.bTop && this.bTop[0]) || 4.4 * s) + .4; for (let i = 0; i < 4; i++) { const k = t * 4 + i * 1.571; X.reset().move(MAP.beast[0] + Math.sin(k) * 1.5 * s, y + Math.sin(k * 2) * .12, MAP.beast[1] + 2.4 * s + Math.cos(k) * .8).rx(-.7).rz(t * 5).scale(1.15); G.draw(IMP.mesh(this, 'starB'), X, 1, .85, .3, .6); } }
   });
   IMP.wrap(View, 'drawPets', function (o, a) {

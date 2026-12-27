@@ -293,7 +293,7 @@ if (typeof View !== 'undefined') (() => {
       for (const s of [-1, 1]) { X.push().move(s * .2, .26, 0).rx(Math.sin(w + (s > 0 ? 0 : 3.14)) * .9 * run).move(0, -.26, 0); D('leg'); X.pop(); } X.pop(); for (const s of [-1, 1]) { X.push().move(s * .3, .22, .06).scale(s, 1, 1); D(s > 0 ? 'leg2' : 'leg2m', ...PG[0]); X.pop(); } D('helm'); },
     fx(c) { if ((c.sw > .6 || c.mv > .7) && c.every(.3)) c.part({ y: .6 + R() * .3, dx: (R() - .5) * 1.1, dz: -.3, vx: (R() - .5) * 1.4, vy: 1 + R(), g: 2.2, k: 12, s: .13 + R() * .08, c: [1, .99, .94], life: 1.1, rot: R() * 6, sp: 3 }); },
   };
-  LOOK.chicken.g.leg2m = g => { g.tube([[0, 0, 0, .1], [.09, -.1, .08, .08], [.12, -.22, .1, .05]], W, 7); g.i.reverse(); };
+  LOOK.chicken.g.leg2m = g => { g.tube([[0, 0, 0, .1], [.09, -.1, .08, .08], [.12, -.22, .1, .05]], W, 7); g.i.reverse(); g.mir = 1; };
   LOOK.granny = {
     feet: [1, .55, .7], crew: 'hair', arm: [.39, .69, .02], cuff: 'cuff', fc: [.72, .5, .82],
     g: {
@@ -460,7 +460,7 @@ if (typeof View !== 'undefined') (() => {
     },
     draw(c) { const { X, D, t } = c, sn = Math.sin(t * 1.4), aw = c.sw > .5 || c.hurt > .3; D('fur'); X.push().move(0, .3, -.42).ry(Math.sin(t * 2) * .4); D('tail'); X.pop(); X.push().move(0, 1.05, -.1).rz(c.side * .5 + Math.sin(c.w) * .05 * c.mv).rx(c.flop * .4 - .06 + sn * .02).scale(1, 1 + sn * .015, 1).move(0, -1.02, .1); D('head'); D('horns'); D('eyeX'); X.push().move(.12, 1.15, .42).rz(c.side + Math.sin(t * 3) * .08).rx(c.flop); D('tong'); X.pop(); { const k = aw ? 0 : .04 + .13 * Math.max(0, sn); X.push().move(-.08, 1.42, .54 + k).scale(k + .001); D('bub', 1, 1, 1, .3); X.pop(); } X.pop(); for (const s of [-1, 1]) { X.push().move(s * .24, .86, .22).scale(s, 1, 1).rx(c.flop + Math.sin(c.w * 2) * .1 * c.mv); D(s > 0 ? 'paw' : 'pawm'); X.pop(); } },
   };
-  LOOK.beast.g.pawm = g => { LOOK.beast.g.paw(g); g.i.reverse(); };
+  LOOK.beast.g.pawm = g => { LOOK.beast.g.paw(g); g.i.reverse(); g.mir = 1; };
   LOOK.feast = {
     nb: 1, head: 1, arm: [.74, .84, .12], pack: false, crew: 'cloche', tint: C(0x39426e), feet: [1, .64, .17], fc: [.22, .26, .43], cuff: 'cuff',
     g: {
@@ -510,7 +510,7 @@ if (typeof View !== 'undefined') (() => {
   };
 
   /* ================= 畫企鵝 ================= */
-  const geoOf = key => { const [a, b] = key.split('/'), f = (a === 'base' ? BASE : LOOK[a].g)[b], g = new Geo(); f(g); return g; };
+  const geoOf = key => { const [a, b] = key.split('/'), f = (a === 'base' ? BASE : LOOK[a].g)[b], g = new Geo(); f(g); return g.mir ? g : g.face(); }; /* mir：故意反著做、畫的時候左右鏡射的那幾件 */
   /* 隊員戴的是同一頂的簡化版：太近的點併在一起，二十幾個人也不吃力 */
   const thin = g => { if (g.i.length < 2100) return g; const sz = g.i.length > 6000 ? .085 : .06, o = new Geo(), M = new Map(), R = [], N = []; for (let i = 0; i < g.p.length / 3; i++) { const a = i * 3, k = [0, 1, 2].map(j => Math.round(g.p[a + j] / sz)).join() + '|' + [0, 1, 2].map(j => Math.round(g.c[a + j] * 5)).join(); let r = M.get(k); if (r === undefined) { r = N.length; M.set(k, r); N.push(0); for (let j = 0; j < 3; j++) { o.p.push(0); o.n.push(0); o.c.push(g.c[a + j]); } } N[r]++; for (let j = 0; j < 3; j++) { o.p[r * 3 + j] += g.p[a + j]; o.n[r * 3 + j] += g.n[a + j]; } R.push(r); } N.forEach((n, r) => { const b = r * 3, l = Math.hypot(o.n[b], o.n[b + 1], o.n[b + 2]) || 1; for (let j = 0; j < 3; j++) { o.p[b + j] /= n; o.n[b + j] /= l; } }); for (let i = 0; i < g.i.length; i += 3) { const a = R[g.i[i]], b = R[g.i[i + 1]], d = R[g.i[i + 2]]; if (a !== b && b !== d && a !== d) o.i.push(a, b, d); } return o; };
   /* 網格用到才捏；太久沒用到的還給顯示卡 */
@@ -526,7 +526,7 @@ if (typeof View !== 'undefined') (() => {
       const a = sd > 0 ? o.ar : o.al, rx = a ? a[0] : Math.sin(c.w + (sd > 0 ? 3.14 : 0)) * .5 * mv, rz = a ? a[1] : L.rest || .28;
       X.push().move(sd * A[0], A[1], A[2]).rx(rx).rz(sd * rz); D('base/flip', ...fc); if (L.cuff) D(L.cuff); if (sd < 0 && !a && L.hold && !o.mesh2) { X.push().move(0, -.42, .06); L.hold(c); X.pop(); }
       if (c.G) { const G = c.G, M = c.view.M; if (sd > 0 && o.held) { X.move(0, -.42, .06).rx(1.45).scale(o.hs || 1); if (o.held === 'cl') { const b = o.bc || [.8, .85, .9]; G.draw(M.clB, X, b[0], b[1], b[2], fl); G.draw(M.clH, X, 1, 1, 1, fl); } else { const q = o.ht || [1, 1, 1]; G.draw(M[o.held], X, q[0], q[1], q[2], fl || o.hg || 0); } }
-        const wm = sd > 0 ? o.mesh : o.mesh2; if (wm) { X.move(0, -.42, .06).rx(1.45).move(0, 0, o.push || 0).rz(-sd * (o.tilt || 0)).scale(o.hs || 1); G.draw(wm[0], X, 1, 1, 1, fl || o.hg || 0); G.draw(wm[1], X, 1, 1, 1, Math.max(fl, .85)); } }
+        const wm = sd > 0 ? o.mesh : o.mesh2; if (wm) { X.move(0, -.42, .06).rx(1.45).move(0, 0, o.push || 0).rz(-sd * (o.tilt || 0)).scale(o.hs || 1); G.draw(wm[0], X, 1, 1, 1, fl || o.hg || 0); if (wm[1]) G.draw(wm[1], X, 1, 1, 1, Math.max(fl, .85)); } }
       X.pop();
     }
     X.pop();
@@ -565,23 +565,25 @@ if (typeof View !== 'undefined') (() => {
 
   /* ================= 小圖：自己算像素（有深度），每套只算一次 ================= */
   const CHEF = { coat: 1, hat: 1, g: {}, draw() { } };
-  const snap = (V, id, px) => {
+  /* 分段做：每做一點就停一下（yield），一格做不完下一格接著做，換新造型時才不會頓 */
+  const snapG = function* (V, id, px) {
     const X = new Xf(), T = [], L = id ? LOOK[id] : CHEF, fake = { fitS: { px: 0, tl: 0 } }; X.reset().rx(.42).ry(.5); const cache = {};
-    person((k, r, g, b, gl) => { const q = cache[k] || (cache[k] = geoOf(k)); T.push([q, Float32Array.from(X.m), r, g, b, gl]); }, X, L, { s: 1, tint: PG[0] }, { id, t: 1.9, mv: 0, w: 0, sw: 0, hits: 0, hurt: 0, flop: 0, side: 0, win: 0, view: fake, dt: 0, noPack: 1, stage: 1 });
+    person((k, r, g, b, gl) => { T.push([k, Float32Array.from(X.m), r, g, b, gl]); }, X, L, { s: 1, tint: PG[0] }, { id, t: 1.9, mv: 0, w: 0, sw: 0, hits: 0, hurt: 0, flop: 0, side: 0, win: 0, view: fake, dt: 0, noPack: 1, stage: 1 });
+    for (const q of T) { q[0] = cache[q[0]] || (cache[q[0]] = geoOf(q[0])); yield; }
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const P = T.map(([q, m]) => { const n = q.p.length / 3, o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = q.p[i * 3], b = q.p[i * 3 + 1], c = q.p[i * 3 + 2]; const x = o[i * 3] = m[0] * a + m[1] * b + m[2] * c + m[3], y = o[i * 3 + 1] = m[4] * a + m[5] * b + m[6] * c + m[7]; o[i * 3 + 2] = m[8] * a + m[9] * b + m[10] * c + m[11]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return o; });
     const S = (px - 10) / Math.max(x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, Z = new Float32Array(px * px).fill(-1e9), cv = V.mk(px, px), c2 = cv.getContext('2d'), im = c2.createImageData(px, px), A = im.data;
-    T.forEach(([q, m, r, g, b, gl], ti) => {
-      const o = P[ti]; for (let i = 0; i < q.i.length; i += 3) {
+    yield; for (let ti = 0; ti < T.length; ti++) {
+      const [q, m, r, g, b, gl] = T[ti], o = P[ti]; yield; for (let i = 0; i < q.i.length; i += 3) {
         const a = q.i[i], d = q.i[i + 1], e = q.i[i + 2], ax = (o[a * 3] - cx) * S + px / 2, ay = px / 2 - (o[a * 3 + 1] - cy) * S, bx = (o[d * 3] - cx) * S + px / 2, by = px / 2 - (o[d * 3 + 1] - cy) * S, ex = (o[e * 3] - cx) * S + px / 2, ey = px / 2 - (o[e * 3 + 1] - cy) * S, ar = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay); if (ar >= 0) continue;
         const nx = q.n[a * 3], ny = q.n[a * 3 + 1], nz = q.n[a * 3 + 2]; let wx = m[0] * nx + m[1] * ny + m[2] * nz, wy = m[4] * nx + m[5] * ny + m[6] * nz, wz = m[8] * nx + m[9] * ny + m[10] * nz; const l = Math.hypot(wx, wy, wz) || 1, li = gl > .2 ? 1.1 : .66 + .5 * Math.max(0, (wx * -.4 + wy * .7 + wz * .6) / l), cr = q.c[a * 3] * r * li * 255, cg = q.c[a * 3 + 1] * g * li * 255, cb = q.c[a * 3 + 2] * b * li * 255 + 6;
         const X0 = Math.max(0, Math.ceil(Math.min(ax, bx, ex))), X1 = Math.min(px - 1, Math.floor(Math.max(ax, bx, ex))), Y0 = Math.max(0, Math.ceil(Math.min(ay, by, ey))), Y1 = Math.min(px - 1, Math.floor(Math.max(ay, by, ey))), za = o[a * 3 + 2], zb = o[d * 3 + 2], ze = o[e * 3 + 2];
         for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const u = ((x - ax) * (ey - ay) - (ex - ax) * (y - ay)) / ar, v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / ar; if (u < -.002 || v < -.002 || u + v > 1.002) continue; const z = za + (zb - za) * u + (ze - za) * v, k = y * px + x; if (z <= Z[k]) continue; Z[k] = z; A[k * 4] = cr; A[k * 4 + 1] = cg; A[k * 4 + 2] = cb; A[k * 4 + 3] = 255; }
       }
-    });
-    const rr2 = Math.max(2, Math.round(px / 50)); for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const k = y * px + x; if (Z[k] > -1e8) continue; let hit = false; for (let j = -rr2; j <= rr2 && !hit; j++) for (let i = -rr2; i <= rr2; i++) { const X2 = x + i, Y2 = y + j; if (i * i + j * j <= rr2 * rr2 && X2 >= 0 && Y2 >= 0 && X2 < px && Y2 < px && Z[Y2 * px + X2] > -1e8) { hit = true; break; } } if (hit) { A[k * 4] = 44; A[k * 4 + 1] = 38; A[k * 4 + 2] = 88; A[k * 4 + 3] = 255; } }
+    }
+    const rr2 = Math.max(2, Math.round(px / 50)); for (let y = 0; y < px; y++) { if (y % 12 === 0) yield; for (let x = 0; x < px; x++) { const k = y * px + x; if (Z[k] > -1e8) continue; let hit = false; for (let j = -rr2; j <= rr2 && !hit; j++) for (let i = -rr2; i <= rr2; i++) { const X2 = x + i, Y2 = y + j; if (i * i + j * j <= rr2 * rr2 && X2 >= 0 && Y2 >= 0 && X2 < px && Y2 < px && Z[Y2 * px + X2] > -1e8) { hit = true; break; } } if (hit) { A[k * 4] = 44; A[k * 4 + 1] = 38; A[k * 4 + 2] = 88; A[k * 4 + 3] = 255; } } }
     c2.putImageData(im, 0, 0); return cv;
   };
-  O.snap = snap;
+  O.snapG = snapG; O.snap = (V, id, px) => { const g = snapG(V, id, px); let r; do r = g.next(); while (!r.done); return r.value; };
 
   /* ================= 衣帽間的舞台：用遊戲自己的 3D 畫，手機不用多算一次營地 ================= */
   const SM = {
@@ -614,8 +616,8 @@ if (typeof Hud !== 'undefined') (() => {
   ICO.fit = c => { ICO._c(c, '#3a3f70', 50, 60, 32, 31); ICO._c(c, '#fff', 50, 66, 22, 22); c.fillStyle = INK; for (const x of [42, 58]) { c.beginPath(); c.arc(x, 60, 4, 0, 7); c.fill(); } ICO._p(c, '#ffb02e', [43, 66, 57, 66, 50, 75]); ICO._p(c, '#ff6b9d', [32, 34, 68, 34, 54, 4]); ICO._c(c, '#ffe27a', 54, 7, 7); };
   const isM = H => H.modal && (H.modal.k === 'fit' || H.modal.k === 'fitNew'), bossOn = S => S.b.info.boss && (S.b.st === 'on' || S.b.st === 'enter');
   const TH = new Map(), DK = new Map(); let made = -1;
-  /* 小圖：一格畫面最多算一張，還沒好先畫底色 */
-  const thumb = (H, id, dark) => { let q = TH.get(id); if (!q) { if (made === H.t) return null; made = H.t; TH.set(id, q = O.snap(H.view, id, UI.px)); } if (!dark) return q; let d = DK.get(id); if (!d) { d = H.view.mk(q.width, q.height); const c = d.getContext('2d'); c.drawImage(q, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#6a619e'; c.fillRect(0, 0, d.width, d.height); DK.set(id, d); } return d; };
+  /* 小圖：一格最多算 3 毫秒，還沒好先畫底色 */ let job = null;
+  const thumb = (H, id, dark) => { let q = TH.get(id); if (!q) { if (made === H.t) return null; made = H.t; if (!job || job.id !== id && Math.abs(H.t - job.t) > .3) job = { id, t: H.t, g: O.snapG(H.view, id, UI.px) }; if (job.id !== id) { made = -1; return null; } job.t = H.t; const t0 = performance.now(); let r; do r = job.g.next(); while (!r.done && performance.now() - t0 < 3); if (!r.done) return null; job = null; TH.set(id, q = r.value); } if (!dark) return q; let d = DK.get(id); if (!d) { d = H.view.mk(q.width, q.height); const c = d.getContext('2d'); c.drawImage(q, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#6a619e'; c.fillRect(0, 0, d.width, d.height); DK.set(id, d); } return d; };
   O.thumb = thumb;
   const num = (o, v) => O.KIND[o.k].f ? O.KIND[o.k].f(Math.floor(v)) : fmt(Math.floor(v));
   const near = S => O.LIST.filter(o => !O.has(S, o.id) && o.id !== 'all' && !O.secret(S, o)).sort((a, b) => O.prog(S, b) - O.prog(S, a)).slice(0, 3);

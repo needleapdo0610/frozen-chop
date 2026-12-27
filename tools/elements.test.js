@@ -37,7 +37,7 @@ test('舊存檔：武器和石頭不動，學會水，送 8 顆水石，只說�
 });
 test('舊存檔：還沒存到、只有一半、很舊的、格子不夠長的都讀得進來', () => {
   for (const el of [undefined, null, { h: 0, w: {} }, { h: OLD }, { h: 3, w: { blade: 'f', x: 'q' } }]) { const s = state(); if (el === undefined) delete s.el; else s.el = el; const S = new Sim(J(s)); for (let i = 0; i < 60; i++) S.step(1 / 30, Z); assert.ok(S.s.el.w && Number.isFinite(S.s.el.h)); const t = new Sim(J(S.save())); assert.equal(t.s.el.h, S.s.el.h); }
-  const S = new Sim(null); assert.ok(!S.elHas('water')); const k = PACE.all; PACE.all = 0; try { const s = state({ el: { h: 0, w: {} } }); s.pc = { ...(s.pc || {}), eh: OLD }; const t = new Sim(J(s)); for (let i = 0; i < 60; i++) t.step(1 / 30, Z); assert.ok(!t.s.el.nw && !t.s.el.ws); } finally { PACE.all = k; }
+  const S = new Sim(null); assert.ok(!S.elHas('water')); const k = PACE.all; PACE.all = 0; try { const s = state({ el: { h: 0, w: {} } }); s.pc = { ...(s.pc || {}), c: { b: 999 }, eh: OLD }; const t = new Sim(J(s)); for (let i = 0; i < 60; i++) t.step(1 / 30, Z); assert.ok(!t.s.el.nw && !t.s.el.ws); } finally { PACE.all = k; }
 });
 test('進度碼：水屬性的武器、石頭帶得走', () => {
   const s = state({ el: { h: 127, w: { blade: 'w' }, g: 7 } }); s.wl = { ...J(WILD.fresh()), st: [0, 0, 0, 0, 0, 0, 5] }; const S = new Sim(s); for (let i = 0; i < 30; i++) S.step(1 / 30, Z); const c = SaveCode.enc ? SaveCode.enc(S.save()) : SaveCode.encode(S.save()), r = SaveCode.dec ? SaveCode.dec(c) : SaveCode.decode(c), T = new Sim(r.s || r); assert.equal(T.elOf('blade'), 'water'); assert.equal(WILD.of(T).st[6], 5);

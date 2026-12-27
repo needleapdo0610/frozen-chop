@@ -82,7 +82,7 @@ const ARENA = (() => {
   { const o = VP.boom; if (o) VP.boom = function (x, y, z, s, ...a) { return o.call(this, x, y, z, s * mix(1, A.boom, of(this).e), ...a); }; }
   /* 肉：貼著地、從兩旁繞過來，直接吸到身上，不在王的臉前面飛 */
   const drawMeat = (V, L, q) => { const X = V.x, G = V.g, M = V.M, S = V.sim, p = S.p, e = q.e; let n = 0; for (const it of L) { let y = it.y, k = it.gold ? 1.15 : 1.05; if (it.fly) { const u = cl(it.ft, 0, 1); y = mix(y, .35 + u * .75, e); k *= mix(1, u > .75 ? (1 - u) * 4 : 1, e); } else if (it.rest) { const o = 1 - cl((it.t - 1.6) / .5, 0, 1); k *= mix(1, o, e); } else y = mix(y, Math.min(y, .25 + y * .16), e); k *= mix(1, A.meat, e); if (k < .06 || e > .6 && ++n > A.meatN) continue;
-      X.reset().move(it.x, y, it.z).ry(it.rot); if (!it.rest) X.rx((it.t * 9 + it.tilt) * mix(1, .15, e)); X.scale(k); G.draw(it.gold ? M.gslice : M.slice, X, 1, 1, 1, it.gold ? .3 : 0); } };
+      X.reset().move(it.x, y + Math.abs(it.rot * 7.3) % 1 * .05, it.z).ry(it.rot); if (!it.rest) X.rx((it.t * 9 + it.tilt) * mix(1, .15, e)); X.scale(k); G.draw(it.gold ? M.gslice : M.slice, X, 1, 1, 1, it.gold ? .3 : 0); } };
 
   /* 王腳下的一圈底色：深色的王墊亮、淺色的王墊暗，跟地面分得開 */
   const pool = (V, q) => { const G = V.g, b = V.sim.b, B = MAP.beast, s = b.size, e = q.e, up = q.bl < q.gl + .06; const c = cell(), r = Math.min(8.6 * s, c.w * .4), a = (up ? q.dk ? .42 : .3 : q.dk ? .3 : .4) * e; const col = up ? (q.dk ? [1, .9, .78] : [1, 1, 1]) : [.17, .15, .34]; G.dec(B[0], .02, B[1] - .6 * s, r * 2, r * 1.75, 5, 0, ...col, a * .5, 0, 0); G.dec(B[0], .022, B[1] - .2 * s, r * 2.1, r * 1.9, 0, 0, ...col, a, 0, 0); };

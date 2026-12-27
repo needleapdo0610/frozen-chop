@@ -239,7 +239,7 @@ const CR = (() => {
 if (typeof View !== 'undefined') {
   const { T, KINDS, L, wrap, place, of } = CR, V = View.prototype;
   const build = (M, G) => {
-    if (M.cwCapt) return; const C = hex, W = [1, 1, 1], mk = (k, f, o) => { const g = new Geo(); f(g); M[k] = G.mesh(g, o); };
+    if (M.cwCapt) return; const C = hex, W = [1, 1, 1], mk = (k, f, o) => { const g = new Geo(); f(g); M[k] = G.mesh(g.face(), o); };
     const wood = C(0xb0764a), woodD = C(0x8a5636), woodL = C(0xd29a63), iron = C(0x5d6480), ironL = C(0x9aa4c6), steel = C(0xc9d3ea), gold = C(0xffc94d), goldD = C(0xe59a2a), red = C(0xe2574c), cream = C(0xfff3dc), dark = C(0x2a2740), ice = C(0xb9efff), iceD = C(0x7fd0f2), blue = C(0x3f78d8), navy = C(0x39426e);
     const helm = (g, a, rim, s = 1) => g.at(0, 1.02, 0, q => q.lathe([[0, .31 * s], [.17 * s, .285 * s], [.3 * s, .16 * s], [.35 * s, 0], [.4 * s, -.03], [.4 * s, -.085], [.33 * s, -.085]], [a, a, a, rim, rim, rim], 16));
     /* 隊長：鋼盔藍羽、金邊護肩 */
