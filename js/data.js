@@ -36,7 +36,7 @@ const rawCost = (u, l) => u.base * (u.c ? Math.pow(1 + u.c[0] * l, u.c[1]) : Mat
 const ecoCost = (v, cur) => cur === 'bone' ? v : soft(v, ECO.cost[cur || 'meat']);
 const unCost = (v, cur) => { const q = ECO.cost[cur || 'meat']; return v <= q[0] ? v : q[0] * Math.pow(v / q[0], 1 / q[1]); }; // ecoCost 倒過來
 /* 擴店另外算：8 級以前照漲，之後只慢慢漲（等級的 0.22 次方），遷營要的店鋪等級才不會卡住 */
-const costAt = (u, l) => u.c === SHOPC ? Math.ceil(ecoCost(rawCost(u, Math.min(l, 8)), u.cur) * 3.9 * Math.pow(Math.max(1, l / 8), .22)) : Math.ceil(ecoCost(rawCost(u, l), u.cur));
+const costAt = (u, l) => u.dc ? u.dc[Math.min(l, u.dc.length - 1)] : u.c === SHOPC ? Math.ceil(ecoCost(rawCost(u, Math.min(l, 8)), u.cur) * 3.9 * Math.pow(Math.max(1, l / 8), .22)) : Math.ceil(ecoCost(rawCost(u, l), u.cur));
 /* 從 l 級升到 to 級一共多少 */
 const SUMC = new Map(), sumCost = (u, l, to) => { if (to === l + 1) return costAt(u, l); const k = (u.cur || 'm') + u.base + ':' + l + ':' + to; let v = SUMC.get(k); if (v === undefined) { v = 0; for (let i = l; i < to; i++) v += costAt(u, i); if (SUMC.size > 9000) SUMC.clear(); SUMC.set(k, v); } return v; };
 /* 地上的踏板。cost=價格, cur=貨幣, req=出現條件 */

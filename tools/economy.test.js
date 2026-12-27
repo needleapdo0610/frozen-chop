@@ -21,9 +21,9 @@ test('加成是相加的，一次升一段，數字看得到的跟算的一樣',
 test('離線：有上限，回來會說最多幾小時', () => { const s = new Sim(null); s.s.pads.hauler = 1; s.s.rate = { m: 10, c: 10, w: 0 }; const a = s.offline(3600), b = s.offline(99 * 3600), c = s.offline(4 * 3600); assert.equal(a.cap, 0); assert.equal(b.cap, 4); assert.equal(b.c, c.c); });
 test('收帳員不會一直繞圈，錢會進錢箱', () => { const s = new Sim(null); for (const p of ['store', 'furnace', 'anvil', 'table', 'stall', 'street', 'hauler', 'cashier', 'porter']) s.s.pads[p] = 1; s.s.shop.forEach(q => { q.o = q.h = 1; q.st = 20; }); s.load(s.s); s.s.set.auto = false; for (let t = 0; t < 240; t += .05) s.step(.05, { x: 0, z: 0 }); assert.ok(s.s.coin > 200, '四分鐘只收到 ' + s.s.coin); });
 test('搬家後巨獸比較耐打，現有進度這座營地不變', () => { const s = new Sim(J(big())), h = s.b.max; assert.equal(s.s.cold, undefined); s.migNeed = () => [['', 1, 1, '']]; assert.ok(s.migrate()); assert.ok(s.s.cold > 1); const n = new Sim(null); assert.ok(s.b.max > n.b.max * 1.3 && h > 0); });
-test('設施和寶箱的價格跟著收入換', () => {
+test('設施的價格跟著收入換，寶箱不再花錢', () => {
   const o = big({ rate: { m: 1e6, c: 9e9, w: 4e3 }, fac: { c: { train: 5.4e11, stage: 6e11 }, drill: 'pow' }, ch: { n: 3, m: 0, d: 0, q: [0, 0, 0, 0], f: 0, w: -1, au: 0, e: 9e9, b: [] } }); delete o.pads.f_stage; o.up.ftrain = 5; const s = new Sim(J(o)), sec = v => v / s.s.rate.c, d = s.padList().find(q => q.id === 'f_stage');
-  assert.ok(Math.abs(sec(s.s.fac.c.train) / 60 - 1) < .1, '訓練場 ' + s.s.fac.c.train); if (d) assert.ok(Math.abs(sec(d.cost) / 66.7 - 1) < .1); assert.ok(Math.abs(s.s.ch.e / s.s.rate.c - 1) < .1); assert.equal(s.lv('ftrain'), 5); const u = UPS.find(q => q.id === 'ftrain'), c = sec(s.cost(u)); assert.ok(c > 10 && c < 400, '升級 ' + c + ' 秒'); const b = new Sim(J(s.save())); assert.equal(b.s.fac.c.train, s.s.fac.c.train);
+  assert.ok(Math.abs(sec(s.s.fac.c.train) / 60 - 1) < .1, '訓練場 ' + s.s.fac.c.train); if (d) assert.ok(Math.abs(sec(d.cost) / 66.7 - 1) < .1); assert.ok(s.s.ch.n >= 3); assert.equal(s.lv('ftrain'), 5); const u = UPS.find(q => q.id === 'ftrain'), c = sec(s.cost(u)); assert.ok(c > 10 && c < 400, '升級 ' + c + ' 秒'); const b = new Sim(J(s.save())); assert.equal(b.s.fac.c.train, s.s.fac.c.train);
 });
 test('每一隻獸王至少打 20 秒：剛換算的、火力超高的、大招和炸肉桶全開的都一樣', () => {
   for (const [stage, dmg, all] of [[13, 60, 0], [98, 200, 1], [304, 900, 1], [499, 5000, 1]]) {

@@ -18,8 +18,7 @@ const BUTL = (() => {
   const GROUPS = [
     { id: 'chef', name: '廚師', icon: 'cleaver', say: '你自己的攻擊、血量、速度' },
     { id: 'crew', name: '隊伍', icon: 'recruit', say: '隊員人數、攻擊、血量' },
-    { id: 'wep', name: '武器', icon: 'w:axe', say: '每一把武器自己的等級' },
-    { id: 'auto', name: '機器', icon: 'mrok', say: '自動武器的等級和進化' },
+        { id: 'auto', name: '機器', icon: 'mrok', say: '自動武器的等級和進化' },
     { id: 'camp', name: '工人', icon: 'hauler', say: '工人、肉價、木材' },
     { id: 'biz', name: '生意', icon: 'shop', say: '店鋪、菜色、售價、弩和投石機' },
     { id: 'pet', name: '夥伴', icon: 'dog', say: '雪橇犬、海豹這些動物' },

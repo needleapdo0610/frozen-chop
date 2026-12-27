@@ -44,7 +44,7 @@ const PLACE = (() => {
     else P('f_' + d.id, d.name, d.icon, (d.ty || 2.9) + .95, () => { const p = FAC.at(d.id); return p ? [[p.x, p.z], FAC.front(d.id)] : []; }, S => !!S.s.pads[d.pid], ({ med: '被打飛的隊員包紮好，會自己歸隊', port: '派船出海載貨，關掉遊戲也會繼續' })[d.id] || d.desc);
   }
   /* 還沒併進來的零件：有檔案才會出現 */
-  if (typeof CHEST !== 'undefined') P('chest', '武器寶箱', 'w:axe@2', 2.8, () => [CHEST.spot(CHEST_S)], S => { CHEST_S = S; return CHEST.open(S); }, '用銀魚幣開箱，開出更強的武器');
+  if (typeof CHEST !== 'undefined') P('chest', '武器寶箱', 'w:axe@2', 2.8, () => [CHEST.spot(CHEST_S)], S => { CHEST_S = S; return CHEST.open(S); }, '餵牠鯛魚燒，吐出更強的武器');
   if (typeof TK !== 'undefined') P('king', '樹王', 'tree', 6.5, () => KING_S && KING_S.K ? [[KING_S.K.x, KING_S.K.z]] : [], S => { KING_S = S; return !!S.s.pads.forest && !!S.K; }, '一直砍到倒，噴一大堆木頭');
   /* 進到一塊新地方時說一次 */
   const AREA = { camp: ['營地', 'camp', '收肉、打刀、招隊員，變強都在這裡'], forest: ['林場', 'tree', '砍樹拿木材，蓋房子和升級要用'], market: ['烤肉市集', 'dish', '把肉烤熟賣給客人，換銀魚幣'], street: ['商店街', 'shop', '開店賺銀魚幣，店越大賺越多'] };

@@ -6,7 +6,7 @@
 /* need 的種類：k 打倒巨獸 b 打倒獸王 u 買升級 t 砍倒樹 c 帶過最多幾名隊員 s 賣出幾份 h 擴店 r 廚師階數 w 有幾把武器 f 釣到幾條 x 開過幾個寶箱 p 蓋好某座 m 搬過幾次營地 */
 const PACE = {
   GAP: 60, // 兩樣新東西至少隔幾秒
-  NEED: { k: ['cleaver', n => `打倒 ${n} 隻巨獸`, '隻'], b: ['crown', n => `打倒 ${n} 隻獸王`, '隻'], u: ['up', n => `買 ${n} 次升級`, '次'], t: ['tree', n => `砍倒 ${n} 棵樹`, '棵'], c: ['recruit', n => `隊伍滿 ${n} 名`, '名'], s: ['shop', n => `賣出 ${n} 份商品`, '份'], h: ['market', n => `店鋪擴店 ${n} 次`, '次'], r: ['star', n => `廚師升到 ${n} 階`, '階'], w: ['w:axe@2', n => `拿到 ${n} 把武器`, '把'], f: ['fish', n => `釣到 ${n} 條魚`, '條'], x: ['shop', n => `開 ${n} 個寶箱`, '個'], m: ['camp', n => `搬 ${n} 次營地`, '次'] },
+  NEED: { k: ['cleaver', n => `打倒 ${n} 隻巨獸`, '隻'], b: ['crown', n => `打倒 ${n} 隻獸王`, '隻'], u: ['up', n => `買 ${n} 次升級`, '次'], t: ['tree', n => `砍倒 ${n} 棵樹`, '棵'], c: ['recruit', n => `隊伍滿 ${n} 名`, '名'], s: ['shop', n => `賣出 ${n} 份商品`, '份'], h: ['market', n => `店鋪擴店 ${n} 次`, '次'], r: ['star', n => `廚師升到 ${n} 階`, '階'], w: ['w:axe@2', n => `拿到 ${n} 把武器`, '把'], f: ['fish', n => `釣到 ${n} 條魚`, '條'], x: ['food', n => `餵寶箱 ${n} 條鯛魚燒`, '條'], m: ['camp', n => `搬 ${n} 次營地`, '次'] },
   /* 順序就是開放順序。z=營地的哪一區；c=存檔用的一個字，定了不能改；say=開的時候說一句話：來這裡做什麼 */
   LIST: [
     { id: 'forge', c: 'b', z: 'B', n: '打鐵台', i: 'anvil', say: '打菜刀、招隊員', need: { k: 1, u: 2 }, area: 1 },
@@ -20,7 +20,7 @@ const PACE = {
     { id: 'pot', c: 'o', n: '大火鍋', i: 'pot', say: '一直加料，肉越賣越貴', need: { k: 18, u: 30 } },
     { id: 'elem', c: 'G', n: '屬性', i: 'fire', say: '打倒哪種獸王就學會哪種', need: { k: 21, b: 4 } },
     { id: 'gong', c: 'n', n: '開飯鑼', i: 'gong', say: '敲一下，全員加速', need: { k: 24, c: 6 } },
-    { id: 'chest', c: 'x', n: '武器寶箱', i: 'crown', say: '抽武器，抽到會帶屬性', need: { k: 27, s: 300 } },
+    { id: 'chest', c: 'x', n: '武器寶箱', i: 'food', say: '餵牠鯛魚燒，吐出更強的武器', need: { k: 27, s: 300 } },
     { id: 'market', c: 'e', z: 'E', n: '烤肉市集', i: 'market', say: '烤肉賣給客人', need: { b: 6, h: 5 }, area: 1 },
     { id: 'tower', c: 't', n: '弩手瞭望台', i: 'bow', say: '弩手自動射巨獸', need: { k: 33, t: 60 } },
     { id: 'yard', c: 'y', n: '練習場', i: 'cleaver', say: '比較哪把武器最痛', need: { k: 36, w: 4 }, area: 1 },
@@ -40,7 +40,7 @@ const PACE = {
     { id: 'totem', c: '9', n: '圖騰柱', i: 'totem', say: '一層一層疊，全隊更痛', need: { k: 108, t: 350 } },
     { id: 'cart', c: 'A', n: '雪地纜車', i: 'boot', say: '一下就到別的區', need: { k: 118, r: 10 }, fac: 'cart' },
     { id: 'wheel', c: 'B', n: '獎品轉盤', i: 'wheel', say: '每一格都有獎', need: { k: 127, f: 60 } },
-    { id: 'cube', c: '7', n: '潛能', i: 'star', say: '用冰塊洗武器的特別能力', need: { k: 132, x: 8 } },
+    { id: 'cube', c: '7', n: '洗屬性', i: 'dust', say: '用碎晶洗武器的特別能力', need: { k: 132, x: 60 } },
     { id: 'aurora', c: 'W', n: '極光石', i: 'star', say: '搬營地才有，永久變強', need: { m: 1 } },
     { id: 'pet', c: 'C', n: '動物夥伴', i: 'dog', say: '撿肉、丟雪球、送禮物', need: { b: 27, s: 6000 } },
     { id: 'bow', c: 'D', n: '冰弓', i: 'w:bow@1', say: '射最遠，站定越射越痛', need: { k: 148 }, wep: 'bow' },

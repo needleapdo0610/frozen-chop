@@ -474,7 +474,7 @@ if (typeof View !== 'undefined') { const o = View.prototype.render; View.prototy
   const SL = [[1.75, 1.7, 4.4], [-1.75, 1.7, 4.4], [.7, 3.4, 4.0], [-.8, 3.1, 4.1], [2.6, 3.2, 3.2], [-2.6, 3.2, 3.2]];
   ARM.add({
     W: { id: 'whis', name: '小企鵝哨', dmg: 1.74, mine: 1.05, reach: 7.5, ice: 1, need: 18, every: 14, sup: 2, drop: 3, stag: .4, rage: '疊羅漢', tr: [6, 4, 3, 2, 1], best: '小企鵝自己打，你可以專心躲', weak: '被紅圈掃到會飛走，要等牠回來', note: '吹哨派小企鵝去打，你別站在牠們旁邊', how: '隊員有 20 名' },
-    role: 'both', stat: [4, 5, 2, 3], hs: .75, col: [1, .85, .4], up: ['集合口令', 1700], need: 20, min: 32, unit: '名', get: S => Math.max(S.s.fighters || 0, S.crew || 0), uq: { n: '緊急集合', every: 16, k: .5, t: '每 16 下，天上掉下一支大哨子' }, pot: 'chase', prop: ['whis', 3],
+    role: 'mob', stat: [4, 5, 2, 3], hs: .75, col: [1, .85, .4], up: ['集合口令', 1700], need: 20, min: 32, unit: '名', get: S => Math.max(S.s.fighters || 0, S.crew || 0), uq: { n: '緊急集合', every: 16, k: .5, t: '每 16 下，天上掉下一支大哨子' }, pot: 'chase', prop: ['whis', 3],
     tiers: ['小企鵝圍上藍圍巾', '哨子鑲金，敲中爆火星', '多一隻小企鵝', '第十四下引下落雷', '再多一隻，敲中有極光'],
     N: T => 4 + (T > 2 ? 1 : 0) + (T > 4 ? 1 : 0),
     init(S) { const p = S.p; return { P: [], bl: 0, ch: 0, wt: 0, hop: 0, tw: null, px: p.x, pz: p.z }; },

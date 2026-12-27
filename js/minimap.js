@@ -45,7 +45,7 @@ const MM = (() => {
     for (const [id, k] of BASE) { const d = padById[id]; add(id, d.icon, id === 'market' ? '烤肉攤' : d.name, id === 'market' ? '把肉烤來賣，賺銀魚幣' : d.desc, P[id], pads[id], MAP[k], MAP[STAND[id]] || d.at, '再往前玩，就會出現踏板'); }
     add('pot', 'pot', '大火鍋' + (s.pot ? ' ' + s.pot + ' 級' : ''), '往裡面加肉，肉價和銀魚幣都提高', s.pot, pads.pot, MAP.fire, POT.at, '雇了搬肉工就能煮'); add('totem', 'totem', '圖騰柱' + (s.totem ? ' ' + s.totem + ' 層' : ''), '疊越高，全隊攻擊力越高', s.totem, pads.totem, MAP.totem, TOTEM.at, '蓋好瞭望台就能疊');
     SHOPS.forEach((d, i) => { const q = s.shop[i], at = [d.x, d.z]; add('shop' + i, d.icon, d.name + (q.l ? ' ' + q.l + ' 級' : ''), q.o ? '每份賣 ' + fmt(S.shopVal(i)) + ' 銀魚幣' : '多開一家店，多賺一份', q.o, pads['so' + i] || pads['sh' + i] || pads['sl' + i], at, [d.x, d.z - 1.3], '前一家請了店員，這家就能開'); });
-    if (typeof CHEST !== 'undefined' && MAP.chest) add('chest', 'chest', '武器寶箱', '花銀魚幣開武器', 1, null, MAP.chest, [MAP.chest[0], MAP.chest[1] + 1.6]);
+    if (typeof CHEST !== 'undefined' && MAP.chest) add('chest', 'chest', '武器寶箱', '餵鯛魚燒，抽武器', 1, null, MAP.chest, [MAP.chest[0], MAP.chest[1] + 1.6]);
     if (typeof FACS !== 'undefined') for (const d of FACS) for (const k of d.stops ? ['camp', 'forest', 'market', 'street'].map(q => d.id + '_' + q) : [d.id]) { const p = FAC.at(k); if (p) add(d.stops ? d.pid + k : d.pid, d.icon, d.stops ? '纜車站' : d.name, d.desc, P[d.pid], pads[d.pid], [p.x, p.z], FAC.front(k), '大約打到第 ' + (s.camp >= d.camp || !d.alt ? d.n : d.alt) + ' 隻巨獸就能蓋'); }
     return o;
   };
