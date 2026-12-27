@@ -14,6 +14,11 @@
     const put = a => { try { const j = JSON.stringify(a); localStorage.setItem(BEF, j); return localStorage.getItem(BEF) === j; } catch (e) { return false; } }; let ok = put(L); if (!ok && K) for (const n of K.DROP) { if (K.get(K.key(n)) === null) continue; K.del(K.key(n)); if (ok = put(L)) break; }
     if (!ok) ok = put([b]); if (!ok && K) K.db().then(d => { if (d) d.transaction('kv', 'readwrite').objectStore('kv').put(JSON.stringify(b), 'eco'); }).catch(() => { });
   };
+  /* 換算過、但那一版還沒記下新價格有多少（em）的進度，又被舊版接去玩：從備份找換算後的那份；沒有就拿換算前收著的再算一次 */
+  ECO.back = s => {
+    const em = q => { const c = q.fit && q.fit.c || {}, r = q.rate || {}; return [q.coin, q.meat, q.wood, r.c, r.m, r.w, q.earned, c.c, c.m].map(v => Number((+v || 0).toPrecision(6))); }, ok = q => q.time <= s.ec + 1 && q.kills <= s.kills;
+    const b = Keep.list().find(q => q.st.ec === q.st.time && ok(q.st)); if (b) return em(b.st); const o = befores().find(ok); return o ? em(new Sim(JSON.parse(JSON.stringify(o))).save()) : null;
+  };
   const save = () => { if (!game || !mine()) return; keepOld(); try { const s = game.sim.save(); if (Keep.save(s, game.sim.s) !== 'bad') handOver(s); } catch (e) { console.error(e); } };
   /* iPhone 的主畫面圖示有自己的一份儲存空間，但加入主畫面那一刻會把 Safari 的 cookie 一起帶過去，所以進度也放一份在 cookie */
   const ICON = navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches), CK = 'chop='; let ckT = 0;

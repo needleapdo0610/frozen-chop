@@ -35,7 +35,7 @@ class Sim {
     const item = (u, l, max, u0 = u, pd) => ({ l, max, old: k => Math.ceil(rawCost(u0, k)), now: k => costAt(u, k), to: pd && (k => this.stepTo(u, k)), pay: pd && (k => sumCost(u, k, this.stepTo(u, k))) }), pad = {}, L0 = { coin: [], meat: [], wood: [] };
     /* 設施的價格是當時的收入定的，存在存檔裡：照收入的比例換 */
     this.padList(); const FC = s.fac && s.fac.c, F0 = { ...FC }; if (FC) for (const d of FACS) if (FC[d.id]) FC[d.id] = FAC.round2(FC[d.id] * kr[d.price[0]]);
-    s.rate = { m: s.rate.m * kr.meat, c: s.rate.c * kr.coin, w: (s.rate.w || 0) * kr.wood };
+    s.rate = { m: s.rate.m * kr.meat, c: s.rate.c * kr.coin, w: (s.rate.w || 0) * kr.wood }; if (s.em) ['c', 'm', 'w'].forEach((k, i) => { s.rate[k] = Math.max(s.rate[k], s.em[3 + i] || 0); }); if (s.em && s.fac && s.fac.c) s.fac.c = {}; /* 設施照現在的收入重新標價 */
     for (const d of this.padList()) { if (d.fac && !F0[d.fac.id]) continue; const cur = d.cur || 'meat', q = d.shop === undefined ? null : s.shop[d.shop], r = d.shop === undefined ? padById[d.id] && padById[d.id].raw : d.step === 'l' ? undefined : SHOPS[d.shop].raw[d.step === 'o' ? 'open' : 'hire']; const o = d.fac ? { l: 0, max: 1, old: () => F0[d.fac.id], now: () => d.cost } : d.step === 'l' ? item({ base: SHOPS[d.shop].ex, c: SHOPC, cur }, q.l, 0, undefined, 1) : r !== undefined ? { l: 0, max: 1, old: () => r, now: () => d.cost } : item({ pot: POT, totem: TOTEM, menu: MENUP }[d.id], s[d.id], 0, undefined, 1); pad[d.id] = o; L0[cur].push(o); }
     /* 先數舊價格從最便宜的買起能買幾級，再看新價格同樣從最便宜的買起，買一樣多級要多少（多給一成，零頭照比例）。新的踏板一次升一段，照一段算 */
     const buyN = (cur, k, m, N) => {
@@ -45,17 +45,17 @@ class Sim {
       s.up = up0; return r !== null ? r : N === undefined ? n : a + ecoCost(m, cur);
     };
     const swap = (cur, m) => { const N = buyN(cur, 'old', m), v = buyN(cur, 'now', m, N * 1.1); return v < m ? v : Math.max(m, buyN(cur, 'now', m, N)); };
-    const was = { coin: s.coin, meat: s.meat, wood: s.wood }; for (const cur in was) { s[cur] = swap(cur, was[cur]); const k = was[cur] > 0 ? s[cur] / was[cur] : 1; s.res[cur] = (s.res[cur] || 0) * k; }
+    const was = { coin: s.coin, meat: s.meat, wood: s.wood }; for (const cur in was) { s[cur] = this.ecoTop({ coin: 0, meat: 1, wood: 2 }[cur], was[cur], m => swap(cur, m)); const k = was[cur] > 0 ? s[cur] / was[cur] : 1; s.res[cur] = (s.res[cur] || 0) * k; }
     s.paid = Object.fromEntries(Object.entries(s.paid || {}).map(([id, a]) => { const o = pad[id]; return [id, o ? Math.min(1, a / o.old(o.l)) * o.now(o.l) : a]; }));
     s.work = JSON.parse(JSON.stringify(s.work || {})); for (const w of WORKS) { const q = s.work[w.id]; if (q && q.p) for (const cur in q.p) { const u = { base: w.base[cur], c: WORKC, cur }; q.p[cur] = Math.min(1, q.p[cur] / rawCost(u, q.l || 0)) * costAt(u, q.l || 0); } }
-    for (const q of s.shop) q.cash = (q.cash || 0) * kr.coin; s.stock.cash = (s.stock.cash || 0) * kr.coin; s.earned = ecoTotal(s.earned || 0, 'meat');
-    if (s.ch && s.ch.e) s.ch.e *= kr.coin; /* 寶箱照收入定價 */ for (const f of ECO.hooks) f(this, this.before);
+    for (const q of s.shop) q.cash = (q.cash || 0) * kr.coin; s.stock.cash = (s.stock.cash || 0) * kr.coin; s.earned = this.ecoTop(6, s.earned || 0, v => ecoTotal(v, 'meat'));
+    if (s.ch && s.ch.e) s.ch.e = Math.max(s.ch.e * kr.coin, s.em ? Math.min(s.ch.e, s.em[3] || 0) : 0); /* 寶箱照收入定價 */ for (const f of ECO.hooks) f(this, this.before);
     if (was.coin > s.coin * 1.05 || was.meat > s.meat * 1.05) { s.conv = 2; s.cv = { coin: [was.coin, s.coin], meat: [was.meat, s.meat], wood: [was.wood, s.wood] }; } else if (s.conv === 2) delete s.conv;
   }
   load(s) {
     if (s.totem === undefined && s.stage > 8) { const o = s.stage; s = { ...s, adj: Math.pow(1.48 / 1.36, clampN(o - 8, 0, 8)) * Math.pow(1.66 / 1.52, clampN(o - 16, 0, 24)) * Math.pow(1.56 / 1.5, Math.max(0, o - 40)) }; } // 沒有林場的舊進度：補回血量調整的差距
     /* ec：這份存檔是新經濟的。存檔時寫成當下的遊戲時間；時間對不上，代表拿去舊版玩過，要再換算一次 */
-    const eco = s.ec === -1 || (s.ec !== undefined && s.ec === s.time); const r0 = this.raw0; this.raw0 = null; this.before = null; if (!eco) { this.before = JSON.parse(JSON.stringify(r0 || s)); s = JSON.parse(JSON.stringify(s)); }
+    const eco = s.ec === -1 || (s.ec !== undefined && s.ec === s.time); const r0 = this.raw0; this.raw0 = null; this.before = null; if (!eco) { this.before = JSON.parse(JSON.stringify(r0 || s)); s = JSON.parse(JSON.stringify(s)); if (s.ec > 0 && !s.em && ECO.back) try { const m = ECO.back(s); if (m) s.em = m; } catch (e) { console.error(e); } }
     if (s.hv !== 3) s = this.fromOld(s);
     const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; if (!s.own) { this.s.own = {}; if (s.camp > 0 || s.kills >= 50) this.s.own = { gun: 1, axe: 1 }; } this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
     { /* 比較新的版本存的進度也讀得了：不認得的任務、獎勵、武器跳過，不要當掉 */ const q = this.s; q.qs = (Array.isArray(q.qs) ? q.qs : []).filter(v => v && QUESTS[v.k]); if (q.offer && !q.offer.every(v => BOONS.some(b => b.id === v))) q.offer = null; if (q.wep && !WEAPONS.some(w => w.id === q.wep)) q.wep = 'blade'; if (Array.isArray(q.wq)) q.wq = q.wq.filter(v => WEAPONS.some(w => w.id === v)); }
@@ -670,5 +670,7 @@ class Sim {
     for (const g of this.gone) { g.t += dt; g.vy -= 9 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt; } this.gone = this.gone.filter(g => g.t < 2.2);
     this.rateT += dt; if (this.rateT > 5) { const k = this.s.time < 60 ? .3 : .06; this.s.rate.m = lerp(this.s.rate.m, this.inM / this.rateT, k); this.s.rate.c = lerp(this.s.rate.c, this.inC / this.rateT, k); this.s.rate.w = lerp(this.s.rate.w || 0, this.inW / this.rateT, k); this.rateT = this.inM = this.inC = this.inW = 0; if (!this.s.mig && this.boneGain()) { this.s.mig = 1; this.ev('migReady'); } }
   }
-  save() { const s = JSON.parse(JSON.stringify(this.s)); s.meat += this.sum; s.wood += this.logSum; const h = this.p.hand; if (h) s.stock[{ ore: 'ore', ingot: 'ain', blade: 'tbl', dish: 'cnt' }[h.k]] += h.n; for (const w of this.workers) if (w.role === 'cashier') s.coin += w.val[0] || 0; for (const b of this.bonesD) { s.bone += b.n; s.bonesEver += b.n; } s.t = Date.now(); s.ec = s.time; return s; }
+  save() { const s = JSON.parse(JSON.stringify(this.s)); s.meat += this.sum; s.wood += this.logSum; const h = this.p.hand; if (h) s.stock[{ ore: 'ore', ingot: 'ain', blade: 'tbl', dish: 'cnt' }[h.k]] += h.n; for (const w of this.workers) if (w.role === 'cashier') s.coin += w.val[0] || 0; for (const b of this.bonesD) { s.bone += b.n; s.bonesEver += b.n; } s.t = Date.now(); s.ec = s.time; { const c = s.fit && s.fit.c || {}; s.em = [s.coin, s.meat, s.wood, s.rate.c, s.rate.m, s.rate.w || 0, s.earned || 0, c.c || 0, c.m || 0].map(v => Number((+v || 0).toPrecision(6))); } return s; }
+  /* 已經換算過的 b 不動，只換算在舊版多賺的那一段 */
+  ecoTop(i, v, f) { const b = (this.s.em || [])[i]; return b > 0 ? Math.min(v, b) + (v > b ? f(v - b) : 0) : f(v); }
 }

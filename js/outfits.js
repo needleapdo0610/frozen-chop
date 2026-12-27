@@ -96,7 +96,7 @@ const OUTFIT = (() => {
   const add = (S, k, n = 1) => { const c = S.s.fit && S.s.fit.c; if (c) c[k] = (c[k] || 0) + n; };
 
   wrap(Sim, 'load', function (o, a) {
-    const s = a[0], f = this._fitK || s.fit; o.apply(this, a); this._fitK = null; const q = this.s.fit = f ? { ...fresh(), ...f, c: { ...f.c }, b: [...(f.b || [])] } : start(this, this.before ? this.s : s); if (f && this.before) OUTFIT.convert(this.s, v => ecoTotal(v, 'coin'), v => ecoTotal(v, 'meat')); void q; this.fT = 0; this.fI = 0; this.fG = 40; this.fH = null; this.fB = null; this.recalc();
+    const s = a[0], f = this._fitK || s.fit; o.apply(this, a); this._fitK = null; const q = this.s.fit = f ? { ...fresh(), ...f, c: { ...f.c }, b: [...(f.b || [])] } : start(this, this.before ? this.s : s); if (f && this.before) OUTFIT.convert(this.s, v => this.ecoTop(7, v, q => ecoTotal(q, 'coin')), v => this.ecoTop(8, v, q => ecoTotal(q, 'meat'))); void q; this.fT = 0; this.fI = 0; this.fG = 40; this.fH = null; this.fB = null; this.recalc();
   });
   wrap(Sim, 'migrate', function (o, a) { this._fitK = this.s.fit; const r = o.apply(this, a); this._fitK = null; return r; });
   wrap(Sim, 'recalc', function (o, a) {

@@ -33,3 +33,9 @@ test('每一隻獸王至少打 20 秒：剛換算的、火力超高的、大招�
   }
 });
 void fs; void path;
+test('換算後又被舊版接去玩：換算過的錢、收入、造型進度不會再縮一次', () => {
+  const s = new Sim(J(big())), a = J(s.save()); assert.ok(Array.isArray(a.em) && a.em[0] > 0);
+  const same = new Sim({ ...J(a), time: a.time + 5 }); assert.ok(same.before); assert.ok(Math.abs(same.s.coin / a.coin - 1) < 1e-4 && Math.abs(same.s.meat / a.meat - 1) < 1e-4, '沒賺沒花就一樣多'); assert.ok(same.s.rate.c >= a.rate.c * .999);
+  const more = new Sim({ ...J(a), time: a.time + 5, coin: a.coin + 5e9 }); assert.ok(more.s.coin >= a.coin * .999 && more.s.coin < a.coin + 5e8, '多賺的照舊價格換');
+  const less = new Sim({ ...J(a), time: a.time + 5, coin: a.coin * .5 }); assert.ok(Math.abs(less.s.coin / a.coin / .5 - 1) < 1e-4, '在舊版花掉的就是花掉了');
+});
