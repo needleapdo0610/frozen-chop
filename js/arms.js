@@ -685,3 +685,5 @@ if (typeof Hud !== 'undefined') {
     [[W.rage, !on, 0], [open ? D.name : D.name + ' ' + LV + ' 階開', on, 1]].forEach(([n, s, v]) => { const x = tx + v * (bw + 6); c.fillStyle = s ? '#ffd9cf' : v && !open ? '#f1eef8' : '#f4effd'; rr(c, x, y + 106, bw, 27, 10); c.fill(); if (s) { c.strokeStyle = CORAL; c.lineWidth = 2.5; c.stroke(); } this.fit(c, n, x + bw / 2, y + 120, 13.5, v && !open ? '#a59dc4' : INK, 'center', 900, bw - 8); this.hit(x, y + 100, bw, 38, () => { if (s) return; if (ARM.ultSet(S, id, v)) this.act('tap'); else { this.act('no'); this.toast(S.p.rage > 0 ? '大招放完再換' : W.name + '升到 ' + LV + ' 階就能換', W.icon); } }, { id: 'ult' + v }); }); return r;
   });
 }
+/* 撞昏時頭上的星星 */
+if (typeof ARM !== 'undefined' && !ARM.geo.gem1) ARM.geo.gem1 = g => g.slab(Array.from({ length: 10 }, (_, i) => { const a = i * .62832, r = i % 2 ? .45 : 1; return [Math.sin(-a) * r, Math.cos(a) * r]; }), .3, [1, 1, 1]);
