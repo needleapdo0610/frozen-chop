@@ -31,3 +31,52 @@ test('舊一點的 iPhone 也讀得懂：不用 Safari 15 沒有的寫法', () =
   for (const f of files.concat('../index.html')) { const t = strip(fs.readFileSync(path.join(J, f), 'utf8')); t.split('\n').forEach((l, i) => { for (const [r, n] of NO) if (r.test(l)) bad.push(f + ':' + (i + 1) + ' ' + n); if (/\.roundRect\s*\(/.test(l) && !/\w+\.roundRect( \?|\))/.test(l)) bad.push(f + ':' + (i + 1) + ' roundRect 沒有備案'); }); }
   assert.deepEqual(bad, []);
 });
+/* Gfx.draw 永遠留在原型上：每幀把 G.draw 換成自己的函式、畫完再 delete，會讓 V8 把物件降成字典模式。要改畫法請用 G.hook 串起來 */
+const drawSwaps = src => {
+  const s = strip(src), alias = new Set(['prototype']), bad = [];
+  for (const m of s.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*Gfx\.prototype\b/g)) alias.add(m[1]);
+  s.split('\n').forEach((l, i) => {
+    if (/\bdelete\s+[\w$.]+\.draw\b/.test(l)) bad.push((i + 1) + ' delete');
+    for (const m of l.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\.draw\s*=(?![=>])/g)) if (!alias.has(m[1]) && /^(?:G|g|gfx|this\.g)$/.test(m[1])) bad.push((i + 1) + ' ' + m[1] + '.draw =');
+    if (/\.g\.draw\s*=(?![=>])/.test(l)) bad.push((i + 1) + ' .g.draw =');
+  });
+  return bad;
+};
+test('檢查本身抓得到：每幀換掉 G.draw、畫完 delete', () => {
+  assert.deepEqual(drawSwaps('G.draw = function (m, X, ...a) { return od.call(this, m, X, ...a); };\ntry { f(); } finally { delete G.draw; }'), ['1 G.draw =', '2 delete']);
+  assert.deepEqual(drawSwaps('const g = Gfx.prototype, d0 = g.draw;\ng.draw = function (m, x) { return d0.call(this, m, x); };'), []);
+  assert.deepEqual(drawSwaps('const G = Gfx.prototype;\nG.draw = function (m, x) { return d0.call(this, m, x); };'), []);
+  assert.deepEqual(drawSwaps('MM.draw = (H, c) => {}; FAC.by.train.draw = (V) => {};'), []);
+});
+test('每個檔案：不換掉、不刪掉 Gfx 的 draw', () => { const bad = []; for (const f of files) for (const b of drawSwaps(fs.readFileSync(path.join(J, f), 'utf8'))) bad.push(f + ':' + b); assert.deepEqual(bad, []); });
+/* hook 可以一層包一層（巨獸皇冠＋打擊震動＋武器縮放）：每一層都要畫到，順序由內而外，畫完乾淨還原 */
+test('Gfx hook：巢狀兩三層都照順序畫，結束後乾淨還原', () => {
+  const vm = require('vm'), D = path.join(__dirname, '..');
+  const order = [...fs.readFileSync(path.join(D, 'index.html'), 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => f !== 'main');
+  const box = { console, Math, Date, JSON, performance: { now: () => 0 }, navigator: {}, localStorage: { getItem: () => null, setItem() { }, removeItem() { } }, document: { createElement: () => ({}), addEventListener() { } }, addEventListener() { }, matchMedia: () => ({ matches: false }) };
+  box.window = box; vm.createContext(box);
+  vm.runInContext(order.map(f => fs.readFileSync(path.join(D, 'js', f + '.js'), 'utf8')).join('\n;') + '\n;globalThis.__Gfx = Gfx;', box);
+  const Gfx = box.__Gfx, log = [];
+  const g = Object.create(Gfx.prototype); g.hook = null;
+  Object.defineProperty(g, 'draw', { value: Gfx.pass, writable: true, configurable: true });
+  const proto = Gfx.prototype.draw, tag = (h, name) => (hh, gg, m, x, r, gr, b, gl) => { log.push(name + '>' + m); const v = Gfx.next(hh, gg, m, x, r, gr, b, gl); log.push(name + '<' + m); return v; };
+  Gfx.prototype.draw = function (m, x, r, gr, b, gl) { log.push('base:' + m + ':' + [r, gr, b, gl].join(',')); return 'r' + m; };
+  try {
+    assert.equal(g.hook, null);
+    g.draw('a', null); assert.deepEqual(log.splice(0), ['base:a:,,,']); /* 沒給的參數原樣往下傳，預設值由原型上的 draw 補 */
+    const outer = Gfx.hook(g, tag(0, 'A'));
+    assert.equal(outer, null);
+    assert.equal(g.draw('b', null, 2, 3, 4, 5), 'rb'); assert.deepEqual(log.splice(0), ['A>b', 'base:b:2,3,4,5', 'A<b']);
+    const mid = Gfx.hook(g, tag(0, 'B'));
+    const inner = Gfx.hook(g, tag(0, 'C'));
+    g.draw('c', null);
+    assert.deepEqual(log.splice(0), ['C>c', 'B>c', 'A>c', 'base:c:,,,', 'A<c', 'B<c', 'C<c']);
+    g.hook = inner; /* inner 是裝上 C 之前的串（B → A） */
+    g.draw('d', null); assert.deepEqual(log.splice(0), ['B>d', 'A>d', 'base:d:,,,', 'A<d', 'B<d']);
+    g.hook = mid; g.draw('e', null); assert.deepEqual(log.splice(0), ['A>e', 'base:e:,,,', 'A<e']);
+    g.hook = outer; assert.equal(g.hook, null);
+    g.draw('f', null); assert.deepEqual(log.splice(0), ['base:f:,,,']);
+    assert.equal(Object.getPrototypeOf(g).draw, Gfx.prototype.draw);
+    assert.equal(Object.prototype.hasOwnProperty.call(g, 'draw'), true);
+  } finally { Gfx.prototype.draw = proto; }
+});

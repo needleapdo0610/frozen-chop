@@ -239,6 +239,15 @@ const LOOKS = {
   /* 主角真的被房子或拱門擋住時，那家店才畫成網點半透明 */
   const veil = (S, d, st) => { const x = Math.abs(S.p.x - d.x), z = d.z - S.p.z; return (x > .95 && x < 3.3 && z > .9 && z < [0, 3.4, 4, 4.9, 4.9][st]) || (st > 2 && x < 1.9 && z > 4.5 && z < (st > 3 ? 7.4 : 6.2)) ? -.55 : 0; };
 
+/* 畫法 hook：接在 Gfx.hook 串上，h.a..h.e 放這一次要用的東西，畫完由呼叫的人把 G.hook 還原成上一層 */
+function shopHook(h, g, m, x, r, gg, b, gl) {
+  const V = h.a, M = h.b;
+  if (m === M.shopB || m === M.shopT || m === M.shopG) { const px = x.m[3], pz = x.m[11]; let i = SHOPS.findIndex(q => Math.abs(q.x - px) < .3 && Math.abs(q.z - pz) < .3); if (i >= 0) { const [st, mo] = shopStage(V, i); if (st > 1) return; if (mo) x.scale(mo.sx, mo.sy, mo.sx); const v = Gfx.next(h, g, m, x, r, gg, b, gl); if (mo) x.scale(1 / mo.sx, 1 / mo.sy, 1 / mo.sx); return v; } }
+  return Gfx.next(h, g, m, x, r, gg, b, gl);
+}
+function glowHook(h, g, m, x, r, gg, b, gl) {
+  const V = h.a, f = h.c.get(m); if (f) Gfx.next(h, g, m, x, 1, 1, 1, f); else Gfx.next(h, g, m, x, r, gg, b, gl); const e = h.b.get(m); if (e) Gfx.next(h, g, e, x, 1, 1, 1, f || .85 + .15 * Math.sin(V.t * 2.4));
+}
   /* ---- 店鋪 ---- */
   L.cur = cur;
   const shopStage = (V, i) => cur(V, 'shop' + i, L.stage(V.sim, 'shop', i));
@@ -259,10 +268,9 @@ const LOOKS = {
       if (!m && Math.random() < .05) V.part({ x: d.x + (Math.random() - .5) * 4.6, y: 2.4 + Math.random() * 2, z: Z - 1 + Math.random(), vy: .3, k: 14, s: .16, c: [1, .9, .5], life: .7, add: .5, rot: Math.random() * 6, sp: 3 }); }
   };
   wrap(View, 'street', function (o, vis, s, t) {
-    if (!L.on.shop) return o.call(this, vis, s, t); const G = this.g, M = this.M, d0 = G.draw, V = this, own = Object.prototype.hasOwnProperty.call(G, 'draw');
+    if (!L.on.shop) return o.call(this, vis, s, t); const G = this.g, M = this.M, V = this, od = G.hook;
     /* 原本的櫃台：第三階起換成新的，所以不畫舊的；第二階保留舊櫃台 */
-    G.draw = function (m, x, ...a) { if (m === M.shopB || m === M.shopT || m === M.shopG) { const px = x.m[3], pz = x.m[11]; let i = SHOPS.findIndex(q => Math.abs(q.x - px) < .3 && Math.abs(q.z - pz) < .3); if (i >= 0) { const [st, mo] = shopStage(V, i); if (st > 1) return; if (mo) x.scale(mo.sx, mo.sy, mo.sx); const r = d0.call(this, m, x, ...a); if (mo) x.scale(1 / mo.sx, 1 / mo.sy, 1 / mo.sx); return r; } } return d0.call(this, m, x, ...a); };
-    try { o.call(this, vis, s, t); } finally { if (own) G.draw = d0; else delete G.draw; }
+    Gfx.hook(G, shopHook, V, M); try { o.call(this, vis, s, t); } finally { G.hook = od; }
     SHOPS.forEach((d, i) => { if (s.shop[i].o && vis(d.x, d.z, 6)) drawShop(this, i, t); });
   });
 
@@ -308,10 +316,10 @@ const LOOKS = {
   L.hide = (V, id) => { const S = V.sim, [k] = stOf(V, id); if (id === 'store') return k > 2 ? hide(S, MAP.store, 2.1, 4.6, 1.2) : 0; if (id === 'table') return k > 1 ? hide(S, MAP.table, 2.1, 4.4, .5) : 0; if (id === 'totem') { const n = Math.min(6, S.s.totem); return n > 2 ? hide(S, MAP.totem, 1.35, n * .8 + (k > 2 ? 1.5 : .7), .8) : 0; } return 0; };
   /* 亮的那一半跟著本體畫 */
   wrap(View, 'render', function (o, w, h) {
-    L.seen(this); const back = SWAP(this), G = this.g, V = this, M = this.M, d0 = G.draw, own = Object.prototype.hasOwnProperty.call(G, 'draw'), tw = new Map(), hd = new Map(); for (const k in V._lk || {}) { const p = V._lk[k]; if (p.g && p.e && /^(store|table|dog|totH)\d/.test(k)) tw.set(p.g, p.e); }
+    L.seen(this); const back = SWAP(this), G = this.g, V = this, M = this.M, od = G.hook, tw = new Map(), hd = new Map(); for (const k in V._lk || {}) { const p = V._lk[k]; if (p.g && p.e && /^(store|table|dog|totH)\d/.test(k)) tw.set(p.g, p.e); }
     if (L.on.store) { const f = L.hide(V, 'store'); if (f) hd.set(M.store, f); } if (L.on.table) { const f = L.hide(V, 'table'); if (f) hd.set(M.table, f); } if (L.on.totem) { const f = L.hide(V, 'totem'); if (f) for (let j = 0; j < 3; j++) hd.set(M['tot' + j], f); }
-    if (tw.size || hd.size) G.draw = function (m, x, r, g, b, gl) { const f = hd.get(m); if (f) d0.call(this, m, x, 1, 1, 1, f); else d0.call(this, m, x, r, g, b, gl); const e = tw.get(m); if (e) d0.call(this, e, x, 1, 1, 1, f || .85 + .15 * Math.sin(V.t * 2.4)); };
-    try { return o.call(this, w, h); } finally { if (own) G.draw = d0; else delete G.draw; back(); if (this._lkH) { this._lkH[0].n = this._lkH[1]; this._lkH = null; } }
+    if (tw.size || hd.size) Gfx.hook(G, glowHook, V, tw, hd);
+    try { return o.call(this, w, h); } finally { G.hook = od; back(); if (this._lkH) { this._lkH[0].n = this._lkH[1]; this._lkH = null; } }
   });
 
   /* ---- 變身的那一刻 ---- */
@@ -505,17 +513,17 @@ const LOOKS = {
   /* 夥伴小屋裡睡的是小隻的：拖車、大砲、冰王座太佔位子，不帶進去 */
   const HOME = { seal: [0, 1, 1, 1, 1], fox: [0, 1, 1, 1, 4] };
   const o = View.prototype.drawPets; View.prototype.drawPets = function (s, t, ...rest) {
-    const G = this.g, V = this, M = this.M, X = this.x, S = V.sim, d0 = G.draw, own = Object.prototype.hasOwnProperty.call(G, 'draw'), mm = new Map(); let ok = 0, nw = 0;
+    const G = this.g, V = this, M = this.M, X = this.x, S = V.sim, od = G.hook, mm = new Map(); let ok = 0, nw = 0;
     for (const m in MD) { const id = MD[m]; if (!L.on[id] || !S.lv(PET[id])) continue; const [k, mo] = L.cur(V, id, L.stage(S, id)); if (!k && !mo) continue; mm.set(M[m], { id, k, p: k ? L.part(V, id + k, L.def[id][k]) : null, b: L.def.big[id][k], mo }); if (id === 'owl') ok = k; }
     if (ok) mm.set(M.owlW, { w: 1 });
     for (const id of IDS) { const sw = D[id].swap; if (!sw || !s.pads['f_' + id]) continue; const [k] = L.cur(V, 'f_' + id, L.stage(S, 'f_' + id)); if (k) for (const n in sw) if (sw[n][k]) mm.set(facM(V, n), { p: L.part(V, n + '_' + k, sw[n][k]), b: 1 }); }
     if (!mm.size) return o.call(this, s, t, ...rest);
-    const raw = own ? d0 : null, plain = () => { if (raw) G.draw = raw; else delete G.draw; }, hook = function (m, x, ...a) {
-      const q = mm.get(m); if (!q) return d0.call(this, m, x, ...a); plain(); try {
+    const hook = (h, g, m, x, r, gg, b, gl) => {
+      const q = mm.get(m); if (!q) return Gfx.next(h, g, m, x, r, gg, b, gl); G.hook = h.prev; try {
         if (q.w) { const lf = nw++ % 2 === 0, bk = lf ? -1 : 1, p = L.part(V, (lf ? 'owlV' : 'owlW') + ok, (lf ? L.def.owlV : L.def.owlW)[ok]); put(V, p); if (ok === 4) { x.push().ry(.5 * bk).move(.1, -.12, -.25 * bk).scale(.72); put(V, p); x.pop(); } return; }
-        const hm = V._lkK && HOME[q.id], p = hm ? hm[q.k] ? L.part(V, q.id + hm[q.k], L.def[q.id][hm[q.k]]) : null : q.p, mo = V._lkK ? null : q.mo; x.push().scale(q.b * (mo ? mo.sx : 1), q.b * (mo ? mo.sy : 1), q.b * (mo ? mo.sx : 1)); if (p) put(V, p); else d0.call(this, m, x, ...a); x.pop();
-      } finally { G.draw = hook; } };
-    G.draw = hook; try { o.call(this, s, t, ...rest); } finally { plain(); }
+        const hm = V._lkK && HOME[q.id], p = hm ? hm[q.k] ? L.part(V, q.id + hm[q.k], L.def[q.id][hm[q.k]]) : null : q.p, mo = V._lkK ? null : q.mo; x.push().scale(q.b * (mo ? mo.sx : 1), q.b * (mo ? mo.sy : 1), q.b * (mo ? mo.sx : 1)); if (p) put(V, p); else Gfx.next(h, g, m, x, r, gg, b, gl); x.pop();
+      } finally { G.hook = h; } };
+    Gfx.hook(G, hook); try { o.call(this, s, t, ...rest); } finally { G.hook = od; }
     const q = S.pets.seal, z = mm.get(M.petSeal); if (q && z && z.k === 4) for (let i = 0; i < 5; i++) { const a = t * 1.1 + i * 1.257; X.reset().move(q.x + Math.sin(a) * 1.9, 1.5 + Math.sin(t * 2 + i) * .15, q.z + Math.cos(a) * 1.9); G.draw(L.part(V, 'sealO', L.def.sealO).g, X, ...[[.5, .95, .9], [.75, .62, 1], [1, .65, .85]][i % 3], .6); }
   };
   /* 設施：原本的照畫，多的蓋在後面和上面。主角走到後面時，多的那部分變網點半透明 */

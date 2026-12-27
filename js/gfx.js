@@ -153,7 +153,14 @@ class Gfx {
     this.VP = new Float32Array(16); this.LP = new Float32Array(16); this.eye = [0, 0, 0]; this.R = [1, 0, 0]; this.U = [0, 1, 0];
     this.env = { L: [-.45, .82, .36], sun: [.6, .55, .45], amb: [.4, .42, .6], sky: [.6, .62, .75], fog: [.8, .85, 1], fogP: [-24, .07, 15, .12] };
     this.pl = new Float32Array(20); this.pc = new Float32Array(15); this.stats = { calls: 0, inst: 0 };
+    this.hook = null;
+    /* 要暫時改畫法（巨獸皇冠、打擊震動、武器縮放……）就串在 hook 上，不再每幀換掉、刪掉 draw：draw 一直留在原型上，營地起伏、會動的造型這些包在原型上的也照樣接得到 */
+    Object.defineProperty(this, 'draw', { value: Gfx.pass, writable: true, configurable: true });
   }
+  static pass(m, x, r, g, b, glow) { const h = this.hook; return h ? h.fn(h, this, m, x, r, g, b, glow) : Gfx.prototype.draw.call(this, m, x, r, g, b, glow); }
+  /* 接一個 hook，回傳原本的那個；畫完把 G.hook 設回原本的那個，巢狀幾層都不會互相蓋掉 */
+  static hook(g, fn, a, b, c, d, e) { const h = { fn, prev: g.hook, a, b, c, d, e }; g.hook = h; return h.prev; }
+  static next(h, g, m, x, r, gg, b, gl) { const p = h.prev; return p ? p.fn(p, g, m, x, r, gg, b, gl) : Gfx.prototype.draw.call(g, m, x, r, gg, b, gl); }
   prog(v, f, at) {
     const gl = this.gl, p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }

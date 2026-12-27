@@ -283,8 +283,12 @@ ARM.add({
   },
   snd(s, d) { if (d.k === 'smash') { s.tone(140, 38, .26, .85); s.noise(3400, 900, .14, .5, .8); [1900, 2500].forEach((f, i) => s.tone(f, f * .8, .1, .06, 'triangle', .02 + i * .03)); } else if (d.k === 'slap' || d.k === 'flop') { s.noise(1500, 420, .07, .6, .7); s.tone(420, 190, .07, .3, 'triangle'); if (d.sup) s.tone(110, 40, .25, .6); } else if (d.k === 'thaw') [900, 700, 520].forEach((f, i) => s.tone(f, f * .7, .09, .14, 'sine', i * .06)); else [1200, 1700, 2300].forEach((f, i) => s.tone(f, f, .1, .1, 'triangle', i * .04)); },
 });
+/* 畫巨獸時暫時改位置或大小：大釣竿大招往上抬、大錘大招壓扁 */
+ARM.liftHook = (h, g, m, X, r, gg, b, gl) => { const k = X.m[7]; X.m[7] += h.a; try { return Gfx.next(h, g, m, X, r, gg, b, gl); } finally { X.m[7] = k; } };
+const SQ = new Float32Array(12);
+ARM.squashHook = (h, g, m, X, r, gg, b, gl) => { const M = X.m, k = SQ, w = h.a, s = h.b, B = MAP.beast; k.set(M); for (let i = 0; i < 4; i++) { M[i] *= w; M[i + 4] *= s; M[i + 8] *= w; } M[3] += B[0] * (1 - w); M[11] += B[1] * (1 - w); try { return Gfx.next(h, g, m, X, r, gg, b, gl); } finally { for (let i = 0; i < k.length; i++) M[i] = k[i]; } };
 if (typeof View !== 'undefined') { const o = View.prototype.render; View.prototype.render = function (...a) { const f = ARM.by.fish; f.vm = this.M; f.vt = this.sim.wtier('fish'); return o.apply(this, a); }; /* 大釣竿的大招：把巨獸整隻往上抬 */
-  const d = View.prototype.drawTop; if (d) View.prototype.drawTop = function (...a) { const A = this.sim.A, l = A && A.id === 'rod' && !A.dm ? A.lift : 0; if (!(l > .01)) return d.apply(this, a); const G = this.g, own = Object.prototype.hasOwnProperty.call(G, 'draw'), g0 = G.draw, y = l * 3; G.draw = function (m, X, ...q) { const k = X.m[7]; X.m[7] += y; try { return g0.call(this, m, X, ...q); } finally { X.m[7] = k; } }; try { return d.apply(this, a); } finally { if (own) G.draw = g0; else delete G.draw; } }; }
+  const d = View.prototype.drawTop; if (d) View.prototype.drawTop = function (...a) { const A = this.sim.A, l = A && A.id === 'rod' && !A.dm ? A.lift : 0; if (!(l > .01)) return d.apply(this, a); const G = this.g, g0 = G.hook, y = l * 3; Gfx.hook(G, ARM.liftHook, y); try { return d.apply(this, a); } finally { G.hook = g0; } }; }
 /* ================= 第二輪六把：平底鍋、疊肉大棒、年糕炸彈、冰刀鞋、漩渦湯鍋、雷雲風箏 ================= */
 {
   const C = hex, W1 = [1, 1, 1], wood = C(0xb0764a), woodL = C(0xd29a63), iron = C(0x5d6480), ironL = C(0x8b94b4), gold = C(0xffc94d), red = C(0xe2574c), teal = C(0x2fb8a6), coral = C(0xff6b57), cream = C(0xfff3dc), dark = C(0x2a2740), ice = C(0x9fe6ff), purp = C(0x7a5cff);
@@ -676,8 +680,8 @@ if (typeof Hud !== 'undefined') {
   wrap(P, 'load', function (o, ...a) { this.U2 = null; this.flatT = 0; return o.apply(this, a); });
   wrap(P, 'migrate', function (o, ...a) { const k = this.s.ult, r = o.apply(this, a); if (r && k) this.s.ult = k; return r; });
   if (typeof View !== 'undefined' && View.prototype.drawTop) wrap(View.prototype, 'drawTop', function (o, ...a) {
-    const u = this.sim.U2, s = u && u.id === 'u_hammer' && u.k === 'b' && !(this.sim.D && this.sim.D.on) ? u.sq : 1; if (Math.abs(s - 1) < .01) return o.apply(this, a); const G = this.g, own = Object.prototype.hasOwnProperty.call(G, 'draw'), g0 = G.draw, B = MAP.beast, w = 1 + (1 - s) * .42;
-    G.draw = function (m, X, ...q) { const M = X.m, k = TMP; k.set(M); for (let i = 0; i < 4; i++) { M[i] *= w; M[i + 4] *= s; M[i + 8] *= w; } M[3] += B[0] * (1 - w); M[11] += B[1] * (1 - w); try { return g0.call(this, m, X, ...q); } finally { for (let i = 0; i < k.length; i++) M[i] = k[i]; } }; try { return o.apply(this, a); } finally { if (own) G.draw = g0; else delete G.draw; }
+    const u = this.sim.U2, s = u && u.id === 'u_hammer' && u.k === 'b' && !(this.sim.D && this.sim.D.on) ? u.sq : 1; if (Math.abs(s - 1) < .01) return o.apply(this, a); const G = this.g, g0 = G.hook, B = MAP.beast, w = 1 + (1 - s) * .42;
+    Gfx.hook(G, ARM.squashHook, w, s); try { return o.apply(this, a); } finally { G.hook = g0; }
   });
   /* 武器畫面：兩個大招並排，點了就換 */
   if (typeof Hud !== 'undefined') wrap(Hud.prototype, 'wepCard', function (o, c, ix, iw, y) {

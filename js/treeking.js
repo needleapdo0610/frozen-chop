@@ -160,6 +160,7 @@ const tkM = (V, k) => V.M['tk_' + k] || (V.M['tk_' + k] = (() => { const g = new
 
 /* ================= 畫面 ================= */
 if (typeof View !== 'undefined') {
+  TK.babyHook = (h, g, m, Q, r, gg, b, gl) => { const mm = Q.m, v = mm[7]; mm[7] += h.a; Gfx.next(h, g, m, Q, r, gg, b, gl); mm[7] = v; };
   const P = View.prototype, wrap = (k, f) => { const o = P[k]; P[k] = function (...a) { return f.call(this, o, ...a); }; }, WD = [[.94, .8, .55], [.82, .6, .36], [.6, .4, .26]];
   /* 一整棵樹王。s=大小, o={ph,hp,look,sw,shake,dir,awake,fl,snow,arm,talk} */
   P.tkDraw = function (x, z, s, n, o) {
@@ -190,7 +191,7 @@ if (typeof View !== 'undefined') {
       /* 沒人砍的時候，腳邊一圈金光，遠遠就看得到 */
       if (!K.on && D.hp > .99) { const k = .5 + .5 * Math.sin(t * 2.6); G.dec(x, .05, z, 6.4 + k * .5, 6.4 + k * .5, 4, .07, 1, .85, .35, .55 + .3 * k, 0, .3); G.dec(x, .04, z, 7.5, 7.5, 0, 0, 1, .82, .3, .3, 0, .4); if (R() < .16) { const a = R() * 6.28; this.part({ x: x + Math.sin(a) * 2.6, y: .3, z: z + Math.cos(a) * 2.6, vy: 2.2 + R() * 1.5, k: 14, s: .2 + R() * .16, c: [1, .88, .4], add: .3, life: 1.4, rot: R() * 6, sp: 2 }); } }
     } else if (K.st === 'burst') { const k = K.t; if (k < .16) this.tkDraw(x, z, SZ, D.n - 1, { ph: 3, hp: .02, look, shake: 1.2, dir: K.dir, fl: 1.4, snow: 0, sq: -k * 4 }); else this.tkDraw(x, z, SZ, 0, { hp: 0, stump: 1 }); }
-    else { this.tkDraw(x, z, SZ, 0, { hp: 0, stump: 1 }); const k = clamp(1 - D.cd / TKC.cd, 0, 1); this.tkDraw(x, z, 0.0001, 0, { hp: 1, stump: 1 }); X.reset(); /* 樹樁上長出下一棵的小寶寶，越來越大 */ const y = .62 * .66 * SZ, d0 = G.draw; G.draw = function (m, Q, ...a) { const mm = Q.m, v = mm[7]; mm[7] += y; d0.call(this, m, Q, ...a); mm[7] = v; }; try { this.tkBaby(x, z, .1 + .27 * k, D.n); } finally { delete G.draw; } }
+    else { this.tkDraw(x, z, SZ, 0, { hp: 0, stump: 1 }); const k = clamp(1 - D.cd / TKC.cd, 0, 1); this.tkDraw(x, z, 0.0001, 0, { hp: 1, stump: 1 }); X.reset(); /* 樹樁上長出下一棵的小寶寶，越來越大 */ const y = .62 * .66 * SZ, d0 = G.hook; Gfx.hook(G, TK.babyHook, y); try { this.tkBaby(x, z, .1 + .27 * k, D.n); } finally { G.hook = d0; } }
     /* 該站的位置 */
     const c = K.crk; if (c && up) { const inn = S.tkIn(), fx = x + Math.sin(c.a) * 2.05, fz = z + Math.cos(c.a) * 2.05, k = .5 + .5 * Math.sin(t * 8), a = Math.min(1, c.t * 4) * (c.t > 7.6 ? .5 + .5 * Math.sin(t * 22) : 1); G.dec(fx, .06, fz, 1.9 + k * .2, 1.9 + k * .2, 4, .13, inn ? .5 : 1, inn ? 1 : .85, inn ? .7 : .25, a, 0, .2); G.dec(fx, .055, fz, 1.8, 1.8, 0, 0, inn ? .4 : 1, inn ? 1 : .8, inn ? .6 : .2, .55 * a, 0, .3); for (const e of [-1, 1]) { const ca = Math.cos(c.a), sa = Math.sin(c.a); G.dec(fx + ca * e * .24, .065, fz - sa * e * .24, .3, .46, 5, 0, 1, 1, .92, .9 * a, c.a + Math.PI); } const g = 1.0 + (1.6 - c.hp) * .35, h = 1.0; X.reset().move(x + Math.sin(c.a) * 1.42 * SZ * .82, h, z + Math.cos(c.a) * 1.42 * SZ * .82).ry(c.a).scale(g * (1 + k * .1)); G.draw(tkM(this, 'crk'), X, 1, 1, 1, .9); G.dec(x + Math.sin(c.a) * 1.5, h, z + Math.cos(c.a) * 1.5, 2.1, 2.1, 10, 0, 1, .8, .3, .5 + .2 * k, 0, .6); }
     if (c && up && !S.tkIn() && this.M.guide) { X.reset().move(x + Math.sin(c.a) * 2.05, 1.5 + Math.sin(t * 6) * .2, z + Math.cos(c.a) * 2.05).rx(-.5).ry(Math.sin(t * 2.4) * .6).scale(.72); G.draw(this.M.guide, X, 1, 1, 1, .55); }
