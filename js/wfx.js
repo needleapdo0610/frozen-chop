@@ -255,5 +255,68 @@ const WFX = (() => {
     }
   }
 
-  return { PROFILES, profile, swing, onHit, drawArcs, sound, get cur() { return cur; }, set cur(v) { cur = v; } };
+
+  /* Damage-number pop limits. Scale growth is capped, same-target hits inside a short window merge,
+     leftovers that still overlap are staggered upward, and the oldest fade early past the live cap. */
+  const POP = { scaleCap: 1.12, sizeCap: 1.28, maxAlive: 8, mergeWindow: 0.22, mergeDist: 2.6, stack: 0.46 };
+
+  function popScale(pop) {
+    const p = Number(pop);
+    if (!Number.isFinite(p) || p <= 0) return 1;
+    return Math.min(p, POP.scaleCap);
+  }
+
+  function isDmg(q) { return !!(q && q.dmg); }
+
+  function limitPops(view, raw, baseSz) {
+    const texts = view && view.texts;
+    if (!texts || !texts.length) return null;
+    const cur = texts[texts.length - 1];
+    if (!cur || cur.dmg) return cur || null;
+    const base = baseSz || cur.size || 22;
+    cur.dmg = 1;
+    cur.raw = Number(raw) || 0;
+    cur.base = base;
+    cur.cap = base * POP.sizeCap;
+    if (cur.size > cur.cap) cur.size = cur.cap;
+
+    let host = null;
+    for (let i = texts.length - 2; i >= 0; i--) {
+      const q = texts[i];
+      if (!isDmg(q)) continue;
+      if (q.t <= POP.mergeWindow && Math.abs(q.x - cur.x) < POP.mergeDist && Math.abs(q.z - cur.z) < POP.mergeDist) { host = q; break; }
+    }
+    if (host) {
+      host.raw = (host.raw || 0) + cur.raw;
+      host.s = typeof fmt === 'function' ? fmt(host.raw) : String(Math.round(host.raw));
+      host.t = Math.min(host.t, 0.04);
+      host.col = cur.col || host.col;
+      host.size = Math.min(Math.max(host.size, cur.size), host.cap || cur.cap);
+      texts.pop();
+    } else {
+      let n = 0;
+      for (const q of texts) {
+        if (q === cur || !isDmg(q)) continue;
+        if (Math.abs(q.x - cur.x) < POP.mergeDist && Math.abs(q.z - cur.z) < POP.mergeDist + 1.2) n++;
+      }
+      if (n > 0) cur.y += Math.min(3, n) * POP.stack;
+    }
+
+    const live = texts.filter(isDmg);
+    if (live.length > POP.maxAlive) {
+      live.sort((a, b) => b.t - a.t);
+      for (let i = POP.maxAlive; i < live.length; i++) {
+        const q = live[i];
+        q.life = Math.min(q.life, q.t + 0.10);
+      }
+    }
+    return host || cur;
+  }
+
+  function clampPops(texts) {
+    if (!texts) return;
+    for (const q of texts) if (q && q.dmg && q.cap && q.size > q.cap) q.size = q.cap;
+  }
+
+  return { PROFILES, profile, swing, onHit, drawArcs, sound, popScale, limitPops, clampPops, POP, get cur() { return cur; }, set cur(v) { cur = v; } };
 })();

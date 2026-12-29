@@ -104,3 +104,40 @@ test('WFX does not alter js/sim.js or js/weapons.js combat formulas (runtime Sim
     assert.equal(sim.st.dmg, baseDmg, w.id + ' must not alter player base damage');
   }
 });
+
+test('damage pop scale is capped and same-target numbers merge, stagger, and fade past the live cap', () => {
+  const { WFX } = loadWfx();
+  assert.equal(WFX.POP.scaleCap, 1.12);
+  assert.equal(WFX.POP.maxAlive, 8);
+  assert.equal(WFX.popScale(1.38), 1.12);
+  assert.equal(WFX.popScale(1.10), 1.10);
+  assert.ok(WFX.popScale(1.32) <= 1.12);
+
+  const mk = (x, z, raw, extra = {}) => ({ x, y: 2.5, z, s: String(raw), col: '#ff9642', size: 30, t: 0, life: 0.8, vx: 0, ...extra });
+
+  const merged = { texts: [mk(0, 0, 10, { dmg: 1, raw: 10, t: 0.05, base: 22, cap: 22 * 1.28 }), mk(0.2, 0.1, 7, { size: 40 })] };
+  const kept = WFX.limitPops(merged, 7, 22);
+  assert.equal(merged.texts.length, 1, 'same-target hits inside the merge window combine');
+  assert.equal(kept.raw, 17);
+  assert.equal(kept.col, '#ff9642');
+  assert.ok(kept.size <= 22 * 1.28);
+
+  const stacked = { texts: [mk(0, 0, 10, { dmg: 1, raw: 10, t: 0.5, y: 2.5 }), mk(0.1, 0, 4, { y: 2.5 })] };
+  WFX.limitPops(stacked, 4, 22);
+  assert.equal(stacked.texts.length, 2, 'older same-target numbers outside the window stay separate');
+  assert.ok(stacked.texts[1].y > 2.5, 'overlapping numbers are staggered vertically');
+
+  const many = { texts: [] };
+  for (let i = 0; i < 10; i++) many.texts.push(mk(i * 8, 0, i + 1, { dmg: 1, raw: i + 1, t: 0.4 - i * 0.01, life: 0.8 }));
+  many.texts.push(mk(90, 0, 3, { t: 0 }));
+  WFX.limitPops(many, 3, 22);
+  const live = many.texts.filter(q => q.dmg);
+  assert.ok(live.length > WFX.POP.maxAlive);
+  const fading = live.filter(q => q.life <= q.t + 0.11);
+  assert.ok(fading.length >= live.length - WFX.POP.maxAlive, 'oldest numbers fade early when over the cap');
+  assert.ok(live.some(q => q.life > q.t + 0.2), 'newer numbers keep their lifetime');
+
+  const grown = [{ dmg: 1, size: 60, cap: 28 }];
+  WFX.clampPops(grown);
+  assert.equal(grown[0].size, 28);
+});

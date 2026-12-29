@@ -66,9 +66,9 @@ class View {
         this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; });
         this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 });
         const baseSz = d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22;
-        const popSz = wf ? Math.round(baseSz * wf.pop) : baseSz;
+        const popSz = wf ? Math.round(baseSz * (typeof WFX !== 'undefined' && WFX.popScale ? WFX.popScale(wf.pop) : wf.pop)) : baseSz;
         const popCol = d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : (wf ? wf.popCol : '#fff');
-        this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), popCol, popSz);
+        this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), popCol, popSz); if (wf && typeof WFX !== 'undefined' && WFX.limitPops) WFX.limitPops(this, d.d, baseSz);
       } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
       case 'stomp': this.cam.shake = Math.max(this.cam.shake, d); break;
@@ -202,7 +202,7 @@ class View {
     c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(VILD(this.asp), 1.16 * wd, inF) * (1 + (this.ex || 0) * .8) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2); if (!(isFinite(c.x) && isFinite(c.z) && isFinite(c.d))) { this.look = null; this.ex = 0; c.x = p.x; c.z = p.z; c.d = VILD(this.asp); } // 鏡頭算壞了就回到主角身上，不會整片空白
     const b = this.bend, h = p.stack.length; const ax = -p.vx * .16, az = -p.vz * .16, K = 60 / (1 + h * .012), D = 7; b.vx += ((ax - b.x) * K - b.vx * D) * dt; b.vz += ((az - b.z) * K - b.vz * D) * dt; b.x += b.vx * dt; b.z += b.vz * dt;
     for (const q of this.parts) { q.t += dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rot += q.sp * dt; q.s += q.grow * dt; if (!q.g) { q.vx *= 1 - 2.5 * dt; q.vz *= 1 - 2.5 * dt; } else if (q.y < .05) { q.y = .05; q.vy *= -.3; } } { const L = this.parts, F = this._pp || (this._pp = []); let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; else if (F.length < 512) F.push(q); } L.length = n; }
-    for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
+    for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } if (typeof WFX !== 'undefined' && WFX.clampPops) WFX.clampPops(this.texts); { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
     this.gongV += (-this.gongA * 60 - this.gongV * 1.6) * dt; this.gongA += this.gongV * dt;
     this.texT -= dt; if (this.texT <= 0) { this.texT = .2; this.cellN = []; if (this.paintAtlas() && !(typeof PERF !== 'undefined' && PERF.cells && PERF.cells(this))) this.g.texture(this.cv, this.tex); }
     // 地區色調
