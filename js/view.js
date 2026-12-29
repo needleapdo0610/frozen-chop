@@ -28,7 +28,39 @@ class View {
   /* ---- 粒子 ---- */
   part(o) { const P = this.parts; let q; if (P.length > 420) { q = P[0]; P.copyWithin(0, 1); P.pop(); } else { const F = this._pp; q = F && F.length ? F.pop() : null; } if (!q) q = { dc: [1, 1, 1] }; const d = q.dc || (q.dc = [1, 1, 1]); d[0] = 1; d[1] = 1; d[2] = 1; q.x = undefined; q.y = undefined; q.z = undefined; q.vx = 0; q.vy = 0; q.vz = 0; q.g = 0; q.t = 0; q.life = .5; q.s = .3; q.k = 10; q.c = d; q.a = 1; q.add = 0; q.rot = 0; q.sp = 0; q.grow = 0; for (const k in o) q[k] = o[k]; P.push(q); }
   burst(x, y, z, n, f) { for (let i = 0; i < n; i++) this.part({ x, y, z, ...f(i) }); }
-  text(x, y, z, s, col, size = 20, life = .8) { if (size < 24 && life <= .8) { let n = 0; for (const q of this.texts) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return; } if (this.texts.length > 16) this.texts.shift(); this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 }); }
+  text(x, y, z, s, col, size = 20, life = .8) {
+    const allowed = (list, sz) => {
+      if (sz < 24 && life <= .8) { let n = 0; for (const q of list) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return false; }
+      return true;
+    };
+    if (typeof WFX === 'undefined') {
+      if (!allowed(this.texts, size)) return;
+      if (this.texts.length > 16) this.texts.shift();
+      this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 });
+      return;
+    }
+    /* Keep the original random consumption while displaying the limited weapon popups. */
+    const legacy = this.legacyTexts || (this.legacyTexts = []);
+    const ctx = this.legacyPop;
+    const matched = ctx && y === 2.5 && z === ctx.z && life === .8;
+    let legacySize = size;
+    if (matched) {
+      legacySize = size === ctx.size ? ctx.base : size * ctx.base / ctx.size;
+      this.legacyPop = null;
+    }
+    const addLegacy = allowed(legacy, legacySize), addVisible = allowed(this.texts, size);
+    if (addLegacy) {
+      const vx = (R() - .5) * .8;
+      if (legacy.length > 16) legacy.shift();
+      legacy.push({ x, y, z, s, col, size: legacySize, t: 0, life, vx });
+      this.legacyTextSerial = (this.legacyTextSerial || 0) + 1;
+    }
+    if (addVisible) {
+      const vx = addLegacy ? legacy[legacy.length - 1].vx : (ART.fxRandom() - .5) * .8;
+      if (this.texts.length > 16) this.texts.shift();
+      this.texts.push({ x, y, z, s, col, size, t: 0, life, vx });
+    }
+  }
   on(e, d) {
     const S = this.sim, p = S.p;
     switch (e) {
@@ -60,24 +92,16 @@ class View {
       case 'healed': this.text(p.x, 3, p.z, '愛心 +1', '#ff9fb0', 24); this.burst(p.x, 1.6, p.z, 8, i => ({ vx: Math.cos(i * .785) * 2, vy: 2.5, vz: Math.sin(i * .785) * 2, k: 14, s: .2, c: [1, .5, .6], add: .3, life: .6, g: 4 })); break;
       case 'newWep': case 'pickW': case 'wep': this.burst(p.x, 1, p.z, 12, (i) => { const b = i / 12 * 6.28; return { vx: Math.cos(b) * 3, vy: 1.5 + R() * 2, vz: Math.sin(b) * 3, k: 14, s: .2, c: [1, .85, .4], life: .45, g: 5, rot: R() * 6, sp: 6, add: .3 }; }); this.wepT = this.t; break;
       case 'hit': if (d.kind === 0) {
-        const fxSet = this.sim.s.set || {};
-        const isCombo = ((this.sim.p && this.sim.p.combo) || 0) >= 4 || !!(this.sim.p && this.sim.p.rage > 0) || !!d.sup;
-        if (fxSet.fxTrail && typeof ART !== 'undefined') {
-          const ang = Math.atan2(MAP.beast[0] - p.x, MAP.beast[1] - p.z);
-          ART.capPush(this.fxArcs, { x: p.x, y: 1.05, z: p.z, a: ang, r: isCombo ? 4.4 : 3.4, t: 0, T: isCombo ? 0.24 : 0.18, c: isCombo ? [0.12, 0.78, 1.0] : [1.0, 0.78, 0.32], cyan: isCombo }, 10);
-        }
-        if (fxSet.fxParts && typeof ART !== 'undefined') {
-          const hx0 = d.far ? d.far.hx : (d.x + MAP.beast[0]) * 0.5, hz0 = d.far ? d.far.hz : (d.z + MAP.beast[1]) * 0.5;
-          const mCap = Math.min(28, ART.caps().meat >> 2);
-          for (let i = 0; i < (isCombo ? 5 : 3); i++) {
-            const ba = ART.fxRandom() * 6.283, sp0 = 2.4 + ART.fxRandom() * 3.8;
-            this.part({ x: hx0 + (ART.fxRandom() - .5) * .6, y: 1.1 + ART.fxRandom() * .7, z: hz0 + (ART.fxRandom() - .5) * .5, vx: Math.cos(ba) * sp0, vy: 2.2 + ART.fxRandom() * 3.2, vz: Math.sin(ba) * sp0, g: 11, k: 10, s: .32 + ART.fxRandom() * .26, grow: 1.1, c: [.78, .88, 1], a: .62, life: .42 + ART.fxRandom() * .2 });
-          }
-          for (let i = 0; i < (isCombo ? 7 : 5); i++) {
-            const ba = ART.fxRandom() * 6.283, sp0 = 2.8 + ART.fxRandom() * 4.2;
-            ART.capPush(this.fxMeats, { x: hx0, y: 1.45 + ART.fxRandom() * .4, z: hz0, vx: Math.cos(ba) * sp0, vy: 4.5 + ART.fxRandom() * 3.5, vz: Math.sin(ba) * sp0, rx: ART.fxRandom() * 6, ry: ART.fxRandom() * 6, s: 1.85 + ART.fxRandom() * .7, t: 0, life: .85, land: -1 }, mCap);
-          }
-        } this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.vStop || 0, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > (this.vStop || 0)) { this.vStop = hs; this.lastStop = this.t; this.vStopPose = null; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
+        const wid = this.sim.wep ? this.sim.wep().id : 'blade';
+        const wf = typeof WFX !== 'undefined' ? WFX.onHit(this, wid, d) : null;
+        const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3;
+        this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; });
+        this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 });
+        const baseSz = d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22;
+        const popSz = wf ? Math.round(baseSz * (typeof WFX !== 'undefined' && WFX.popScale ? WFX.popScale(wf.pop) : wf.pop)) : baseSz;
+        const popCol = d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : (wf ? wf.popCol : '#fff');
+        const textX = hx + (R() - .5); if (wf) this.legacyPop = { base: baseSz, size: popSz, z: hz }; try { this.text(textX, 2.5, hz, fmt(d.d), popCol, popSz); } finally { this.legacyPop = null; } if (wf && typeof WFX !== 'undefined' && WFX.limitPops) WFX.limitPops(this, d.d, baseSz);
+      } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
       case 'stomp': this.cam.shake = Math.max(this.cam.shake, d); break;
       case 'boom': this.burst(d.x, .15, d.z, d.ice ? 6 : 10, (i) => { const b = i / 10 * 6.28 + R(), v = 2.5 + R() * 2; return { vx: Math.cos(b) * v, vy: .8 + R() * 1.4, vz: Math.sin(b) * v, k: 10, s: .7 + R() * .5, c: d.ice ? [.8, .96, 1] : [.95, .95, 1], a: .75, life: .5, grow: 1.4 }; }); break;
@@ -210,7 +234,8 @@ class View {
     c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(VILD(this.asp), 1.16 * wd, inF) * (1 + (this.ex || 0) * .8) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2); if (!(isFinite(c.x) && isFinite(c.z) && isFinite(c.d))) { this.look = null; this.ex = 0; c.x = p.x; c.z = p.z; c.d = VILD(this.asp); } // 鏡頭算壞了就回到主角身上，不會整片空白
     const b = this.bend, h = p.stack.length; const ax = -p.vx * .16, az = -p.vz * .16, K = 60 / (1 + h * .012), D = 7; b.vx += ((ax - b.x) * K - b.vx * D) * dt; b.vz += ((az - b.z) * K - b.vz * D) * dt; b.x += b.vx * dt; b.z += b.vz * dt;
     for (const q of this.parts) { q.t += dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rot += q.sp * dt; q.s += q.grow * dt; if (!q.g) { q.vx *= 1 - 2.5 * dt; q.vz *= 1 - 2.5 * dt; } else if (q.y < .05) { q.y = .05; q.vy *= -.3; } } { const L = this.parts, F = this._pp || (this._pp = []); let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; else if (F.length < 512) F.push(q); } L.length = n; }
-    for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
+    if (this.legacyTexts) { for (const q of this.legacyTexts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } this.legacyTexts = this.legacyTexts.filter(q => q.t < q.life); } 
+    for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } if (typeof WFX !== 'undefined' && WFX.clampPops) WFX.clampPops(this.texts); { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
     this.gongV += (-this.gongA * 60 - this.gongV * 1.6) * dt; this.gongA += this.gongV * dt;
     this.texT -= dt; if (this.texT <= 0) { this.texT = .2; this.cellN = []; if (this.paintAtlas() && !(typeof PERF !== 'undefined' && PERF.cells && PERF.cells(this))) this.g.texture(this.cv, this.tex); }
     // 地區色調
@@ -272,7 +297,7 @@ class View {
     if (P.market) this.drawFun(s, t, B); this.drawPets(s, t); this.drawTop(vis);
     /* 玩家 */
     const sp = Math.hypot(p.vx, p.vz), sn = Math.sin(p.rot), cs = Math.cos(p.rot), PS = 1.24, H = p.hand; const W = S.wep(), wid = W.id, K = W.kind, wT = S.wtier(wid), wC = TCOL[wid][wT], tool = p.ham ? 'hammer' : p.mine ? 'pick' : null, busy = !!(H || S.fs.near), gn = K === 'gun' && !H && !tool, wp = clamp((t - this.wepT) * 4, 0, 1), big = wp < 1 ? 1 + Math.sin(wp * 3.14) * .5 : 1, rg = p.rage > 0 && !H, spin = rg && wid === 'axe' && p.near, sw = p.swing;
-    let ar = this.swingArm(sw), al = null, push = 0, tilt = 0, mesh = busy || tool ? null : M.weapon(wid, wT, S.pk(W, 0) + S.pk(W, 1)), mesh2 = null;
+    let ar = (!busy && !tool && typeof WFX !== 'undefined') ? WFX.swing(wid, sw) : this.swingArm(sw), al = null, push = 0, tilt = 0, mesh = busy || tool ? null : M.weapon(wid, wT, S.pk(W, 0) + S.pk(W, 1)), mesh2 = null;
     if (S.fs.near) { ar = [-1.1, -1.1]; al = null; } else if (H) ar = al = [-1.3, -.1]; else if (!tool) { // 每種武器自己的架式
       if (K === 'cut') { if (sw <= 0) ar[0] = -1.4; ar[1] = .5; tilt = .35; if (rg) { mesh2 = mesh; al = this.swingArm(sw > .5 ? 0 : sw * 2); al[1] = .5; } } else if (K === 'twin') { mesh2 = mesh; const o = p.hits & 1; ar = this.swingArm(o ? sw : 0); al = this.swingArm(o ? 0 : sw); ar[1] = al[1] = .62; tilt = .3; if (sw <= 0) ar = al = [-1.6, .75]; } else if (K === 'heavy') { if (sw <= 0) ar[0] = -1.45; ar[1] = .4; if (wid === 'hammer') ar = [sw > 0 ? lerp(-3.05, -.3, Math.min(1, sw * sw * 1.3)) : -2.2, .38]; al = [ar[0] * .92, -.35]; tilt = .3; if (spin) { ar = [-1.5, 1]; al = [-1.2, .9]; } } else if (K === 'gun') { ar = [-1.45 - sw * .4, -.2]; al = [-1.3, -.5]; } else if (K === 'thrust') { push = sw > 0 ? Math.sin(Math.min(1, sw * 1.15) * 2.6) * .85 : 0; ar = [-1.4, .22]; al = [-1.05 - push * .4, -.6]; } else if (K === 'bow') { ar = [-1.45, .1]; al = [-1.15 + sw * .5, -.5 + sw * .7]; tilt = 1.05; } else if (K === 'cast') { ar = [-1.35 - Math.sin(sw * 3.14) * .75, .4]; al = sw > 0 ? [-1.5, -.1] : null; } }
     this.peng(p.x, 0, p.z, spin ? t * 21 : p.rot, { s: PS, coat: true, tint: PG[0], hat: wid === 'gun' || wid === 'bow' ? 'hatHunt' : wid === 'axe' ? 'hatJack' : 'hatChef', walk: p.walk * .8, mv: clamp(sp / 3, 0, 1), held: busy ? null : tool, mesh, mesh2, push, tilt, hg: wT > 2 ? .06 + .04 * wT : 0, hs: (tool ? 1.75 : WHS[wid] * (rg ? 1.15 : 1)) * big, ar, al, lean: clamp(sp * .025, 0, .14) + sw * (gn || K === 'bow' ? -.2 : K === 'cast' ? .05 : .2), sq: p.bump * -.05 + (p.stun > 0 ? Math.sin(t * 30) * .06 : 0), flash: p.hurt > .7 ? 1.5 : 0, tum: 0 });
@@ -316,18 +341,7 @@ class View {
     for (const q of this.parts) { const k = q.t / q.life, a = q.a * (k > .5 ? (1 - k) * 2 : 1); G.dec(q.x, q.y, q.z, q.s, q.s, q.k, 0, q.c[0], q.c[1], q.c[2], a, q.rot, q.add); }
     for (const f of this.flk) { const fx = ((f[0] + t * .5 * f[3] - c.x) % 26 + 26) % 26 - 13 + c.x + Math.sin(t + f[4]) * .4, fy = 13 - ((t * 1.5 * f[3] + f[1]) % 13), fz = ((f[2] + t * .3 - c.z) % 34 + 34) % 34 - 20 + c.z; G.dec(fx, fy, fz, .1 + f[3] * .07, .1 + f[3] * .07, 10, 0, 1, 1, 1, .85); }
     if (s.set && s.set.fxTrail) {
-      for (const q of this.fxArcs) {
-        const k = q.t / q.T, al = (1 - k * k) * 0.96, N = 15;
-        for (let i = 0; i < N; i++) {
-          const u = i / (N - 1), ang = q.a + (u - 0.5) * 2.35 + (k - 0.35) * 0.7;
-          const taper = Math.sin(u * 3.1416), r = q.r * (0.92 + 0.16 * k);
-          const sz = (0.26 + 2.35 * taper) * (1 - k * 0.22) * (q.cyan ? 1.15 : 1.0);
-          const px = q.x + Math.sin(ang) * r, py = q.y + 0.55 + (u - 0.5) * 0.55, pz = q.z + Math.cos(ang) * r + 1.6;
-          G.dec(px, py, pz, sz * 1.55, sz * 1.55, 10, 0, q.c[0], q.c[1], q.c[2], al * 0.42, 0, 0.55);
-          G.dec(px, py, pz, sz, sz * 1.25, 12, 0, q.c[0], q.c[1], q.c[2], Math.min(1, al * 1.05), ang, 0.12);
-          G.dec(px, py, pz, sz * 0.42, sz * 0.5, 12, 0, 0.92, 0.99, 1.0, al * (0.75 + 0.25 * taper), 0, 0.05);
-        }
-      }
+      if (typeof WFX !== 'undefined') WFX.drawArcs(G, this.fxArcs);
       if ((p.combo >= 4 || p.rage > 0) && S.b && S.b.st === 'on') {
         const pulse = 3.2 + Math.sin(t * 14) * 0.25;
         G.dec(p.x, 0.14, p.z, pulse, pulse, 4, 0.11, 0.18, 0.72, 1.0, 0.62, t * 3.5, 0.45);

@@ -770,6 +770,330 @@ const ART = {
 };
 
 ;
+/* PR C: Per-weapon attack animation, slash trails, white hit flash, particles, hitstop, shake, damage pop & sound timing.
+ * Pure visual/audio feedback layer — never modifies weapon damage, reach/hitbox, or attack speed. */
+'use strict';
+
+const WFX = (() => {
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  /* Complete 20-weapon hit-feel profiles:
+   * shape: arc | xslash | thrust | ring | spin | cone | bolt | plume
+   * wind/snap/rec: anticipation pull, peak strike angle, recovery settle
+   * stop: hit-stop seconds (40-80ms), shake: trauma impulse, flash: white hit-flash intensity
+   * col: primary RGB [0..1], col2: secondary/combo RGB, r: base trail radius, T: trail duration
+   * pop: damage-number scale multiplier, popCol: accent hex, pCol: particle RGB, pCnt: extra particles, pKind: decal kind
+   * snd: layered impact sound style */
+  const PROFILES = {
+    blade:  { shape: 'arc',    wind: -3.05, snap: -0.25, rec: -1.35, tilt: 0.42, stop: 0.052, shake: 0.14, flash: 0.85, col: [1.0, 0.94, 0.70], col2: [0.38, 0.95, 1.0], r: 2.5,  T: 0.20, pop: 1.15, popCol: '#fff3b0', pCol: [1.0, 0.92, 0.72], pCnt: 4, pKind: 10, snd: 'cleave' },
+    axe:    { shape: 'arc',    wind: -3.45, snap: -0.10, rec: -1.55, tilt: 0.55, stop: 0.076, shake: 0.30, flash: 1.10, col: [1.0, 0.48, 0.18], col2: [1.0, 0.82, 0.30], r: 3.1,  T: 0.26, pop: 1.32, popCol: '#ff9642', pCol: [1.0, 0.62, 0.28], pCnt: 6, pKind: 12, snd: 'heavy' },
+    gun:    { shape: 'cone',   wind: -1.40, snap: -2.05, rec: -1.45, tilt: 0.08, stop: 0.042, shake: 0.20, flash: 0.95, col: [1.0, 0.86, 0.38], col2: [1.0, 0.52, 0.16], r: 2.8,  T: 0.16, pop: 1.12, popCol: '#ffe066', pCol: [1.0, 0.78, 0.30], pCnt: 5, pKind: 14, snd: 'crack' },
+    spear:  { shape: 'thrust', wind: -1.10, snap: -1.70, rec: -1.35, tilt: 0.24, stop: 0.056, shake: 0.16, flash: 0.90, col: [0.60, 0.95, 1.0], col2: [1.0, 1.0, 1.0],   r: 3.3,  T: 0.19, pop: 1.20, popCol: '#99f2ff', pCol: [0.75, 0.97, 1.0], pCnt: 5, pKind: 13, snd: 'pierce' },
+    twin:   { shape: 'xslash', wind: -2.85, snap: -0.20, rec: -1.45, tilt: 0.68, stop: 0.040, shake: 0.11, flash: 0.78, col: [0.40, 1.0, 0.82], col2: [0.35, 0.90, 1.0], r: 2.25, T: 0.16, pop: 1.10, popCol: '#72ffd8', pCol: [0.55, 1.0, 0.88], pCnt: 4, pKind: 14, snd: 'zip' },
+    hammer: { shape: 'ring',   wind: -3.55, snap: -0.05, rec: -1.65, tilt: 0.38, stop: 0.080, shake: 0.36, flash: 1.18, col: [0.78, 0.90, 1.0], col2: [1.0, 0.84, 0.40], r: 3.5,  T: 0.28, pop: 1.38, popCol: '#a6dcff', pCol: [0.85, 0.94, 1.0], pCnt: 7, pKind: 10, snd: 'crush' },
+    bow:    { shape: 'thrust', wind: -1.65, snap: -1.15, rec: -1.45, tilt: 0.12, stop: 0.046, shake: 0.12, flash: 0.85, col: [0.52, 0.88, 1.0], col2: [0.88, 0.98, 1.0], r: 3.2,  T: 0.18, pop: 1.16, popCol: '#8ce0ff', pCol: [0.72, 0.95, 1.0], pCnt: 5, pKind: 14, snd: 'frost' },
+    staff:  { shape: 'spin',   wind: -2.40, snap: -0.65, rec: -1.35, tilt: 0.45, stop: 0.050, shake: 0.15, flash: 0.92, col: [0.55, 0.78, 1.0], col2: [0.82, 0.65, 1.0], r: 3.0,  T: 0.24, pop: 1.18, popCol: '#a8c8ff', pCol: [0.70, 0.88, 1.0], pCnt: 6, pKind: 14, snd: 'chime' },
+    ball:   { shape: 'plume',  wind: -3.10, snap: -0.35, rec: -1.40, tilt: 0.30, stop: 0.064, shake: 0.24, flash: 0.90, col: [0.92, 0.97, 1.0], col2: [0.65, 0.88, 1.0], r: 2.9,  T: 0.25, pop: 1.24, popCol: '#e6f7ff', pCol: [0.95, 0.98, 1.0], pCnt: 7, pKind: 10, snd: 'thump' },
+    lid:    { shape: 'spin',   wind: -2.65, snap: -0.30, rec: -1.30, tilt: 0.72, stop: 0.050, shake: 0.17, flash: 0.88, col: [0.90, 0.95, 1.0], col2: [1.0, 0.86, 0.42], r: 2.8,  T: 0.22, pop: 1.18, popCol: '#e8f1ff', pCol: [1.0, 0.92, 0.65], pCnt: 5, pKind: 14, snd: 'clang' },
+    rod:    { shape: 'arc',    wind: -3.25, snap: -0.35, rec: -1.35, tilt: 0.35, stop: 0.056, shake: 0.18, flash: 0.86, col: [0.46, 0.90, 1.0], col2: [0.95, 0.98, 1.0], r: 3.1,  T: 0.22, pop: 1.20, popCol: '#7ce8ff', pCol: [0.68, 0.94, 1.0], pCnt: 5, pKind: 10, snd: 'whip' },
+    fish:   { shape: 'arc',    wind: -3.30, snap: -0.18, rec: -1.45, tilt: 0.58, stop: 0.062, shake: 0.22, flash: 0.94, col: [0.48, 0.86, 1.0], col2: [0.85, 0.98, 1.0], r: 2.7,  T: 0.22, pop: 1.24, popCol: '#7de0ff', pCol: [0.65, 0.93, 1.0], pCnt: 6, pKind: 10, snd: 'slap' },
+    pan:    { shape: 'ring',   wind: -3.35, snap: -0.15, rec: -1.50, tilt: 0.48, stop: 0.070, shake: 0.28, flash: 1.05, col: [1.0, 0.78, 0.28], col2: [1.0, 0.96, 0.75], r: 3.0,  T: 0.24, pop: 1.30, popCol: '#ffd24d', pCol: [1.0, 0.86, 0.42], pCnt: 6, pKind: 14, snd: 'gong' },
+    stick:  { shape: 'arc',    wind: -3.30, snap: -0.15, rec: -1.55, tilt: 0.44, stop: 0.068, shake: 0.26, flash: 0.98, col: [1.0, 0.46, 0.36], col2: [1.0, 0.82, 0.48], r: 2.85, T: 0.23, pop: 1.26, popCol: '#ff7e66', pCol: [1.0, 0.56, 0.45], pCnt: 6, pKind: 12, snd: 'heavy' },
+    mochi:  { shape: 'ring',   wind: -3.00, snap: -0.30, rec: -1.40, tilt: 0.36, stop: 0.074, shake: 0.30, flash: 1.06, col: [1.0, 0.88, 0.94], col2: [1.0, 0.65, 0.80], r: 3.3,  T: 0.26, pop: 1.32, popCol: '#ffb8d9', pCol: [1.0, 0.92, 0.96], pCnt: 7, pKind: 10, snd: 'boing' },
+    skate:  { shape: 'spin',   wind: -2.95, snap: -0.20, rec: -1.35, tilt: 0.65, stop: 0.058, shake: 0.20, flash: 0.94, col: [0.70, 0.95, 1.0], col2: [1.0, 1.0, 1.0],   r: 2.85, T: 0.21, pop: 1.24, popCol: '#b3f2ff', pCol: [0.85, 0.97, 1.0], pCnt: 6, pKind: 14, snd: 'frost' },
+    kettle: { shape: 'ring',   wind: -2.85, snap: -0.40, rec: -1.40, tilt: 0.35, stop: 0.060, shake: 0.22, flash: 0.92, col: [1.0, 0.86, 0.58], col2: [0.95, 0.98, 1.0], r: 3.2,  T: 0.26, pop: 1.22, popCol: '#ffe299', pCol: [1.0, 0.95, 0.84], pCnt: 6, pKind: 10, snd: 'boil' },
+    kite:   { shape: 'bolt',   wind: -2.55, snap: -0.50, rec: -1.35, tilt: 0.40, stop: 0.054, shake: 0.20, flash: 1.04, col: [1.0, 0.94, 0.32], col2: [0.42, 0.92, 1.0], r: 3.2,  T: 0.20, pop: 1.24, popCol: '#fff066', pCol: [1.0, 0.96, 0.45], pCnt: 6, pKind: 14, snd: 'zap' },
+    whis:   { shape: 'ring',   wind: -2.10, snap: -0.85, rec: -1.35, tilt: 0.25, stop: 0.048, shake: 0.16, flash: 0.88, col: [1.0, 0.86, 0.36], col2: [0.48, 0.95, 1.0], r: 3.4,  T: 0.24, pop: 1.22, popCol: '#ffe066', pCol: [1.0, 0.90, 0.48], pCnt: 5, pKind: 14, snd: 'chirp' },
+    sled:   { shape: 'thrust', wind: -2.90, snap: -0.25, rec: -1.45, tilt: 0.45, stop: 0.075, shake: 0.32, flash: 1.08, col: [1.0, 0.56, 0.18], col2: [0.40, 0.92, 1.0], r: 3.4,  T: 0.24, pop: 1.32, popCol: '#ff9442', pCol: [1.0, 0.68, 0.25], pCnt: 7, pKind: 10, snd: 'rocket' },
+  };
+
+  let cur = 'blade';
+
+  function profile(id) {
+    return PROFILES[id] || PROFILES.blade;
+  }
+
+  /* 3-phase attack curve:
+   * sw runs from 1 -> 0 in Sim (1 = attack start, 0 = idle).
+   * u = 1 - sw goes 0 -> 1 over the swing:
+   *   0.00..0.24: anticipation / wind-up (pull back to p.wind)
+   *   0.24..0.58: snappy strike through p.snap (easeOutCubic)
+   *   0.58..1.00: follow-through & elastic recovery back toward p.rec */
+  function swing(id, sw) {
+    const p = profile(id);
+    if (!sw || sw <= 0) return [p.rec, p.tilt * 0.4];
+    const u = clamp(1 - sw, 0, 1);
+    let rx, rz;
+    if (u < 0.24) {
+      const k = u / 0.24;
+      const e = k * k;
+      rx = lerp(p.rec, p.wind, e);
+      rz = lerp(p.tilt * 0.4, p.tilt * 1.25, e);
+    } else if (u < 0.58) {
+      const k = (u - 0.24) / 0.34;
+      const e = 1 - Math.pow(1 - k, 3);
+      rx = lerp(p.wind, p.snap, e);
+      rz = lerp(p.tilt * 1.25, -p.tilt * 0.35, e);
+    } else {
+      const k = (u - 0.58) / 0.42;
+      const e = 1 - Math.pow(1 - k, 2);
+      const ov = Math.sin(k * 3.1416) * 0.12;
+      rx = lerp(p.snap, p.rec, e) + ov;
+      rz = lerp(-p.tilt * 0.35, p.tilt * 0.4, e);
+    }
+    return [rx, rz];
+  }
+
+  /* Trigger all per-weapon hit-feel feedback on a player hit (kind === 0).
+   * Respects fxTrail, fxParts, hard particle caps, and calm/reduced-motion. */
+  function onHit(view, wid, d) {
+    const p = profile(wid);
+    cur = wid || 'blade';
+    const S = view.sim;
+    const fxSet = (S && S.s && S.s.set) || {};
+    const pl = (S && S.p) || { x: 0, z: 0, combo: 0, rage: 0 };
+    const combo = pl.combo || 0;
+    const isSup = !!(d && (d.sup || (d.far && d.far.sup)));
+    const isCombo = combo >= 4 || (pl.rage || 0) > 0 || isSup;
+    const hx = (d && d.far && d.far.hx != null) ? d.far.hx : ((d && d.x != null ? d.x : pl.x) + (typeof MAP !== 'undefined' ? MAP.beast[0] : 0)) * 0.5;
+    const hz = (d && d.far && d.far.hz != null) ? d.far.hz : ((d && d.z != null ? d.z : pl.z) + (typeof MAP !== 'undefined' ? MAP.beast[1] : -2)) * 0.5;
+    const ang = Math.atan2((typeof MAP !== 'undefined' ? MAP.beast[0] : hx) - pl.x, (typeof MAP !== 'undefined' ? MAP.beast[1] : hz) - pl.z);
+
+    /* 1. White hit flash on target beast/boss */
+    if (S && S.b && !(typeof ART !== 'undefined' && ART.isCalm())) {
+      S.b.flash = Math.max(S.b.flash || 0, p.flash * (isSup ? 1.15 : 1.0));
+    }
+
+    /* 2. Squash & stretch + directional shake + hit-stop (all gated by ART.isCalm()) */
+    view.bSqT = 0;
+    view.bSqA = Math.min(1.4, (0.72 + p.shake * 1.4) * (isSup ? 1.2 : 1.0));
+    const dxa = (typeof MAP !== 'undefined' ? MAP.beast[0] : hx) - pl.x;
+    const dza = (typeof MAP !== 'undefined' ? MAP.beast[1] : hz) - pl.z;
+    const dla = Math.hypot(dxa, dza) || 1;
+    view.shDir = [dxa / dla, dza / dla];
+    if (typeof ART !== 'undefined') {
+      view.cam.shake = ART.shake(view.cam.shake, p.shake * (isSup ? 1.35 : 1.0), { combo });
+      const hs = ART.hitStop(view.vStop || 0, p.stop, { combo, sup: isSup, now: view.t, last: view.lastStop });
+      if (hs > (view.vStop || 0)) { view.vStop = hs; view.lastStop = view.t; view.vStopPose = null; }
+    }
+
+    /* 3. Per-weapon additive trail / slash shape (gated by fxTrail) */
+    if (fxSet.fxTrail && typeof ART !== 'undefined') {
+      const col = isCombo ? p.col2 : p.col;
+      ART.capPush(view.fxArcs, {
+        x: pl.x, y: 1.08, z: pl.z, hx, hz, a: ang,
+        shape: p.shape, r: p.r * (isSup ? 1.22 : isCombo ? 1.1 : 1.0),
+        t: 0, T: p.T * (isSup ? 1.15 : 1.0), c: col, c2: p.col2, cyan: isCombo,
+      }, 12);
+    }
+
+    /* 4. Per-weapon themed particles (gated by fxParts + ART.caps hard limit) */
+    if (fxSet.fxParts && typeof ART !== 'undefined' && typeof view.part === 'function') {
+      const caps = ART.caps();
+      const cnt = Math.min(p.pCnt + (isCombo ? 2 : 0), Math.max(0, caps.parts - (view.parts ? view.parts.length : 0)));
+      for (let i = 0; i < cnt; i++) {
+        const ba = (i / Math.max(1, cnt)) * 6.283 + (ART.fxRandom() - 0.5) * 0.5;
+        const sp0 = 2.6 + ART.fxRandom() * 4.4;
+        view.part({
+          x: hx + (ART.fxRandom() - 0.5) * 0.55,
+          y: 1.15 + ART.fxRandom() * 0.65,
+          z: hz + (ART.fxRandom() - 0.5) * 0.5,
+          vx: Math.cos(ba) * sp0,
+          vy: 2.5 + ART.fxRandom() * 3.6,
+          vz: Math.sin(ba) * sp0,
+          g: p.shape === 'ring' || p.shape === 'plume' ? 9 : 11,
+          k: p.pKind, s: 0.28 + ART.fxRandom() * 0.28, grow: 1.2,
+          c: i % 2 === 0 ? p.pCol : [1, 1, 1], a: 0.92,
+          life: 0.34 + ART.fxRandom() * 0.22, rot: ART.fxRandom() * 6.28, sp: 6, add: p.pKind === 14 ? 0.7 : 0.25,
+        });
+      }
+      if (view.fxMeats) {
+        const mCap = Math.min(28, caps.meat >> 2);
+        const mCnt = isSup ? 4 : 2;
+        for (let i = 0; i < mCnt; i++) {
+          const ba = ART.fxRandom() * 6.283, sp0 = 2.8 + ART.fxRandom() * 4.2;
+          ART.capPush(view.fxMeats, {
+            x: hx, y: 1.45 + ART.fxRandom() * 0.4, z: hz,
+            vx: Math.cos(ba) * sp0, vy: 4.5 + ART.fxRandom() * 3.5, vz: Math.sin(ba) * sp0,
+            rx: ART.fxRandom() * 6, ry: ART.fxRandom() * 6, s: 0.65 + ART.fxRandom() * 0.4,
+            t: 0, life: 0.85, land: -1,
+          }, mCap);
+        }
+      }
+    }
+
+    return { pop: p.pop, popCol: p.popCol };
+  }
+
+  /* Render all 8 distinct weapon slash/trail shapes */
+  function drawArcs(G, arcs) {
+    for (const q of arcs) {
+      const k = clamp(q.t / q.T, 0, 1);
+      const al = (1 - k * k) * 0.94;
+      const sh = q.shape || 'arc';
+      const c = q.c, c2 = q.c2 || [1, 1, 1];
+      if (sh === 'ring') {
+        const rad = q.r * (0.45 + k * 0.95);
+        G.dec(q.hx, 0.16 + k * 0.35, q.hz, rad * 2, rad * 2, 4, 0.14 * (1 - k * 0.5), c[0], c[1], c[2], al, k * 4.5, 1.0);
+        G.dec(q.hx, 1.15, q.hz, rad * 1.15, rad * 1.15, 14, 0, 1, 1, 1, al * 0.85, k * 6, 1.0);
+      } else if (sh === 'xslash') {
+        for (const sgn of [-1, 1]) {
+          for (let i = 0; i < 6; i++) {
+            const u = i / 5, ang = q.a + sgn * ((u - 0.5) * 1.85 + (k - 0.3) * 0.6);
+            const r = q.r * (0.85 + 0.2 * k), sz = (0.32 + 0.48 * Math.sin(u * 3.1416)) * (1 - k * 0.45);
+            G.dec(q.x + Math.sin(ang) * r, q.y + sgn * (u - 0.5) * 0.85, q.z + Math.cos(ang) * r, sz, sz * 1.5, 13, 0, c[0], c[1], c[2], al, ang, 1.0);
+          }
+        }
+      } else if (sh === 'thrust') {
+        const sn = Math.sin(q.a), cs = Math.cos(q.a);
+        for (let i = 0; i < 7; i++) {
+          const u = i / 6, dist = (0.7 + u * q.r * (0.9 + 0.25 * k));
+          const sz = (0.28 + 0.5 * (1 - Math.abs(u - 0.7))) * (1 - k * 0.45);
+          G.dec(q.x + sn * dist, q.y + 0.15, q.z + cs * dist, sz * 0.85, sz * 1.9, 13, 0, i > 4 ? 1 : c[0], i > 4 ? 1 : c[1], i > 4 ? 1 : c[2], al, q.a, 1.0);
+        }
+        G.dec(q.hx, 1.25, q.hz, q.r * 0.7 * (0.5 + k), q.r * 0.7 * (0.5 + k), 4, 0.16, c2[0], c2[1], c2[2], al * 0.9, 0, 1.0);
+      } else if (sh === 'spin') {
+        for (let ring = 0; ring < 2; ring++) {
+          const rad = q.r * (0.75 + ring * 0.28 + k * 0.25);
+          G.dec(q.hx, 0.35 + ring * 0.75, q.hz, rad * 1.8, rad * 1.8, 4, 0.12, ring ? c2[0] : c[0], ring ? c2[1] : c[1], ring ? c2[2] : c[2], al * (ring ? 0.8 : 0.95), (ring ? -1 : 1) * k * 8.0, 1.0);
+        }
+      } else if (sh === 'cone') {
+        const sn = Math.sin(q.a), cs = Math.cos(q.a);
+        for (let i = 0; i < 6; i++) {
+          const u = i / 5, dist = 0.8 + u * q.r * (0.85 + k * 0.35), spread = (u * 0.7) * ((i & 1) ? 1 : -1);
+          const sz = (0.35 + u * 0.55) * (1 - k * 0.5);
+          G.dec(q.x + sn * dist + cs * spread, q.y + 0.18, q.z + cs * dist - sn * spread, sz, sz * 1.3, 14, 0, i < 2 ? 1 : c[0], i < 2 ? 0.98 : c[1], i < 2 ? 0.85 : c[2], al, q.a + spread, 1.0);
+        }
+      } else if (sh === 'bolt') {
+        for (let i = 0; i < 7; i++) {
+          const u = i / 6, zig = ((i & 1) ? 0.48 : -0.48) * Math.sin(u * 3.1416);
+          const px = lerp(q.x, q.hx, u) + zig, py = lerp(2.8, 1.1, u), pz = lerp(q.z, q.hz, u) + zig * 0.5;
+          const sz = (0.42 + 0.35 * Math.sin(u * 3.1416)) * (1 - k * 0.4);
+          G.dec(px, py, pz, sz, sz * 1.6, 14, 0, i % 2 ? c[0] : c2[0], i % 2 ? c[1] : c2[1], i % 2 ? c[2] : c2[2], al, i * 0.9, 1.0);
+        }
+      } else if (sh === 'plume') {
+        for (let i = 0; i < 7; i++) {
+          const u = i / 6, ang = q.a + (u - 0.5) * 1.6;
+          const r = q.r * (0.65 + k * 0.55), sz = (0.48 + 0.45 * Math.sin(u * 3.1416)) * (1 - k * 0.35);
+          G.dec(q.x + Math.sin(ang) * r, 0.55 + Math.sin(u * 3.1416) * 0.7, q.z + Math.cos(ang) * r, sz, sz, 10, 0, c[0], c[1], c[2], al * 0.9, k * 4 + i, 0.55);
+        }
+      } else {
+        /* Default curved blade arc */
+        const N = 9;
+        for (let i = 0; i < N; i++) {
+          const u = i / (N - 1), ang = q.a + (u - 0.5) * 2.25 + (k - 0.35) * 0.75;
+          const r = q.r * (0.88 + 0.18 * k), sz = (0.36 + 0.58 * Math.sin(u * 3.1416)) * (1 - k * 0.45) * (q.cyan ? 1.25 : 1.0);
+          G.dec(q.x + Math.sin(ang) * r, q.y + (u - 0.5) * 0.48, q.z + Math.cos(ang) * r, sz, sz * 1.48, 13, 0, c[0], c[1], c[2], al, ang, 1.0);
+          if (i % 2 === 0) G.dec(q.x + Math.sin(ang) * r, q.y + (u - 0.5) * 0.48, q.z + Math.cos(ang) * r, sz * 0.56, sz * 0.56, 10, 0, 1, 1, 1, al * 0.85, 0, 1.0);
+        }
+      }
+    }
+  }
+
+  /* Synchronized per-weapon layered impact sound transient */
+  function sound(snd, wid, sup, cr) {
+    if (!snd || !snd.ok || !snd.ok('wfx_' + (wid || 'blade'), 0.055)) return;
+    const p = profile(wid), v = sup ? 1.2 : cr ? 1.08 : 0.92;
+    switch (p.snd) {
+      case 'heavy': case 'crush':
+        snd.tone(140, 38, 0.18, 0.55 * v, 'triangle'); snd.noise(900, 180, 0.14, 0.45 * v, 0.7); break;
+      case 'gong': case 'clang':
+        snd.tone(620, 480, 0.24, 0.34 * v, 'triangle'); snd.tone(1290, 1180, 0.18, 0.22 * v, 'sine', 0.01); break;
+      case 'frost': case 'chime':
+        snd.tone(1760, 2640, 0.14, 0.22 * v, 'sine'); snd.noise(4800, 2200, 0.09, 0.26 * v, 2.2); break;
+      case 'slap':
+        snd.noise(2400, 620, 0.08, 0.52 * v, 1.1); snd.tone(310, 110, 0.09, 0.38 * v, 'sine'); break;
+      case 'zap':
+        snd.noise(5600, 1400, 0.10, 0.40 * v, 2.5); snd.tone(920, 280, 0.09, 0.28 * v, 'sawtooth'); break;
+      case 'boing':
+        snd.tone(190, 420, 0.16, 0.38 * v, 'sine'); snd.tone(420, 210, 0.12, 0.25 * v, 'triangle', 0.05); break;
+      case 'boil':
+        snd.noise(1600, 450, 0.14, 0.32 * v, 1.4); snd.tone(260, 520, 0.10, 0.22 * v, 'sine', 0.02); break;
+      case 'chirp':
+        snd.tone(1180, 1960, 0.11, 0.26 * v, 'sine'); snd.tone(1960, 1520, 0.09, 0.20 * v, 'sine', 0.05); break;
+      case 'rocket':
+        snd.noise(1400, 180, 0.22, 0.52 * v, 0.6); snd.tone(160, 42, 0.20, 0.50 * v, 'sawtooth'); break;
+      case 'zip':
+        snd.noise(4400, 1600, 0.055, 0.34 * v, 1.8); snd.tone(860, 1340, 0.06, 0.18 * v, 'triangle'); break;
+      case 'pierce': case 'whip':
+        snd.noise(3800, 1100, 0.08, 0.38 * v, 1.5); snd.tone(540, 210, 0.09, 0.30 * v, 'triangle'); break;
+      case 'crack':
+        snd.noise(5200, 1200, 0.05, 0.45 * v, 0.8); snd.tone(240, 60, 0.10, 0.40 * v, 'square'); break;
+      case 'thump':
+        snd.tone(165, 52, 0.15, 0.48 * v, 'sine'); snd.noise(1100, 280, 0.11, 0.32 * v, 0.9); break;
+      default: /* cleave */
+        snd.noise(3100, 880, 0.075, 0.42 * v, 1.0); snd.tone(240, 82, 0.10, 0.42 * v, 'triangle'); break;
+    }
+  }
+
+
+  /* Damage-number pop limits. Scale growth is capped, same-target hits inside a short window merge,
+     leftovers that still overlap are staggered upward, and the oldest fade early past the live cap. */
+  const POP = { scaleCap: 1.12, sizeCap: 1.28, maxAlive: 8, mergeWindow: 0.22, mergeDist: 2.6, stack: 0.46 };
+
+  function popScale(pop) {
+    const p = Number(pop);
+    if (!Number.isFinite(p) || p <= 0) return 1;
+    return Math.min(p, POP.scaleCap);
+  }
+
+  function isDmg(q) { return !!(q && q.dmg); }
+
+  function limitPops(view, raw, baseSz) {
+    const texts = view && view.texts;
+    if (!texts || !texts.length) return null;
+    const cur = texts[texts.length - 1];
+    if (!cur || cur.dmg) return cur || null;
+    const base = baseSz || cur.size || 22;
+    cur.dmg = 1;
+    cur.raw = Number(raw) || 0;
+    cur.base = base;
+    cur.cap = base * POP.sizeCap;
+    if (cur.size > cur.cap) cur.size = cur.cap;
+
+    let host = null;
+    for (let i = texts.length - 2; i >= 0; i--) {
+      const q = texts[i];
+      if (!isDmg(q)) continue;
+      if (q.t <= POP.mergeWindow && Math.abs(q.x - cur.x) < POP.mergeDist && Math.abs(q.z - cur.z) < POP.mergeDist) { host = q; break; }
+    }
+    if (host) {
+      host.raw = (host.raw || 0) + cur.raw;
+      host.s = typeof fmt === 'function' ? fmt(host.raw) : String(Math.round(host.raw));
+      host.t = Math.min(host.t, 0.04);
+      host.col = cur.col || host.col;
+      host.size = Math.min(Math.max(host.size, cur.size), host.cap || cur.cap);
+      texts.pop();
+    } else {
+      let n = 0;
+      for (const q of texts) {
+        if (q === cur || !isDmg(q)) continue;
+        if (Math.abs(q.x - cur.x) < POP.mergeDist && Math.abs(q.z - cur.z) < POP.mergeDist + 1.2) n++;
+      }
+      if (n > 0) cur.y += Math.min(3, n) * POP.stack;
+    }
+
+    const live = texts.filter(isDmg);
+    if (live.length > POP.maxAlive) {
+      live.sort((a, b) => b.t - a.t);
+      for (let i = POP.maxAlive; i < live.length; i++) {
+        const q = live[i];
+        q.life = Math.min(q.life, q.t + 0.10);
+      }
+    }
+    return host || cur;
+  }
+
+  function clampPops(texts) {
+    if (!texts) return;
+    for (const q of texts) if (q && q.dmg && q.cap && q.size > q.cap) q.size = q.cap;
+  }
+
+  return { PROFILES, profile, swing, onHit, drawArcs, sound, popScale, limitPops, clampPops, POP, get cur() { return cur; }, set cur(v) { cur = v; } };
+})();
+
+;
 /* 砍到天荒地凍 — 數值表：建築踏板、升級、巨獸、地區。要調整節奏改這裡就好。 */
 'use strict';
 
@@ -2345,7 +2669,39 @@ class View {
   /* ---- 粒子 ---- */
   part(o) { const P = this.parts; let q; if (P.length > 420) { q = P[0]; P.copyWithin(0, 1); P.pop(); } else { const F = this._pp; q = F && F.length ? F.pop() : null; } if (!q) q = { dc: [1, 1, 1] }; const d = q.dc || (q.dc = [1, 1, 1]); d[0] = 1; d[1] = 1; d[2] = 1; q.x = undefined; q.y = undefined; q.z = undefined; q.vx = 0; q.vy = 0; q.vz = 0; q.g = 0; q.t = 0; q.life = .5; q.s = .3; q.k = 10; q.c = d; q.a = 1; q.add = 0; q.rot = 0; q.sp = 0; q.grow = 0; for (const k in o) q[k] = o[k]; P.push(q); }
   burst(x, y, z, n, f) { for (let i = 0; i < n; i++) this.part({ x, y, z, ...f(i) }); }
-  text(x, y, z, s, col, size = 20, life = .8) { if (size < 24 && life <= .8) { let n = 0; for (const q of this.texts) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return; } if (this.texts.length > 16) this.texts.shift(); this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 }); }
+  text(x, y, z, s, col, size = 20, life = .8) {
+    const allowed = (list, sz) => {
+      if (sz < 24 && life <= .8) { let n = 0; for (const q of list) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return false; }
+      return true;
+    };
+    if (typeof WFX === 'undefined') {
+      if (!allowed(this.texts, size)) return;
+      if (this.texts.length > 16) this.texts.shift();
+      this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 });
+      return;
+    }
+    /* Keep the original random consumption while displaying the limited weapon popups. */
+    const legacy = this.legacyTexts || (this.legacyTexts = []);
+    const ctx = this.legacyPop;
+    const matched = ctx && y === 2.5 && z === ctx.z && life === .8;
+    let legacySize = size;
+    if (matched) {
+      legacySize = size === ctx.size ? ctx.base : size * ctx.base / ctx.size;
+      this.legacyPop = null;
+    }
+    const addLegacy = allowed(legacy, legacySize), addVisible = allowed(this.texts, size);
+    if (addLegacy) {
+      const vx = (R() - .5) * .8;
+      if (legacy.length > 16) legacy.shift();
+      legacy.push({ x, y, z, s, col, size: legacySize, t: 0, life, vx });
+      this.legacyTextSerial = (this.legacyTextSerial || 0) + 1;
+    }
+    if (addVisible) {
+      const vx = addLegacy ? legacy[legacy.length - 1].vx : (ART.fxRandom() - .5) * .8;
+      if (this.texts.length > 16) this.texts.shift();
+      this.texts.push({ x, y, z, s, col, size, t: 0, life, vx });
+    }
+  }
   on(e, d) {
     const S = this.sim, p = S.p;
     switch (e) {
@@ -2377,24 +2733,16 @@ class View {
       case 'healed': this.text(p.x, 3, p.z, '愛心 +1', '#ff9fb0', 24); this.burst(p.x, 1.6, p.z, 8, i => ({ vx: Math.cos(i * .785) * 2, vy: 2.5, vz: Math.sin(i * .785) * 2, k: 14, s: .2, c: [1, .5, .6], add: .3, life: .6, g: 4 })); break;
       case 'newWep': case 'pickW': case 'wep': this.burst(p.x, 1, p.z, 12, (i) => { const b = i / 12 * 6.28; return { vx: Math.cos(b) * 3, vy: 1.5 + R() * 2, vz: Math.sin(b) * 3, k: 14, s: .2, c: [1, .85, .4], life: .45, g: 5, rot: R() * 6, sp: 6, add: .3 }; }); this.wepT = this.t; break;
       case 'hit': if (d.kind === 0) {
-        const fxSet = this.sim.s.set || {};
-        const isCombo = ((this.sim.p && this.sim.p.combo) || 0) >= 4 || !!(this.sim.p && this.sim.p.rage > 0) || !!d.sup;
-        if (fxSet.fxTrail && typeof ART !== 'undefined') {
-          const ang = Math.atan2(MAP.beast[0] - p.x, MAP.beast[1] - p.z);
-          ART.capPush(this.fxArcs, { x: p.x, y: 1.05, z: p.z, a: ang, r: isCombo ? 4.4 : 3.4, t: 0, T: isCombo ? 0.24 : 0.18, c: isCombo ? [0.12, 0.78, 1.0] : [1.0, 0.78, 0.32], cyan: isCombo }, 10);
-        }
-        if (fxSet.fxParts && typeof ART !== 'undefined') {
-          const hx0 = d.far ? d.far.hx : (d.x + MAP.beast[0]) * 0.5, hz0 = d.far ? d.far.hz : (d.z + MAP.beast[1]) * 0.5;
-          const mCap = Math.min(28, ART.caps().meat >> 2);
-          for (let i = 0; i < (isCombo ? 5 : 3); i++) {
-            const ba = ART.fxRandom() * 6.283, sp0 = 2.4 + ART.fxRandom() * 3.8;
-            this.part({ x: hx0 + (ART.fxRandom() - .5) * .6, y: 1.1 + ART.fxRandom() * .7, z: hz0 + (ART.fxRandom() - .5) * .5, vx: Math.cos(ba) * sp0, vy: 2.2 + ART.fxRandom() * 3.2, vz: Math.sin(ba) * sp0, g: 11, k: 10, s: .32 + ART.fxRandom() * .26, grow: 1.1, c: [.78, .88, 1], a: .62, life: .42 + ART.fxRandom() * .2 });
-          }
-          for (let i = 0; i < (isCombo ? 7 : 5); i++) {
-            const ba = ART.fxRandom() * 6.283, sp0 = 2.8 + ART.fxRandom() * 4.2;
-            ART.capPush(this.fxMeats, { x: hx0, y: 1.45 + ART.fxRandom() * .4, z: hz0, vx: Math.cos(ba) * sp0, vy: 4.5 + ART.fxRandom() * 3.5, vz: Math.sin(ba) * sp0, rx: ART.fxRandom() * 6, ry: ART.fxRandom() * 6, s: 1.85 + ART.fxRandom() * .7, t: 0, life: .85, land: -1 }, mCap);
-          }
-        } this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.vStop || 0, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > (this.vStop || 0)) { this.vStop = hs; this.lastStop = this.t; this.vStopPose = null; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
+        const wid = this.sim.wep ? this.sim.wep().id : 'blade';
+        const wf = typeof WFX !== 'undefined' ? WFX.onHit(this, wid, d) : null;
+        const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3;
+        this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; });
+        this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 });
+        const baseSz = d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22;
+        const popSz = wf ? Math.round(baseSz * (typeof WFX !== 'undefined' && WFX.popScale ? WFX.popScale(wf.pop) : wf.pop)) : baseSz;
+        const popCol = d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : (wf ? wf.popCol : '#fff');
+        const textX = hx + (R() - .5); if (wf) this.legacyPop = { base: baseSz, size: popSz, z: hz }; try { this.text(textX, 2.5, hz, fmt(d.d), popCol, popSz); } finally { this.legacyPop = null; } if (wf && typeof WFX !== 'undefined' && WFX.limitPops) WFX.limitPops(this, d.d, baseSz);
+      } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
       case 'stomp': this.cam.shake = Math.max(this.cam.shake, d); break;
       case 'boom': this.burst(d.x, .15, d.z, d.ice ? 6 : 10, (i) => { const b = i / 10 * 6.28 + R(), v = 2.5 + R() * 2; return { vx: Math.cos(b) * v, vy: .8 + R() * 1.4, vz: Math.sin(b) * v, k: 10, s: .7 + R() * .5, c: d.ice ? [.8, .96, 1] : [.95, .95, 1], a: .75, life: .5, grow: 1.4 }; }); break;
@@ -2527,7 +2875,8 @@ class View {
     c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(VILD(this.asp), 1.16 * wd, inF) * (1 + (this.ex || 0) * .8) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2); if (!(isFinite(c.x) && isFinite(c.z) && isFinite(c.d))) { this.look = null; this.ex = 0; c.x = p.x; c.z = p.z; c.d = VILD(this.asp); } // 鏡頭算壞了就回到主角身上，不會整片空白
     const b = this.bend, h = p.stack.length; const ax = -p.vx * .16, az = -p.vz * .16, K = 60 / (1 + h * .012), D = 7; b.vx += ((ax - b.x) * K - b.vx * D) * dt; b.vz += ((az - b.z) * K - b.vz * D) * dt; b.x += b.vx * dt; b.z += b.vz * dt;
     for (const q of this.parts) { q.t += dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rot += q.sp * dt; q.s += q.grow * dt; if (!q.g) { q.vx *= 1 - 2.5 * dt; q.vz *= 1 - 2.5 * dt; } else if (q.y < .05) { q.y = .05; q.vy *= -.3; } } { const L = this.parts, F = this._pp || (this._pp = []); let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; else if (F.length < 512) F.push(q); } L.length = n; }
-    for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
+    if (this.legacyTexts) { for (const q of this.legacyTexts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } this.legacyTexts = this.legacyTexts.filter(q => q.t < q.life); } 
+    for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } if (typeof WFX !== 'undefined' && WFX.clampPops) WFX.clampPops(this.texts); { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
     this.gongV += (-this.gongA * 60 - this.gongV * 1.6) * dt; this.gongA += this.gongV * dt;
     this.texT -= dt; if (this.texT <= 0) { this.texT = .2; this.cellN = []; if (this.paintAtlas() && !(typeof PERF !== 'undefined' && PERF.cells && PERF.cells(this))) this.g.texture(this.cv, this.tex); }
     // 地區色調
@@ -2589,7 +2938,7 @@ class View {
     if (P.market) this.drawFun(s, t, B); this.drawPets(s, t); this.drawTop(vis);
     /* 玩家 */
     const sp = Math.hypot(p.vx, p.vz), sn = Math.sin(p.rot), cs = Math.cos(p.rot), PS = 1.24, H = p.hand; const W = S.wep(), wid = W.id, K = W.kind, wT = S.wtier(wid), wC = TCOL[wid][wT], tool = p.ham ? 'hammer' : p.mine ? 'pick' : null, busy = !!(H || S.fs.near), gn = K === 'gun' && !H && !tool, wp = clamp((t - this.wepT) * 4, 0, 1), big = wp < 1 ? 1 + Math.sin(wp * 3.14) * .5 : 1, rg = p.rage > 0 && !H, spin = rg && wid === 'axe' && p.near, sw = p.swing;
-    let ar = this.swingArm(sw), al = null, push = 0, tilt = 0, mesh = busy || tool ? null : M.weapon(wid, wT, S.pk(W, 0) + S.pk(W, 1)), mesh2 = null;
+    let ar = (!busy && !tool && typeof WFX !== 'undefined') ? WFX.swing(wid, sw) : this.swingArm(sw), al = null, push = 0, tilt = 0, mesh = busy || tool ? null : M.weapon(wid, wT, S.pk(W, 0) + S.pk(W, 1)), mesh2 = null;
     if (S.fs.near) { ar = [-1.1, -1.1]; al = null; } else if (H) ar = al = [-1.3, -.1]; else if (!tool) { // 每種武器自己的架式
       if (K === 'cut') { if (sw <= 0) ar[0] = -1.4; ar[1] = .5; tilt = .35; if (rg) { mesh2 = mesh; al = this.swingArm(sw > .5 ? 0 : sw * 2); al[1] = .5; } } else if (K === 'twin') { mesh2 = mesh; const o = p.hits & 1; ar = this.swingArm(o ? sw : 0); al = this.swingArm(o ? 0 : sw); ar[1] = al[1] = .62; tilt = .3; if (sw <= 0) ar = al = [-1.6, .75]; } else if (K === 'heavy') { if (sw <= 0) ar[0] = -1.45; ar[1] = .4; if (wid === 'hammer') ar = [sw > 0 ? lerp(-3.05, -.3, Math.min(1, sw * sw * 1.3)) : -2.2, .38]; al = [ar[0] * .92, -.35]; tilt = .3; if (spin) { ar = [-1.5, 1]; al = [-1.2, .9]; } } else if (K === 'gun') { ar = [-1.45 - sw * .4, -.2]; al = [-1.3, -.5]; } else if (K === 'thrust') { push = sw > 0 ? Math.sin(Math.min(1, sw * 1.15) * 2.6) * .85 : 0; ar = [-1.4, .22]; al = [-1.05 - push * .4, -.6]; } else if (K === 'bow') { ar = [-1.45, .1]; al = [-1.15 + sw * .5, -.5 + sw * .7]; tilt = 1.05; } else if (K === 'cast') { ar = [-1.35 - Math.sin(sw * 3.14) * .75, .4]; al = sw > 0 ? [-1.5, -.1] : null; } }
     this.peng(p.x, 0, p.z, spin ? t * 21 : p.rot, { s: PS, coat: true, tint: PG[0], hat: wid === 'gun' || wid === 'bow' ? 'hatHunt' : wid === 'axe' ? 'hatJack' : 'hatChef', walk: p.walk * .8, mv: clamp(sp / 3, 0, 1), held: busy ? null : tool, mesh, mesh2, push, tilt, hg: wT > 2 ? .06 + .04 * wT : 0, hs: (tool ? 1.75 : WHS[wid] * (rg ? 1.15 : 1)) * big, ar, al, lean: clamp(sp * .025, 0, .14) + sw * (gn || K === 'bow' ? -.2 : K === 'cast' ? .05 : .2), sq: p.bump * -.05 + (p.stun > 0 ? Math.sin(t * 30) * .06 : 0), flash: p.hurt > .7 ? 1.5 : 0, tum: 0 });
@@ -2633,18 +2982,7 @@ class View {
     for (const q of this.parts) { const k = q.t / q.life, a = q.a * (k > .5 ? (1 - k) * 2 : 1); G.dec(q.x, q.y, q.z, q.s, q.s, q.k, 0, q.c[0], q.c[1], q.c[2], a, q.rot, q.add); }
     for (const f of this.flk) { const fx = ((f[0] + t * .5 * f[3] - c.x) % 26 + 26) % 26 - 13 + c.x + Math.sin(t + f[4]) * .4, fy = 13 - ((t * 1.5 * f[3] + f[1]) % 13), fz = ((f[2] + t * .3 - c.z) % 34 + 34) % 34 - 20 + c.z; G.dec(fx, fy, fz, .1 + f[3] * .07, .1 + f[3] * .07, 10, 0, 1, 1, 1, .85); }
     if (s.set && s.set.fxTrail) {
-      for (const q of this.fxArcs) {
-        const k = q.t / q.T, al = (1 - k * k) * 0.96, N = 15;
-        for (let i = 0; i < N; i++) {
-          const u = i / (N - 1), ang = q.a + (u - 0.5) * 2.35 + (k - 0.35) * 0.7;
-          const taper = Math.sin(u * 3.1416), r = q.r * (0.92 + 0.16 * k);
-          const sz = (0.26 + 2.35 * taper) * (1 - k * 0.22) * (q.cyan ? 1.15 : 1.0);
-          const px = q.x + Math.sin(ang) * r, py = q.y + 0.55 + (u - 0.5) * 0.55, pz = q.z + Math.cos(ang) * r + 1.6;
-          G.dec(px, py, pz, sz * 1.55, sz * 1.55, 10, 0, q.c[0], q.c[1], q.c[2], al * 0.42, 0, 0.55);
-          G.dec(px, py, pz, sz, sz * 1.25, 12, 0, q.c[0], q.c[1], q.c[2], Math.min(1, al * 1.05), ang, 0.12);
-          G.dec(px, py, pz, sz * 0.42, sz * 0.5, 12, 0, 0.92, 0.99, 1.0, al * (0.75 + 0.25 * taper), 0, 0.05);
-        }
-      }
+      if (typeof WFX !== 'undefined') WFX.drawArcs(G, this.fxArcs);
       if ((p.combo >= 4 || p.rage > 0) && S.b && S.b.st === 'on') {
         const pulse = 3.2 + Math.sin(t * 14) * 0.25;
         G.dec(p.x, 0.14, p.z, pulse, pulse, 4, 0.11, 0.18, 0.72, 1.0, 0.62, t * 3.5, 0.45);
@@ -4030,7 +4368,7 @@ class Sound {
   noise(f, f2, d, v, q = 1, type = 'bandpass', at = 0) { const a = this.ac, t = a.currentTime + at, s = a.createBufferSource(), b = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b); b.connect(g); g.connect(this.out); s.start(t, Math.random() * .5); s.stop(t + d + .02); this.voice(s, g, [s, b, g], t); }
   play(e, d) {
     switch (e) {
-      case 'hit': if (d.kind === 0) { if (this.ok('hit', .05)) { this.noise(2600, 700, .07, .5, .8); this.tone(210, 70, .11, .55, 'triangle'); if (d.cr) this.tone(1400, 2100, .12, .12, 'square'); } } else if (this.ok('hit2', .09)) this.noise(1900, 600, .05, .13, .8); break;
+      case 'hit': if (d.kind === 0) { if (this.ok('hit', .05)) { this.noise(2600, 700, .07, .5, .8); this.tone(210, 70, .11, .55, 'triangle'); if (d.cr) this.tone(1400, 2100, .12, .12, 'square'); } if (typeof WFX !== 'undefined') WFX.sound(this, d.k || WFX.cur, !!(d.sup || (d.far && d.far.sup)), !!d.cr); } else if (this.ok('hit2', .09)) this.noise(1900, 600, .05, .13, .8); break;
       case 'bang': if (!d.me) { if (this.ok('bang2', .11)) { this.noise(3200, 260, .14, .15, .6); this.tone(170, 45, .12, .14, 'triangle'); } break; }
         if (this.ok('bang', .05)) { // 脆響、低音、殘響，再接一聲上膛
           const v = d.sup ? 1.25 : 1; this.noise(5200, 1400, .035, .75 * v, .5, 'highpass'); this.noise(2400, 180, .15, .8 * v, .5); this.tone(d.sup ? 150 : 185, d.sup ? 30 : 42, d.sup ? .42 : .2, .95 * v, 'sine'); this.tone(95, 38, .1, .45, 'square'); this.noise(620, 70, d.sup ? .75 : .38, .42 * v, .6, 'lowpass', .02);
@@ -4455,7 +4793,7 @@ class Game {
   /* 音量 0 到 1，記在這台裝置；set.snd 關掉就是靜音 */
   vol() { const v = this.hud.vol; this.snd.on = this.sim.s.set.snd && v > 0; if (this.snd.setVol) this.snd.setVol(v); }
   ui(e) { if (e === 'backup') { if (this.backup) this.backup(); e = 'tap'; } if (e === 'save') { this.hud.modal = null; if (this.saveBox) this.saveBox(); e = 'open'; } if (e === 'snd') { this.vol(); e = 'tap'; } if (e === 'vol' || e === 'volEnd') { this.vol(); if (this.keepVol) this.keepVol(this.hud.vol); if (e === 'vol') return; e = 'claim'; } if (e === 'wipe') { this.reset(freshState()); if (this.wipe) this.wipe(); return; } this.snd.play(e); if (this.dirty) this.dirty(); }
-  reset(s) { this.sim.raw0 = s; this.sim.load(s); this.view.env = null; this.view.parts = []; this.view.texts = []; this.lastZone = 0; this.view.pops = {}; this.view.boneT = -9; this.hud.panel = null; this.hud.k = 0; this.vol(); }
+  reset(s) { this.sim.raw0 = s; this.sim.load(s); this.view.env = null; this.view.parts = []; this.view.texts = []; this.view.legacyTexts = []; this.lastZone = 0; this.view.pops = {}; this.view.boneT = -9; this.hud.panel = null; this.hud.k = 0; this.vol(); }
   on(e, d) {
     if (!this.view) return; const S = this.sim, H = this.hud; if (e === 'armOld') { H.toast('多了 ' + d.n + ' 把新武器：' + d.L.slice(0, 2).join('、') + (d.n > 2 ? '…' : '') + '，按「武器」換', d.w.icon); return; } if (e === 'butler') { H.feed(d); return; } if (e === 'tier') { this.view.on(e, d); this.snd.play('rage'); H.toast(d.w.name + ' ' + d.n + ' 階：' + TIERS[d.w.id][d.n], d.w.icon); if (PICKS.some(q => q.t === d.n)) H.toast('可以選一條路了：按「武器」', d.w.icon); return; } if (e === 'newWep') { S.s.seen.nw = 1; (H.nwq = H.nwq || []).push(d); if (this.dirty) this.dirty(); } if (e === 'saved') { H.toast('存夠了，買好「' + d.name + '」', d.icon); this.snd.play('up'); if (this.dirty) this.dirty(); return; } if (!(e === 'up' && S.silent) && !((e === 'sale' || e === 'bank') && S.region(S.p.x, S.p.z) !== 4) && !(S.butl && d && d.step === 'l')) this.snd.play(e, d); this.view.on(e, d);
     if (e === 'pick') H.meatPop = 1; if (e === 'give' && S.s.pads.store) H.meatPop = .6;
@@ -6114,7 +6452,7 @@ if (typeof View !== 'undefined') {
     if (D.on && D.fr > 0) { G.dec(q[0], .035, q[1], 3.6, 3.6, 4, .1, .55, .85, 1, Math.min(.5, D.fr), t * .3, .15); if (R() < .2) this.part({ x: q[0] + (R() - .5) * 2, y: 2.6, z: q[1] + (R() - .5) * 2, vy: -1.2, k: 14, s: .14, c: [.85, .96, 1], life: .9, add: .3, rot: R() * 6, sp: 3 }); }
   });
   wrap('on', function (o, e, d) {
-    const D = this.sim.D; if (D && DMY.busy) { const k = this.knock; o.call(this, e, d); D.kn = Math.max(D.kn, this.knock - k); this.knock = k; if (e === 'armorBreak') { const q = this.texts[this.texts.length - 1]; if (q) { q.y = 2.3; q.x = DMY.at[0] + 1.9; q.size = 25; } } } else o.call(this, e, d); if (!D) return;
+    const D = this.sim.D; if (D && DMY.busy) { const k = this.knock; o.call(this, e, d); D.kn = Math.max(D.kn, this.knock - k); this.knock = k; if (e === 'armorBreak') { if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt) { lt.y = 2.3; lt.x = DMY.at[0] + 1.9; lt.size = 25; } } const q = this.texts[this.texts.length - 1]; if (q) { q.y = 2.3; q.x = DMY.at[0] + 1.9; q.size = 25; } } } else o.call(this, e, d); if (!D) return;
     if (e === 'dmyHit') { const n = d.sup ? 16 : 5 + d.n * 2; this.burst(d.x, 1.7, d.z + .2, n, () => { const a = R() * 6.28, v = (d.sup ? 5 : 2.6) * (.5 + R() * .8); return { vx: Math.cos(a) * v, vy: 2 + R() * (d.sup ? 6 : 3.5), vz: Math.sin(a) * v * .7 + .8, k: 12, s: .09 + R() * .13, c: ST[Math.floor(R() * 3)], life: .7 + R() * .4, g: 9, rot: R() * 6, sp: 12 }; }); if (d.sup && (d.rg || d.k === 'heavy')) this.part({ x: d.x, y: 1.5, z: d.z + .9, k: 14, s: 1.7, grow: 7, life: .16, c: [1, .85, .4], add: .3, rot: R() * 6 }); }
     if (e === 'dmySlam') { this.cam.shake = Math.max(this.cam.shake, d.hit ? .3 : .1); this.burst(d.x, .2, d.z, 10, () => { const a = R() * 6.28; return { vx: Math.cos(a) * 4, vy: 1.5 + R() * 2, vz: Math.sin(a) * 3.4, k: 10, s: .4 + R() * .4, c: [.98, .98, 1], a: .8, life: .5, grow: 1 }; }); this.text(d.x, 2, d.z, d.hit ? '真的獸王會很痛！' : '閃過了！', d.hit ? '#ff9a8a' : '#9ff0c0', 24, 1.1); }
   });
@@ -10378,7 +10716,7 @@ if (typeof View !== 'undefined') {
   const HIDE = ['workers', 'fighters', 'recruits', 'cust', 'trees', 'gone', 'fell', 'logs', 'items', 'flyers', 'shots', 'bonesD'];
   wrap('render', function (o, ...a) { const S = this.sim; if (!S.wld || !S.wld.on) return o.apply(this, a); const gl = this.goal; if (gl && Math.hypot(gl.x - S.p.x, gl.z - S.p.z) < 4) this.goal = null; const sv = HIDE.map(k => S[k]), hz = S.hazards, sc = S.sc; for (const k of HIDE) S[k] = []; S.hazards = []; S.sc = sc.map(q => ({ ...q, cust: [] })); const pl = S.padList; S.padList = () => []; try { return o.apply(this, a); } finally { HIDE.forEach((k, i) => { S[k] = sv[i]; }); S.hazards = hz; S.sc = sc; delete S.padList; this.goal = gl; void pl; } });
   wrap('on', function (o, e, d) {
-    const S = this.sim, p = S.p, W = S.wld; if (WILD.swing) { /* 打小怪：畫面少晃一點，數字只跳第一隻 */ const k = this.knock, n = this.texts.length, sh = this.cam.shake; o.call(this, e, d); this.knock = k; this.cam.shake = Math.max(sh, Math.min(this.cam.shake, .16)); if (e === 'hit' && this.texts.length > n) { const q = this.texts[this.texts.length - 1]; q.y = 1.6; q.size *= .8; } } else o.call(this, e, d);
+    const S = this.sim, p = S.p, W = S.wld; if (WILD.swing) { /* 打小怪：畫面少晃一點，數字只跳第一隻 */ const k = this.knock, n = this.texts.length, ln = this.legacyTexts ? this.legacyTexts.length : 0, sh = this.cam.shake; o.call(this, e, d); if (e === 'hit' && this.legacyTexts && this.legacyTexts.length > ln) { const q = this.legacyTexts[this.legacyTexts.length - 1]; q.y = 1.6; q.size *= .8; } this.knock = k; this.cam.shake = Math.max(sh, Math.min(this.cam.shake, .16)); if (e === 'hit' && this.texts.length > n) { const q = this.texts[this.texts.length - 1]; q.y = 1.6; q.size *= .8; } } else o.call(this, e, d);
     const puff = (x, y, z, n, v, c, s = .5) => this.burst(x, y, z, n, () => { const a = R() * 6.28; return { vx: Math.cos(a) * v * (.5 + R()), vy: .6 + R() * 1.8, vz: Math.sin(a) * v * (.5 + R()), k: 10, s: s * (.7 + R() * .7), c, a: .85, life: .4 + R() * .25, grow: 1.3 }; }), star = (x, y, z, n, v, c) => this.burst(x, y, z, n, i => { const a = i / n * 6.28 + R(); return { vx: Math.cos(a) * v, vy: 2.5 + R() * 3.5, vz: Math.sin(a) * v, g: 10, k: 14, s: .16 + R() * .14, c: c[i % c.length], life: .55 + R() * .3, rot: R() * 6, sp: 9, add: .3 }; });
     switch (e) {
       case 'wildOpen': { this.pops.wild = this.t; const q = WILD.place(); this.look = { x: q[0], z: q[1] - 1, t: 2 }; star(q[0], 1, q[1], 26, 5, BEAN); break; }
@@ -13287,7 +13625,7 @@ if (typeof View !== 'undefined') {
     const [e, d] = a, S = this.sim, p = S.p; if (!IMP.on) return o.apply(this, a);
     if (e === 'slash' && !d.tree || e === 'bang' && d.me && !(p.aim === 'tree')) { this.imQ = { k: d.k || 'gun', sup: d.sup, rage: d.rage, c: colOf(S, d.k || 'gun') }; this.imMute = 1; o.apply(this, a); this.imMute = 0; this.stop = 0; this.knock = Math.min(this.knock, .3); return; }
     if (e === 'hit' && d.kind === 0) {
-      const q = this.imQ || { k: S.wep().id, sup: false, rage: p.rage > 0, c: colOf(S, S.wep().id) }, h = IMP.at(this, d, q), l = d.imL || IMP.level(d, q.sup, h.ice), n = this.texts[this.texts.length - 1]; this.imMute = 1; o.apply(this, a); this.imMute = 0; const t = this.texts[this.texts.length - 1]; if (t && t !== n) { t.size *= IMP.LV[l].num; if (l > 2) { t.life = .95; t.col = l > 3 ? '#ffe45c' : t.col; } if (h.ice) t.col = '#c9f1ff'; }
+      const q = this.imQ || { k: S.wep().id, sup: false, rage: p.rage > 0, c: colOf(S, S.wep().id) }, h = IMP.at(this, d, q), l = d.imL || IMP.level(d, q.sup, h.ice), n = this.texts[this.texts.length - 1], legacySerial = this.legacyTextSerial; this.imMute = 1; o.apply(this, a); this.imMute = 0; if (this.legacyTexts && this.legacyTextSerial !== legacySerial) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt) { lt.size *= IMP.LV[l].num; if (l > 2) lt.life = .95; } } const t = this.texts[this.texts.length - 1]; if (t && t !== n) { t.size *= IMP.LV[l].num; if (l > 2) { t.life = .95; t.col = l > 3 ? '#ffe45c' : t.col; } if (h.ice) t.col = '#c9f1ff'; }
       this.impact(l, h); if (q.rage) this.imN = (this.imN || 0) + 1; if (h.ice && !h.dm) { const b = S.b, k = Math.floor(b.sh / b.shM * 3); if (this.imIce !== undefined && k < this.imIce) { this.hoopAt(h.x, h.y + .8, h.z + .6, 2.6, [.75, .95, 1], .3); this.meat({ ...h, y: h.y + 1 }, 8, 6, 1); this.cam.shake = Math.max(this.cam.shake, .16); } this.imIce = k; } return;
     }
     if (e === 'armorBreak') { this.imMute = 1; o.apply(this, a); this.imMute = 0; const dm = typeof DMY !== 'undefined' && DMY.busy, B = MAP.beast, b = d, h = { x: B[0], y: 2.4 * (dm ? .7 : b.size), z: B[1] + (dm ? .8 : 3 * b.size), a: 0, k: 'hammer', c: [.6, .9, 1], dm, ice: true }; this.stop = 0; this.impact(4, h); this.imIce = undefined; if (!dm) { for (let i = 0; i < 12; i++) { const u = i / 12 * 6.283, s = b.size; this.deb('plate', { x: B[0] + Math.sin(u) * 2.6 * s, y: 1.4 + (i % 3) * 1.2 * s, z: B[1] + Math.cos(u) * 2.9 * s, vx: Math.sin(u) * (5 + R() * 4), vy: 4 + R() * 5, vz: Math.cos(u) * 4 + 3 + R() * 3, s: .9 + R() * .7, life: 1.3 + R() * .4, b: .3, g: 15, gl: .15 }); } this.imFk = 'swirl'; this.imFx = this.t + 2.4; this.imDz = this.t + 2.4; } return; }
@@ -14238,7 +14576,7 @@ const RM = {
   lim(L, n) { while (L.length > n) L.shift(); },
   /* 頭上只有一個數字，一直往上加；打一群的時候改成數幾隻 */
   tally(v, d, x, y, z, S) {
-    const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
+    const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); if (v.legacyTexts) v.legacyTexts = v.legacyTexts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
   },
 };
 globalThis.RM = RM;
@@ -14480,16 +14818,35 @@ if (typeof View !== 'undefined') {
   /* 數字合成一個。小快打不跑原本那一大串特效，只加數字 */
   wrap(V, 'on', function (o, e, d) {
     /* 大招名字縮小，放到主角腳下，不蓋住畫面；特效那圈橘色也不要（橘紅只留給警告） */
-    if (e === 'rage' && d && d.w && RM.ids[d.w.id]) { const n = this.texts.length, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (q && this.texts.length >= n && q.s === d.name + '！') { q.size = 30; q.y = .3; q.z = this.sim.p.z + 3.5; q.col = '#ffe27a'; q.vx = 0; } this.ringT = null; this.parts = this.parts.slice(0, -22); return r; }
-    if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
+    if (e === 'rage' && d && d.w && RM.ids[d.w.id]) { const n = this.texts.length, ln = this.legacyTexts ? this.legacyTexts.length : 0, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt && this.legacyTexts.length >= ln && lt.s === d.name + '！') { lt.size = 30; lt.y = .3; lt.z = this.sim.p.z + 3.5; lt.vx = 0; } } if (q && this.texts.length >= n && q.s === d.name + '！') { q.size = 30; q.y = .3; q.z = this.sim.p.z + 3.5; q.col = '#ffe27a'; q.vx = 0; } this.ringT = null; this.parts = this.parts.slice(0, -22); return r; }
+    if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], l0 = this.legacyTexts ? this.legacyTexts[this.legacyTexts.length - 1] : null, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1], p = this.sim.p; if (lt && lt !== l0) { lt.x = p.x; lt.z = p.z + 3.5; lt.y = .3; lt.size = Math.min(30, lt.size); lt.vx = 0; } if (this.legacyTexts.filter(q => q.y === .3 && q.t < .3).length > 1) this.legacyTexts = this.legacyTexts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); } if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
     if (e !== 'hit' || !RM.busy || !d || d.kind !== 0) return o.call(this, e, d); const S = this.sim, p = S.p, wild = typeof WILD !== 'undefined' && WILD.swing, B = MAP.beast, dm = typeof DMY !== 'undefined' && DMY.busy, s = S.b.size;
-    if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(); o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); }
+    if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(), LL = this.legacyTexts ? this.legacyTexts.slice() : null; o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); if (LL && this.legacyTexts && (this.legacyTexts.length !== LL.length || this.legacyTexts[LL.length - 1] !== LL[LL.length - 1])) this.legacyTexts = LL; }
     if (wild) { /* 野區右上角已經有「連收」在數了，這裡不再疊一個 */ } else if (dm) RM.tally(this, d.d, B[0] + .2, 3.7, B[1], S); else RM.tally(this, d.d, B[0] + 1.3, 4.1 * Math.max(.8, s), B[1] + 2.4 * s, S);
   });
   wrap(V, 'update', function (o, dt, ...a) {
     const r = o.call(this, dt, ...a), q = this.rmT, S = this.sim; if (!q) return r; const age = this.t - q.at, wild = !!(S.wld && S.wld.on), dead = age > .55; q.pop = Math.max(0, (q.pop || 0) - dt * 9);
-    if (!q.a || !this.texts.includes(q.a)) { if (dead) { this.rmT = null; return r; } if (q.a && age > .3) return r; this.texts.push(q.a = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 }); }
-    const T = q.a, k = Math.min(1, q.n / 40); if (dead) { T.t = .35; T.life = .8; this.rmT = null; return r; } /* 停在原地一直加；停手就淡出 */ T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y; T.col = q.col; { /* 被打到就彈一下，再慢慢停住；重的那一下彈得大 */ const h = Math.min(dt, .05) / 3; for (let i = 0; i < 3; i++) { q.sv += (-q.sz * 420 - q.sv * 19) * h; q.sz += q.sv * h; } } T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7)); if ((q.st = (q.st || 0) - dt) <= 0) { q.st = .06; const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0; T.s = wild && kl > 1 ? kl + ' 隻！' : fmt(q.sum); if (wild && kl > 1) { T.size += Math.min(14, kl); T.col = kl > 9 ? '#ffe45c' : '#fff'; } } return r;
+    (() => {
+    if (!q.a || !this.texts.includes(q.a)) { if (dead) { this.rmT = null; return; } if (q.a && age > .3) return; this.texts.push(q.a = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 }); }
+    const T = q.a, k = Math.min(1, q.n / 40); if (dead) { T.t = .35; T.life = .8; this.rmT = null; return; } /* 停在原地一直加；停手就淡出 */ T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y; T.col = q.col; { /* 被打到就彈一下，再慢慢停住；重的那一下彈得大 */ const h = Math.min(dt, .05) / 3; for (let i = 0; i < 3; i++) { q.sv += (-q.sz * 420 - q.sv * 19) * h; q.sz += q.sv * h; } } T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7)); if ((q.st = (q.st || 0) - dt) <= 0) { q.st = .06; const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0; T.s = wild && kl > 1 ? kl + ' 隻！' : fmt(q.sum); if (wild && kl > 1) { T.size += Math.min(14, kl); T.col = kl > 9 ? '#ffe45c' : '#fff'; } } return;
+    })();
+    if (typeof WFX !== 'undefined') {
+      const legacy = this.legacyTexts || (this.legacyTexts = []);
+      if (!q.legacyA || !legacy.includes(q.legacyA)) {
+        if (dead || (q.legacyA && age > .3)) return r;
+        legacy.push(q.legacyA = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 });
+      }
+      const T = q.legacyA, k = Math.min(1, q.n / 40);
+      if (dead) { T.t = .35; T.life = .8; return r; }
+      T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y;
+      T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7));
+      if ((q.legacySt = (q.legacySt || 0) - dt) <= 0) {
+        q.legacySt = .06;
+        const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0;
+        if (wild && kl > 1) T.size += Math.min(14, kl);
+      }
+    }
+    return r;
   });
 }
 if (typeof Sound !== 'undefined') { const o = Sound.prototype.play; Sound.prototype.play = function (e, d) { if (e === 'hit' && RM.busy && d && d.kind === 0 && !(typeof window !== 'undefined' && window.__game && window.__game.sim.p.pay)) return; return o.call(this, e, d); }; }

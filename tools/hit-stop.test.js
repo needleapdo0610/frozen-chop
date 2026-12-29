@@ -94,3 +94,33 @@ test('particle and trail effects do not change the simulation', { skip: !require
   const fx = replay('on-fx'), off = replay('off');
   assert.deepStrictEqual(simulation(fx), simulation(off));
 });
+/* Compare dense damage-number bursts with the original popup suppression rules. */
+test('dense weapon damage numbers preserve shared random rolls', { skip: !require('fs').existsSync(path.join(D, 'js/wfx.js')) }, () => {
+  const script = `
+    const D = process.argv[1], reference = process.argv[2] === 'reference';
+    let seed = 12345, calls = 0;
+    Math.random = () => { calls++; seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const h = require(D + '/tools/headless')(D);
+    const g = h.ev('__g'), WFX = h.ev('WFX'), MAP = h.ev('MAP');
+    g.reset(h.ev('freshState()'));
+    if (reference) {
+      for (const p of Object.values(WFX.PROFILES)) p.pop = 1;
+      WFX.limitPops = () => {}; WFX.clampPops = () => {};
+    }
+    const V = g.view, counts = [];
+    for (let f = 0; f < 240; f++) {
+      if (f % 3 === 0) {
+        V.on('hit', { kind: 0, d: 10 + f, x: MAP.beast[0], z: MAP.beast[1] + 3, cr: f % 5 === 0, sup: f % 31 === 0 });
+        V.on('hit', { kind: 2, d: 5, x: MAP.beast[0], z: MAP.beast[1] + 3, cr: false });
+      }
+      V.update(1 / 60);
+      counts.push(calls);
+    }
+    process.stdout.write(JSON.stringify({ counts, next: Math.random() }));
+    process.exit(0);
+  `;
+  const get = mode => JSON.parse(execFileSync(process.execPath, ['-e', script, D, mode], { encoding: 'utf8', timeout: 60000 }));
+  const actual = get('actual'), reference = get('reference');
+  assert.ok(reference.counts.length > 0);
+  assert.deepStrictEqual(actual, reference);
+});
