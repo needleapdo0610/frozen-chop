@@ -295,7 +295,7 @@ class Gfx {
       const vs = 'attribute vec2 aQ; varying vec2 vUV; void main(){ vUV=aQ*.5+.5; gl_Position=vec4(aQ,0.,1.); }';
       const fsExt = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS; void main(){ vec3 c=texture2D(uS,vUV).rgb; float l=dot(c,vec3(.299,.587,.114)); float b=max(0.,l-.76)*2.4; gl_FragColor=vec4(c*b,1.); }';
       const fsBlur = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS; uniform vec2 uD; void main(){ vec3 c=texture2D(uS,vUV).rgb*.26; c+=(texture2D(uS,vUV+uD).rgb+texture2D(uS,vUV-uD).rgb)*.22; c+=(texture2D(uS,vUV+uD*2.).rgb+texture2D(uS,vUV-uD*2.).rgb)*.15; gl_FragColor=vec4(c,1.); }';
-      const fsComp = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS,uB; void main(){ vec3 s=texture2D(uS,vUV).rgb; vec3 b=texture2D(uB,vUV).rgb; gl_FragColor=vec4(min(vec3(1.),s+b*.52),1.); }';
+      const fsComp = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS,uB; uniform vec2 uInv; float lum(vec3 c){return dot(c,vec3(.299,.587,.114));} void main(){ vec3 cM=texture2D(uS,vUV).rgb; vec3 cNW=texture2D(uS,vUV+vec2(-uInv.x,-uInv.y)).rgb, cNE=texture2D(uS,vUV+vec2(uInv.x,-uInv.y)).rgb, cSW=texture2D(uS,vUV+vec2(-uInv.x,uInv.y)).rgb, cSE=texture2D(uS,vUV+vec2(uInv.x,uInv.y)).rgb; float lM=lum(cM),lNW=lum(cNW),lNE=lum(cNE),lSW=lum(cSW),lSE=lum(cSE); float lMin=min(lM,min(min(lNW,lNE),min(lSW,lSE))), lMax=max(lM,max(max(lNW,lNE),max(lSW,lSE))); vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE))); float dR=max((lNW+lNE+lSW+lSE)*.03125,.0078125); dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+dR),vec2(-4.),vec2(4.))*uInv; vec3 rA=.5*(texture2D(uS,vUV+dir*(1./3.-.5)).rgb+texture2D(uS,vUV+dir*(2./3.-.5)).rgb); float lA=lum(rA); vec3 s=(lA<lMin||lA>lMax)?cM:rA; vec3 b=texture2D(uB,vUV).rgb; gl_FragColor=vec4(min(vec3(1.),s+b*.52),1.); }';
       this.pBExt = this.prog(vs, fsExt, ['aQ']);
       this.pBBlur = this.prog(vs, fsBlur, ['aQ']);
       this.pBComp = this.prog(vs, fsComp, ['aQ']);
@@ -341,7 +341,7 @@ class Gfx {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // 4. Composite scene + bloom -> screen
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-    gl.useProgram(this.pBComp.p);
+    gl.useProgram(this.pBComp.p); if (this.pBComp.u.uInv) gl.uniform2f(this.pBComp.u.uInv, 1 / w, 1 / h);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._sfbo.t); gl.uniform1i(this.pBComp.u.uS, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(this.pBComp.u.uB, 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
