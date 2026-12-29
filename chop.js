@@ -113,8 +113,9 @@ float sh(vec2 o,float z){return step(z,dec(texture2D(uSh,vS.xy*.5+.5+o*uTx)));}
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 grade(vec3 c){
  float l=dot(c,vec3(.299,.587,.114));
- c=mix(vec3(l),c,1.15);
- c+=mix(vec3(-.016,-.008,.030),vec3(.024,.015,-.006),clamp(l*1.4-.2,0.,1.));
+ c=mix(vec3(l),c,1.34);
+ c*=.90;
+ c+=mix(vec3(-.028,-.022,-.004),vec3(.012,.008,-.004),clamp(l*1.5-.15,0.,1.));
  c=clamp(c,0.,1.2);
  c=mix(c,c*c*(3.-2.*c),.15);
  vec2 uv=gl_FragCoord.xy/max(uRes,vec2(1.))-vec2(.5);
@@ -129,15 +130,15 @@ void main(){ if(vG<0.){ vec2 q=mod(floor(gl_FragCoord.xy),2.); float b=(q.x<.5?(
   float n1=h2(floor(wp*1.5));
   baseC+=isSnow*mix(vec3(-.018,-.009,.028),vec3(.022,.019,.014),n1)*.75;
   float spk=h2(floor(wp*16.0));
-  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.972)*11.5*isSnow);
+  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.985)*6.0*isSnow);
  }
  float ndl=dot(n,uL); float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.)); float s=1.;
  vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){
   s=(sh(vec2(-1.15,-.48),z)+sh(vec2(.48,-1.15),z)+sh(vec2(1.15,.48),z)+sh(vec2(-.48,1.15),z)+sh(vec2(0.),z))*.2;
  }
  float lit=smoothstep(-.12,.62,ndl);
- vec3 shCol=mix(vec3(.78,.80,.96),vec3(1.),s);
- float litS=min(lit,mix(.18,1.,s));
+ vec3 shCol=mix(vec3(.64,.66,.84),vec3(1.),s);
+ float litS=min(lit,mix(.06,1.,s));
  vec3 amb=mix(uAmb,uSky,n.y*.5+.5)*shCol;
  vec3 c=baseC*(amb+uSun*litS);
  if(uMat.x>.01){
@@ -319,13 +320,13 @@ void main(){${cut ? ' if(vG<0.){ highp vec2 q=mod(floor(gl_FragCoord.xy),2.); fl
  if(uMat.z>.5&&n.y>.55){
   float isSnow=smoothstep(.68,.84,baseC.b);
   float spk=h2(floor(vW.xz*16.0));
-  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.972)*11.5*isSnow);
+  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.985)*6.0*isSnow);
  }
  float ndl=dot(n,uL); float lit=smoothstep(-.12,.62,ndl); float s=1.;
  if(lit>0.){ highp vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){ highp float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.));
   s=.2*(sh(vec2(-1.05,-.44),z)+sh(vec2(.44,-1.05),z)+sh(vec2(1.05,.44),z)+sh(vec2(-.44,1.05),z)+sh(vec2(0.),z)); } }
- vec3 shCol=mix(vec3(.80,.82,.96),vec3(1.),s);
- float litS=min(lit,mix(.18,1.,s));
+ vec3 shCol=mix(vec3(.64,.66,.84),vec3(1.),s);
+ float litS=min(lit,mix(.06,1.,s));
  vec3 c=baseC*(mix(uAmb,uSky,n.y*.5+.5)*shCol+uSun*litS);
  if(uMat.x>.01){
   vec3 H=normalize(uL+V);
@@ -338,7 +339,7 @@ ${nl ? ` for(int i=0;i<${nl};i++){ highp vec3 d=uPL[i].xyz-vW; highp float r=uPL
  c=mix(c,baseC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
  float f=max(0.,f0); c=mix(c,uFog,f*f*(3.-2.*f));
  float l=dot(c,vec3(.299,.587,.114));
- c=mix(vec3(l),c,1.15)+mix(vec3(-.015,-.008,.028),vec3(.022,.014,-.005),clamp(l*1.4-.2,0.,1.));
+ c=mix(vec3(l),c,1.34)*.90+mix(vec3(-.028,-.022,-.004),vec3(.012,.008,-.004),clamp(l*1.5-.15,0.,1.));
  gl_FragColor=vec4(clamp(c,0.,1.),1.); }` : `precision mediump float;
 varying vec3 vN,vC; varying highp vec3 vW,vS; varying float vG;
 uniform highp sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog; uniform highp vec3 uEye; uniform highp vec4 uFogP; uniform highp float uTx;

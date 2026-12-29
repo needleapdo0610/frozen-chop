@@ -112,8 +112,9 @@ float sh(vec2 o,float z){return step(z,dec(texture2D(uSh,vS.xy*.5+.5+o*uTx)));}
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 grade(vec3 c){
  float l=dot(c,vec3(.299,.587,.114));
- c=mix(vec3(l),c,1.15);
- c+=mix(vec3(-.016,-.008,.030),vec3(.024,.015,-.006),clamp(l*1.4-.2,0.,1.));
+ c=mix(vec3(l),c,1.34);
+ c*=.90;
+ c+=mix(vec3(-.028,-.022,-.004),vec3(.012,.008,-.004),clamp(l*1.5-.15,0.,1.));
  c=clamp(c,0.,1.2);
  c=mix(c,c*c*(3.-2.*c),.15);
  vec2 uv=gl_FragCoord.xy/max(uRes,vec2(1.))-vec2(.5);
@@ -128,15 +129,15 @@ void main(){ if(vG<0.){ vec2 q=mod(floor(gl_FragCoord.xy),2.); float b=(q.x<.5?(
   float n1=h2(floor(wp*1.5));
   baseC+=isSnow*mix(vec3(-.018,-.009,.028),vec3(.022,.019,.014),n1)*.75;
   float spk=h2(floor(wp*16.0));
-  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.972)*11.5*isSnow);
+  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.985)*6.0*isSnow);
  }
  float ndl=dot(n,uL); float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.)); float s=1.;
  vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){
   s=(sh(vec2(-1.15,-.48),z)+sh(vec2(.48,-1.15),z)+sh(vec2(1.15,.48),z)+sh(vec2(-.48,1.15),z)+sh(vec2(0.),z))*.2;
  }
  float lit=smoothstep(-.12,.62,ndl);
- vec3 shCol=mix(vec3(.78,.80,.96),vec3(1.),s);
- float litS=min(lit,mix(.18,1.,s));
+ vec3 shCol=mix(vec3(.64,.66,.84),vec3(1.),s);
+ float litS=min(lit,mix(.06,1.,s));
  vec3 amb=mix(uAmb,uSky,n.y*.5+.5)*shCol;
  vec3 c=baseC*(amb+uSun*litS);
  if(uMat.x>.01){
