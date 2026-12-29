@@ -1,13 +1,22 @@
 /* 砍到天荒地凍 — 音效全部即時合成，不用音檔 */
 'use strict';
 class Sound {
-  constructor() { this.on = true; this.last = {}; this.g = .5; }
+  constructor() { this.on = true; this.last = {}; this.g = .5; this.voices = []; this.voiceCap = 20; this.vseq = 0; }
+  /* Global polyphony cap. Every tone()/noise() is one voice; other files call them too, so the cap lives here.
+     Over the cap, the oldest voice fades out over a few ms (no click) and stops; every voice disconnects its nodes when it ends. */
+  voice(src, gain, nodes, t) {
+    const V = this.voices; let n = 0; for (let i = 0; i < V.length; i++) if (!V[i].st) n++;
+    while (n >= this.voiceCap) { let o = null; for (let i = 0; i < V.length; i++) { const q = V[i]; if (!q.st && (!o || q.t < o.t || (q.t === o.t && q.n < o.n))) o = q; } if (!o) break; this.steal(o); n--; }
+    const v = { src, gain, nodes, t, n: ++this.vseq, st: false }; V.push(v);
+    src.onended = () => { const i = V.indexOf(v); if (i >= 0) V.splice(i, 1); for (let j = 0; j < nodes.length; j++) { try { nodes[j].disconnect(); } catch (e) { } } src.onended = null; };
+  }
+  steal(v) { v.st = true; const now = this.ac.currentTime, p = v.gain.gain, end = now + .012; try { const cur = p.value; p.cancelScheduledValues(now); p.setValueAtTime(cur > .0001 ? cur : .0001, now); p.linearRampToValueAtTime(.0001, now + .008); } catch (e) { } try { v.src.stop(v.t > end ? v.t : end); } catch (e) { } }
   /* 所有聲音都從 out 出去，調這裡就全部一起調（iPhone 也有效）。70 就是以前的大小 */
   setVol(v) { this.g = .5 * Math.pow(v / .7, 1.6); if (this.out) this.out.gain.setTargetAtTime(this.g, this.ac.currentTime, .02); }
   unlock() { if (this.ac) { if (this.ac.state !== 'running') this.ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { this.ac = new A(); this.out = this.ac.createGain(); this.out.gain.value = this.g; const cp = this.ac.createDynamicsCompressor(); this.out.connect(cp); cp.connect(this.ac.destination); const n = this.ac.sampleRate, b = this.nb = this.ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.ac.resume(); } catch (e) { this.ac = null; } }
   ok(k, gap) { if (!this.on || !this.ac || this.ac.state !== 'running') return false; const t = this.ac.currentTime; if (t - (this.last[k] || -1) < gap) return false; this.last[k] = t; return true; }
-  tone(f, f2, d, v, type = 'sine', at = 0) { const a = this.ac, t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + d + .02); }
-  noise(f, f2, d, v, q = 1, type = 'bandpass', at = 0) { const a = this.ac, t = a.currentTime + at, s = a.createBufferSource(), b = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b); b.connect(g); g.connect(this.out); s.start(t, Math.random() * .5); s.stop(t + d + .02); }
+  tone(f, f2, d, v, type = 'sine', at = 0) { const a = this.ac, t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + d + .02); this.voice(o, g, [o, g], t); }
+  noise(f, f2, d, v, q = 1, type = 'bandpass', at = 0) { const a = this.ac, t = a.currentTime + at, s = a.createBufferSource(), b = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b); b.connect(g); g.connect(this.out); s.start(t, Math.random() * .5); s.stop(t + d + .02); this.voice(s, g, [s, b, g], t); }
   play(e, d) {
     switch (e) {
       case 'hit': if (d.kind === 0) { if (this.ok('hit', .05)) { this.noise(2600, 700, .07, .5, .8); this.tone(210, 70, .11, .55, 'triangle'); if (d.cr) this.tone(1400, 2100, .12, .12, 'square'); } } else if (this.ok('hit2', .09)) this.noise(1900, 600, .05, .13, .8); break;
