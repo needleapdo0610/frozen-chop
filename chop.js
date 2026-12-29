@@ -2669,7 +2669,39 @@ class View {
   /* ---- 粒子 ---- */
   part(o) { const P = this.parts; let q; if (P.length > 420) { q = P[0]; P.copyWithin(0, 1); P.pop(); } else { const F = this._pp; q = F && F.length ? F.pop() : null; } if (!q) q = { dc: [1, 1, 1] }; const d = q.dc || (q.dc = [1, 1, 1]); d[0] = 1; d[1] = 1; d[2] = 1; q.x = undefined; q.y = undefined; q.z = undefined; q.vx = 0; q.vy = 0; q.vz = 0; q.g = 0; q.t = 0; q.life = .5; q.s = .3; q.k = 10; q.c = d; q.a = 1; q.add = 0; q.rot = 0; q.sp = 0; q.grow = 0; for (const k in o) q[k] = o[k]; P.push(q); }
   burst(x, y, z, n, f) { for (let i = 0; i < n; i++) this.part({ x, y, z, ...f(i) }); }
-  text(x, y, z, s, col, size = 20, life = .8) { if (size < 24 && life <= .8) { let n = 0; for (const q of this.texts) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return; } if (this.texts.length > 16) this.texts.shift(); this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 }); }
+  text(x, y, z, s, col, size = 20, life = .8) {
+    const allowed = (list, sz) => {
+      if (sz < 24 && life <= .8) { let n = 0; for (const q of list) if (q.size < 24 && q.t < .4 && Math.abs(q.x - x) < 2.2 && Math.abs(q.z - z) < 2.2) n++; if (n > 1) return false; }
+      return true;
+    };
+    if (typeof WFX === 'undefined') {
+      if (!allowed(this.texts, size)) return;
+      if (this.texts.length > 16) this.texts.shift();
+      this.texts.push({ x, y, z, s, col, size, t: 0, life, vx: (R() - .5) * .8 });
+      return;
+    }
+    /* Keep the original random consumption while displaying the limited weapon popups. */
+    const legacy = this.legacyTexts || (this.legacyTexts = []);
+    const ctx = this.legacyPop;
+    const matched = ctx && y === 2.5 && z === ctx.z && life === .8;
+    let legacySize = size;
+    if (matched) {
+      legacySize = size === ctx.size ? ctx.base : size * ctx.base / ctx.size;
+      this.legacyPop = null;
+    }
+    const addLegacy = allowed(legacy, legacySize), addVisible = allowed(this.texts, size);
+    if (addLegacy) {
+      const vx = (R() - .5) * .8;
+      if (legacy.length > 16) legacy.shift();
+      legacy.push({ x, y, z, s, col, size: legacySize, t: 0, life, vx });
+      this.legacyTextSerial = (this.legacyTextSerial || 0) + 1;
+    }
+    if (addVisible) {
+      const vx = addLegacy ? legacy[legacy.length - 1].vx : (ART.fxRandom() - .5) * .8;
+      if (this.texts.length > 16) this.texts.shift();
+      this.texts.push({ x, y, z, s, col, size, t: 0, life, vx });
+    }
+  }
   on(e, d) {
     const S = this.sim, p = S.p;
     switch (e) {
@@ -2709,7 +2741,7 @@ class View {
         const baseSz = d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22;
         const popSz = wf ? Math.round(baseSz * (typeof WFX !== 'undefined' && WFX.popScale ? WFX.popScale(wf.pop) : wf.pop)) : baseSz;
         const popCol = d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : (wf ? wf.popCol : '#fff');
-        this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), popCol, popSz); if (wf && typeof WFX !== 'undefined' && WFX.limitPops) WFX.limitPops(this, d.d, baseSz);
+        const textX = hx + (R() - .5); if (wf) this.legacyPop = { base: baseSz, size: popSz, z: hz }; try { this.text(textX, 2.5, hz, fmt(d.d), popCol, popSz); } finally { this.legacyPop = null; } if (wf && typeof WFX !== 'undefined' && WFX.limitPops) WFX.limitPops(this, d.d, baseSz);
       } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
       case 'stomp': this.cam.shake = Math.max(this.cam.shake, d); break;
@@ -2843,6 +2875,7 @@ class View {
     c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(VILD(this.asp), 1.16 * wd, inF) * (1 + (this.ex || 0) * .8) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2); if (!(isFinite(c.x) && isFinite(c.z) && isFinite(c.d))) { this.look = null; this.ex = 0; c.x = p.x; c.z = p.z; c.d = VILD(this.asp); } // 鏡頭算壞了就回到主角身上，不會整片空白
     const b = this.bend, h = p.stack.length; const ax = -p.vx * .16, az = -p.vz * .16, K = 60 / (1 + h * .012), D = 7; b.vx += ((ax - b.x) * K - b.vx * D) * dt; b.vz += ((az - b.z) * K - b.vz * D) * dt; b.x += b.vx * dt; b.z += b.vz * dt;
     for (const q of this.parts) { q.t += dt; q.vy -= q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.rot += q.sp * dt; q.s += q.grow * dt; if (!q.g) { q.vx *= 1 - 2.5 * dt; q.vz *= 1 - 2.5 * dt; } else if (q.y < .05) { q.y = .05; q.vy *= -.3; } } { const L = this.parts, F = this._pp || (this._pp = []); let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; else if (F.length < 512) F.push(q); } L.length = n; }
+    if (this.legacyTexts) { for (const q of this.legacyTexts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } this.legacyTexts = this.legacyTexts.filter(q => q.t < q.life); } 
     for (const q of this.texts) { q.t += dt; q.y += dt * 1.9 * (1 - q.t / q.life); q.x += q.vx * dt; } if (typeof WFX !== 'undefined' && WFX.clampPops) WFX.clampPops(this.texts); { const L = this.texts; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.life) L[n++] = q; } L.length = n; }
     this.gongV += (-this.gongA * 60 - this.gongV * 1.6) * dt; this.gongA += this.gongV * dt;
     this.texT -= dt; if (this.texT <= 0) { this.texT = .2; this.cellN = []; if (this.paintAtlas() && !(typeof PERF !== 'undefined' && PERF.cells && PERF.cells(this))) this.g.texture(this.cv, this.tex); }
@@ -4760,7 +4793,7 @@ class Game {
   /* 音量 0 到 1，記在這台裝置；set.snd 關掉就是靜音 */
   vol() { const v = this.hud.vol; this.snd.on = this.sim.s.set.snd && v > 0; if (this.snd.setVol) this.snd.setVol(v); }
   ui(e) { if (e === 'backup') { if (this.backup) this.backup(); e = 'tap'; } if (e === 'save') { this.hud.modal = null; if (this.saveBox) this.saveBox(); e = 'open'; } if (e === 'snd') { this.vol(); e = 'tap'; } if (e === 'vol' || e === 'volEnd') { this.vol(); if (this.keepVol) this.keepVol(this.hud.vol); if (e === 'vol') return; e = 'claim'; } if (e === 'wipe') { this.reset(freshState()); if (this.wipe) this.wipe(); return; } this.snd.play(e); if (this.dirty) this.dirty(); }
-  reset(s) { this.sim.raw0 = s; this.sim.load(s); this.view.env = null; this.view.parts = []; this.view.texts = []; this.lastZone = 0; this.view.pops = {}; this.view.boneT = -9; this.hud.panel = null; this.hud.k = 0; this.vol(); }
+  reset(s) { this.sim.raw0 = s; this.sim.load(s); this.view.env = null; this.view.parts = []; this.view.texts = []; this.view.legacyTexts = []; this.lastZone = 0; this.view.pops = {}; this.view.boneT = -9; this.hud.panel = null; this.hud.k = 0; this.vol(); }
   on(e, d) {
     if (!this.view) return; const S = this.sim, H = this.hud; if (e === 'armOld') { H.toast('多了 ' + d.n + ' 把新武器：' + d.L.slice(0, 2).join('、') + (d.n > 2 ? '…' : '') + '，按「武器」換', d.w.icon); return; } if (e === 'butler') { H.feed(d); return; } if (e === 'tier') { this.view.on(e, d); this.snd.play('rage'); H.toast(d.w.name + ' ' + d.n + ' 階：' + TIERS[d.w.id][d.n], d.w.icon); if (PICKS.some(q => q.t === d.n)) H.toast('可以選一條路了：按「武器」', d.w.icon); return; } if (e === 'newWep') { S.s.seen.nw = 1; (H.nwq = H.nwq || []).push(d); if (this.dirty) this.dirty(); } if (e === 'saved') { H.toast('存夠了，買好「' + d.name + '」', d.icon); this.snd.play('up'); if (this.dirty) this.dirty(); return; } if (!(e === 'up' && S.silent) && !((e === 'sale' || e === 'bank') && S.region(S.p.x, S.p.z) !== 4) && !(S.butl && d && d.step === 'l')) this.snd.play(e, d); this.view.on(e, d);
     if (e === 'pick') H.meatPop = 1; if (e === 'give' && S.s.pads.store) H.meatPop = .6;
@@ -6419,7 +6452,7 @@ if (typeof View !== 'undefined') {
     if (D.on && D.fr > 0) { G.dec(q[0], .035, q[1], 3.6, 3.6, 4, .1, .55, .85, 1, Math.min(.5, D.fr), t * .3, .15); if (R() < .2) this.part({ x: q[0] + (R() - .5) * 2, y: 2.6, z: q[1] + (R() - .5) * 2, vy: -1.2, k: 14, s: .14, c: [.85, .96, 1], life: .9, add: .3, rot: R() * 6, sp: 3 }); }
   });
   wrap('on', function (o, e, d) {
-    const D = this.sim.D; if (D && DMY.busy) { const k = this.knock; o.call(this, e, d); D.kn = Math.max(D.kn, this.knock - k); this.knock = k; if (e === 'armorBreak') { const q = this.texts[this.texts.length - 1]; if (q) { q.y = 2.3; q.x = DMY.at[0] + 1.9; q.size = 25; } } } else o.call(this, e, d); if (!D) return;
+    const D = this.sim.D; if (D && DMY.busy) { const k = this.knock; o.call(this, e, d); D.kn = Math.max(D.kn, this.knock - k); this.knock = k; if (e === 'armorBreak') { if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt) { lt.y = 2.3; lt.x = DMY.at[0] + 1.9; lt.size = 25; } } const q = this.texts[this.texts.length - 1]; if (q) { q.y = 2.3; q.x = DMY.at[0] + 1.9; q.size = 25; } } } else o.call(this, e, d); if (!D) return;
     if (e === 'dmyHit') { const n = d.sup ? 16 : 5 + d.n * 2; this.burst(d.x, 1.7, d.z + .2, n, () => { const a = R() * 6.28, v = (d.sup ? 5 : 2.6) * (.5 + R() * .8); return { vx: Math.cos(a) * v, vy: 2 + R() * (d.sup ? 6 : 3.5), vz: Math.sin(a) * v * .7 + .8, k: 12, s: .09 + R() * .13, c: ST[Math.floor(R() * 3)], life: .7 + R() * .4, g: 9, rot: R() * 6, sp: 12 }; }); if (d.sup && (d.rg || d.k === 'heavy')) this.part({ x: d.x, y: 1.5, z: d.z + .9, k: 14, s: 1.7, grow: 7, life: .16, c: [1, .85, .4], add: .3, rot: R() * 6 }); }
     if (e === 'dmySlam') { this.cam.shake = Math.max(this.cam.shake, d.hit ? .3 : .1); this.burst(d.x, .2, d.z, 10, () => { const a = R() * 6.28; return { vx: Math.cos(a) * 4, vy: 1.5 + R() * 2, vz: Math.sin(a) * 3.4, k: 10, s: .4 + R() * .4, c: [.98, .98, 1], a: .8, life: .5, grow: 1 }; }); this.text(d.x, 2, d.z, d.hit ? '真的獸王會很痛！' : '閃過了！', d.hit ? '#ff9a8a' : '#9ff0c0', 24, 1.1); }
   });
@@ -10683,7 +10716,7 @@ if (typeof View !== 'undefined') {
   const HIDE = ['workers', 'fighters', 'recruits', 'cust', 'trees', 'gone', 'fell', 'logs', 'items', 'flyers', 'shots', 'bonesD'];
   wrap('render', function (o, ...a) { const S = this.sim; if (!S.wld || !S.wld.on) return o.apply(this, a); const gl = this.goal; if (gl && Math.hypot(gl.x - S.p.x, gl.z - S.p.z) < 4) this.goal = null; const sv = HIDE.map(k => S[k]), hz = S.hazards, sc = S.sc; for (const k of HIDE) S[k] = []; S.hazards = []; S.sc = sc.map(q => ({ ...q, cust: [] })); const pl = S.padList; S.padList = () => []; try { return o.apply(this, a); } finally { HIDE.forEach((k, i) => { S[k] = sv[i]; }); S.hazards = hz; S.sc = sc; delete S.padList; this.goal = gl; void pl; } });
   wrap('on', function (o, e, d) {
-    const S = this.sim, p = S.p, W = S.wld; if (WILD.swing) { /* 打小怪：畫面少晃一點，數字只跳第一隻 */ const k = this.knock, n = this.texts.length, sh = this.cam.shake; o.call(this, e, d); this.knock = k; this.cam.shake = Math.max(sh, Math.min(this.cam.shake, .16)); if (e === 'hit' && this.texts.length > n) { const q = this.texts[this.texts.length - 1]; q.y = 1.6; q.size *= .8; } } else o.call(this, e, d);
+    const S = this.sim, p = S.p, W = S.wld; if (WILD.swing) { /* 打小怪：畫面少晃一點，數字只跳第一隻 */ const k = this.knock, n = this.texts.length, ln = this.legacyTexts ? this.legacyTexts.length : 0, sh = this.cam.shake; o.call(this, e, d); if (e === 'hit' && this.legacyTexts && this.legacyTexts.length > ln) { const q = this.legacyTexts[this.legacyTexts.length - 1]; q.y = 1.6; q.size *= .8; } this.knock = k; this.cam.shake = Math.max(sh, Math.min(this.cam.shake, .16)); if (e === 'hit' && this.texts.length > n) { const q = this.texts[this.texts.length - 1]; q.y = 1.6; q.size *= .8; } } else o.call(this, e, d);
     const puff = (x, y, z, n, v, c, s = .5) => this.burst(x, y, z, n, () => { const a = R() * 6.28; return { vx: Math.cos(a) * v * (.5 + R()), vy: .6 + R() * 1.8, vz: Math.sin(a) * v * (.5 + R()), k: 10, s: s * (.7 + R() * .7), c, a: .85, life: .4 + R() * .25, grow: 1.3 }; }), star = (x, y, z, n, v, c) => this.burst(x, y, z, n, i => { const a = i / n * 6.28 + R(); return { vx: Math.cos(a) * v, vy: 2.5 + R() * 3.5, vz: Math.sin(a) * v, g: 10, k: 14, s: .16 + R() * .14, c: c[i % c.length], life: .55 + R() * .3, rot: R() * 6, sp: 9, add: .3 }; });
     switch (e) {
       case 'wildOpen': { this.pops.wild = this.t; const q = WILD.place(); this.look = { x: q[0], z: q[1] - 1, t: 2 }; star(q[0], 1, q[1], 26, 5, BEAN); break; }
@@ -13592,7 +13625,7 @@ if (typeof View !== 'undefined') {
     const [e, d] = a, S = this.sim, p = S.p; if (!IMP.on) return o.apply(this, a);
     if (e === 'slash' && !d.tree || e === 'bang' && d.me && !(p.aim === 'tree')) { this.imQ = { k: d.k || 'gun', sup: d.sup, rage: d.rage, c: colOf(S, d.k || 'gun') }; this.imMute = 1; o.apply(this, a); this.imMute = 0; this.stop = 0; this.knock = Math.min(this.knock, .3); return; }
     if (e === 'hit' && d.kind === 0) {
-      const q = this.imQ || { k: S.wep().id, sup: false, rage: p.rage > 0, c: colOf(S, S.wep().id) }, h = IMP.at(this, d, q), l = d.imL || IMP.level(d, q.sup, h.ice), n = this.texts[this.texts.length - 1]; this.imMute = 1; o.apply(this, a); this.imMute = 0; const t = this.texts[this.texts.length - 1]; if (t && t !== n) { t.size *= IMP.LV[l].num; if (l > 2) { t.life = .95; t.col = l > 3 ? '#ffe45c' : t.col; } if (h.ice) t.col = '#c9f1ff'; }
+      const q = this.imQ || { k: S.wep().id, sup: false, rage: p.rage > 0, c: colOf(S, S.wep().id) }, h = IMP.at(this, d, q), l = d.imL || IMP.level(d, q.sup, h.ice), n = this.texts[this.texts.length - 1], legacySerial = this.legacyTextSerial; this.imMute = 1; o.apply(this, a); this.imMute = 0; if (this.legacyTexts && this.legacyTextSerial !== legacySerial) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt) { lt.size *= IMP.LV[l].num; if (l > 2) lt.life = .95; } } const t = this.texts[this.texts.length - 1]; if (t && t !== n) { t.size *= IMP.LV[l].num; if (l > 2) { t.life = .95; t.col = l > 3 ? '#ffe45c' : t.col; } if (h.ice) t.col = '#c9f1ff'; }
       this.impact(l, h); if (q.rage) this.imN = (this.imN || 0) + 1; if (h.ice && !h.dm) { const b = S.b, k = Math.floor(b.sh / b.shM * 3); if (this.imIce !== undefined && k < this.imIce) { this.hoopAt(h.x, h.y + .8, h.z + .6, 2.6, [.75, .95, 1], .3); this.meat({ ...h, y: h.y + 1 }, 8, 6, 1); this.cam.shake = Math.max(this.cam.shake, .16); } this.imIce = k; } return;
     }
     if (e === 'armorBreak') { this.imMute = 1; o.apply(this, a); this.imMute = 0; const dm = typeof DMY !== 'undefined' && DMY.busy, B = MAP.beast, b = d, h = { x: B[0], y: 2.4 * (dm ? .7 : b.size), z: B[1] + (dm ? .8 : 3 * b.size), a: 0, k: 'hammer', c: [.6, .9, 1], dm, ice: true }; this.stop = 0; this.impact(4, h); this.imIce = undefined; if (!dm) { for (let i = 0; i < 12; i++) { const u = i / 12 * 6.283, s = b.size; this.deb('plate', { x: B[0] + Math.sin(u) * 2.6 * s, y: 1.4 + (i % 3) * 1.2 * s, z: B[1] + Math.cos(u) * 2.9 * s, vx: Math.sin(u) * (5 + R() * 4), vy: 4 + R() * 5, vz: Math.cos(u) * 4 + 3 + R() * 3, s: .9 + R() * .7, life: 1.3 + R() * .4, b: .3, g: 15, gl: .15 }); } this.imFk = 'swirl'; this.imFx = this.t + 2.4; this.imDz = this.t + 2.4; } return; }
@@ -14543,7 +14576,7 @@ const RM = {
   lim(L, n) { while (L.length > n) L.shift(); },
   /* 頭上只有一個數字，一直往上加；打一群的時候改成數幾隻 */
   tally(v, d, x, y, z, S) {
-    const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
+    const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); if (v.legacyTexts) v.legacyTexts = v.legacyTexts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
   },
 };
 globalThis.RM = RM;
@@ -14785,16 +14818,46 @@ if (typeof View !== 'undefined') {
   /* 數字合成一個。小快打不跑原本那一大串特效，只加數字 */
   wrap(V, 'on', function (o, e, d) {
     /* 大招名字縮小，放到主角腳下，不蓋住畫面；特效那圈橘色也不要（橘紅只留給警告） */
-    if (e === 'rage' && d && d.w && RM.ids[d.w.id]) { const n = this.texts.length, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (q && this.texts.length >= n && q.s === d.name + '！') { q.size = 30; q.y = .3; q.z = this.sim.p.z + 3.5; q.col = '#ffe27a'; q.vx = 0; } this.ringT = null; this.parts = this.parts.slice(0, -22); return r; }
-    if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
+    if (e === 'rage' && d && d.w && RM.ids[d.w.id]) { const n = this.texts.length, ln = this.legacyTexts ? this.legacyTexts.length : 0, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt && this.legacyTexts.length >= ln && lt.s === d.name + '！') { lt.size = 30; lt.y = .3; lt.z = this.sim.p.z + 3.5; lt.vx = 0; } } if (q && this.texts.length >= n && q.s === d.name + '！') { q.size = 30; q.y = .3; q.z = this.sim.p.z + 3.5; q.col = '#ffe27a'; q.vx = 0; } this.ringT = null; this.parts = this.parts.slice(0, -22); return r; }
+    if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], l0 = this.legacyTexts ? this.legacyTexts[this.legacyTexts.length - 1] : null, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1], p = this.sim.p; if (lt && lt !== l0) { lt.x = p.x; lt.z = p.z + 3.5; lt.y = .3; lt.size = Math.min(30, lt.size); lt.vx = 0; } if (this.legacyTexts.filter(q => q.y === .3 && q.t < .3).length > 1) this.legacyTexts = this.legacyTexts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); } if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
     if (e !== 'hit' || !RM.busy || !d || d.kind !== 0) return o.call(this, e, d); const S = this.sim, p = S.p, wild = typeof WILD !== 'undefined' && WILD.swing, B = MAP.beast, dm = typeof DMY !== 'undefined' && DMY.busy, s = S.b.size;
-    if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(); o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); }
+    if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(), LL = this.legacyTexts ? this.legacyTexts.slice() : null; o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); if (LL && this.legacyTexts && (this.legacyTexts.length !== LL.length || this.legacyTexts[LL.length - 1] !== LL[LL.length - 1])) this.legacyTexts = LL; }
     if (wild) { /* 野區右上角已經有「連收」在數了，這裡不再疊一個 */ } else if (dm) RM.tally(this, d.d, B[0] + .2, 3.7, B[1], S); else RM.tally(this, d.d, B[0] + 1.3, 4.1 * Math.max(.8, s), B[1] + 2.4 * s, S);
   });
   wrap(V, 'update', function (o, dt, ...a) {
     const r = o.call(this, dt, ...a), q = this.rmT, S = this.sim; if (!q) return r; const age = this.t - q.at, wild = !!(S.wld && S.wld.on), dead = age > .55; q.pop = Math.max(0, (q.pop || 0) - dt * 9);
+    if (typeof WFX !== 'undefined') {
+      const legacy = this.legacyTexts || (this.legacyTexts = []);
+      q.legacyPresent = true;
+      if (!q.legacyA || !legacy.includes(q.legacyA)) {
+        if (dead) q.legacyDone = true;
+        else if (q.legacyA && age > .3) q.legacyDone = true;
+        else legacy.push(q.legacyA = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 });
+      } else q.legacyDone = false;
+      if (legacy.includes(q.legacyA) && !q.legacyDone) {
+        const T = q.legacyA, k = Math.min(1, q.n / 40);
+        if (dead) { T.t = .35; T.life = .8; }
+        else {
+          T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y;
+          T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp((q.sv || 0) * .13, -.12, .7));
+          q.legacyRefresh = (q.st || 0) - dt <= 0;
+        }
+      }
+    }
     if (!q.a || !this.texts.includes(q.a)) { if (dead) { this.rmT = null; return r; } if (q.a && age > .3) return r; this.texts.push(q.a = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 }); }
     const T = q.a, k = Math.min(1, q.n / 40); if (dead) { T.t = .35; T.life = .8; this.rmT = null; return r; } /* 停在原地一直加；停手就淡出 */ T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y; T.col = q.col; { /* 被打到就彈一下，再慢慢停住；重的那一下彈得大 */ const h = Math.min(dt, .05) / 3; for (let i = 0; i < 3; i++) { q.sv += (-q.sz * 420 - q.sv * 19) * h; q.sz += q.sv * h; } } T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7)); if ((q.st = (q.st || 0) - dt) <= 0) { q.st = .06; const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0; T.s = wild && kl > 1 ? kl + ' 隻！' : fmt(q.sum); if (wild && kl > 1) { T.size += Math.min(14, kl); T.col = kl > 9 ? '#ffe45c' : '#fff'; } } return r;
+  });
+  wrap(V, 'update', function (o, dt, ...a) {
+    const r = o.call(this, dt, ...a);
+    if (typeof WFX !== 'undefined') {
+      for (const t of this.texts) {
+        if (!t.rm) continue;
+        const legacy = this.legacyTexts || (this.legacyTexts = []);
+        if (!t.legacyCopy) { t.legacyCopy = { ...t }; legacy.push(t.legacyCopy); }
+        else if (legacy.includes(t.legacyCopy)) Object.assign(t.legacyCopy, { x: t.x, y: t.y, z: t.z, size: t.size, t: t.t, life: t.life, vx: t.vx });
+      }
+    }
+    return r;
   });
 }
 if (typeof Sound !== 'undefined') { const o = Sound.prototype.play; Sound.prototype.play = function (e, d) { if (e === 'hit' && RM.busy && d && d.kind === 0 && !(typeof window !== 'undefined' && window.__game && window.__game.sim.p.pay)) return; return o.call(this, e, d); }; }

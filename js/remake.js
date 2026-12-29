@@ -57,7 +57,7 @@ const RM = {
   lim(L, n) { while (L.length > n) L.shift(); },
   /* 頭上只有一個數字，一直往上加；打一群的時候改成數幾隻 */
   tally(v, d, x, y, z, S) {
-    const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
+    const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); if (v.legacyTexts) v.legacyTexts = v.legacyTexts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
   },
 };
 globalThis.RM = RM;
@@ -299,16 +299,46 @@ if (typeof View !== 'undefined') {
   /* 數字合成一個。小快打不跑原本那一大串特效，只加數字 */
   wrap(V, 'on', function (o, e, d) {
     /* 大招名字縮小，放到主角腳下，不蓋住畫面；特效那圈橘色也不要（橘紅只留給警告） */
-    if (e === 'rage' && d && d.w && RM.ids[d.w.id]) { const n = this.texts.length, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (q && this.texts.length >= n && q.s === d.name + '！') { q.size = 30; q.y = .3; q.z = this.sim.p.z + 3.5; q.col = '#ffe27a'; q.vx = 0; } this.ringT = null; this.parts = this.parts.slice(0, -22); return r; }
-    if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
+    if (e === 'rage' && d && d.w && RM.ids[d.w.id]) { const n = this.texts.length, ln = this.legacyTexts ? this.legacyTexts.length : 0, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1]; if (lt && this.legacyTexts.length >= ln && lt.s === d.name + '！') { lt.size = 30; lt.y = .3; lt.z = this.sim.p.z + 3.5; lt.vx = 0; } } if (q && this.texts.length >= n && q.s === d.name + '！') { q.size = 30; q.y = .3; q.z = this.sim.p.z + 3.5; q.col = '#ffe27a'; q.vx = 0; } this.ringT = null; this.parts = this.parts.slice(0, -22); return r; }
+    if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], l0 = this.legacyTexts ? this.legacyTexts[this.legacyTexts.length - 1] : null, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1], p = this.sim.p; if (lt && lt !== l0) { lt.x = p.x; lt.z = p.z + 3.5; lt.y = .3; lt.size = Math.min(30, lt.size); lt.vx = 0; } if (this.legacyTexts.filter(q => q.y === .3 && q.t < .3).length > 1) this.legacyTexts = this.legacyTexts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); } if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
     if (e !== 'hit' || !RM.busy || !d || d.kind !== 0) return o.call(this, e, d); const S = this.sim, p = S.p, wild = typeof WILD !== 'undefined' && WILD.swing, B = MAP.beast, dm = typeof DMY !== 'undefined' && DMY.busy, s = S.b.size;
-    if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(); o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); }
+    if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(), LL = this.legacyTexts ? this.legacyTexts.slice() : null; o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); if (LL && this.legacyTexts && (this.legacyTexts.length !== LL.length || this.legacyTexts[LL.length - 1] !== LL[LL.length - 1])) this.legacyTexts = LL; }
     if (wild) { /* 野區右上角已經有「連收」在數了，這裡不再疊一個 */ } else if (dm) RM.tally(this, d.d, B[0] + .2, 3.7, B[1], S); else RM.tally(this, d.d, B[0] + 1.3, 4.1 * Math.max(.8, s), B[1] + 2.4 * s, S);
   });
   wrap(V, 'update', function (o, dt, ...a) {
     const r = o.call(this, dt, ...a), q = this.rmT, S = this.sim; if (!q) return r; const age = this.t - q.at, wild = !!(S.wld && S.wld.on), dead = age > .55; q.pop = Math.max(0, (q.pop || 0) - dt * 9);
+    if (typeof WFX !== 'undefined') {
+      const legacy = this.legacyTexts || (this.legacyTexts = []);
+      q.legacyPresent = true;
+      if (!q.legacyA || !legacy.includes(q.legacyA)) {
+        if (dead) q.legacyDone = true;
+        else if (q.legacyA && age > .3) q.legacyDone = true;
+        else legacy.push(q.legacyA = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 });
+      } else q.legacyDone = false;
+      if (legacy.includes(q.legacyA) && !q.legacyDone) {
+        const T = q.legacyA, k = Math.min(1, q.n / 40);
+        if (dead) { T.t = .35; T.life = .8; }
+        else {
+          T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y;
+          T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp((q.sv || 0) * .13, -.12, .7));
+          q.legacyRefresh = (q.st || 0) - dt <= 0;
+        }
+      }
+    }
     if (!q.a || !this.texts.includes(q.a)) { if (dead) { this.rmT = null; return r; } if (q.a && age > .3) return r; this.texts.push(q.a = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 }); }
     const T = q.a, k = Math.min(1, q.n / 40); if (dead) { T.t = .35; T.life = .8; this.rmT = null; return r; } /* 停在原地一直加；停手就淡出 */ T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y; T.col = q.col; { /* 被打到就彈一下，再慢慢停住；重的那一下彈得大 */ const h = Math.min(dt, .05) / 3; for (let i = 0; i < 3; i++) { q.sv += (-q.sz * 420 - q.sv * 19) * h; q.sz += q.sv * h; } } T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7)); if ((q.st = (q.st || 0) - dt) <= 0) { q.st = .06; const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0; T.s = wild && kl > 1 ? kl + ' 隻！' : fmt(q.sum); if (wild && kl > 1) { T.size += Math.min(14, kl); T.col = kl > 9 ? '#ffe45c' : '#fff'; } } return r;
+  });
+  wrap(V, 'update', function (o, dt, ...a) {
+    const r = o.call(this, dt, ...a);
+    if (typeof WFX !== 'undefined') {
+      for (const t of this.texts) {
+        if (!t.rm) continue;
+        const legacy = this.legacyTexts || (this.legacyTexts = []);
+        if (!t.legacyCopy) { t.legacyCopy = { ...t }; legacy.push(t.legacyCopy); }
+        else if (legacy.includes(t.legacyCopy)) Object.assign(t.legacyCopy, { x: t.x, y: t.y, z: t.z, size: t.size, t: t.t, life: t.life, vx: t.vx });
+      }
+    }
+    return r;
   });
 }
 if (typeof Sound !== 'undefined') { const o = Sound.prototype.play; Sound.prototype.play = function (e, d) { if (e === 'hit' && RM.busy && d && d.kind === 0 && !(typeof window !== 'undefined' && window.__game && window.__game.sim.p.pay)) return; return o.call(this, e, d); }; }
