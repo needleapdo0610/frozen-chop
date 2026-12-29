@@ -80,6 +80,7 @@ test('WFX respects reduced-motion / calm and FX settings toggles (fxTrail, fxPar
   };
   WFX.onHit(fakeView, 'hammer', { x: 0, z: -2, sup: true });
   assert.equal(fakeView.stop, 0, 'hitstop gated off in calm mode');
+  assert.equal(fakeView.vStop || 0, 0, 'visual hitstop gated off in calm mode');
   assert.equal(fakeView.cam.shake, 0, 'shake gated off in calm mode');
   assert.equal(fakeView.fxArcs.length, 0, 'trail gated off when fxTrail=false');
   assert.equal(fakeView.parts.length, 0, 'particles gated off when fxParts=false');

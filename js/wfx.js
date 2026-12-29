@@ -102,8 +102,8 @@ const WFX = (() => {
     view.shDir = [dxa / dla, dza / dla];
     if (typeof ART !== 'undefined') {
       view.cam.shake = ART.shake(view.cam.shake, p.shake * (isSup ? 1.35 : 1.0), { combo });
-      const hs = ART.hitStop(view.stop, p.stop, { combo, sup: isSup, now: view.t, last: view.lastStop });
-      if (hs > view.stop) { view.stop = hs; view.lastStop = view.t; }
+      const hs = ART.hitStop(view.vStop || 0, p.stop, { combo, sup: isSup, now: view.t, last: view.lastStop });
+      if (hs > (view.vStop || 0)) { view.vStop = hs; view.lastStop = view.t; view.vStopPose = null; }
     }
 
     /* 3. Per-weapon additive trail / slash shape (gated by fxTrail) */
@@ -121,30 +121,30 @@ const WFX = (() => {
       const caps = ART.caps();
       const cnt = Math.min(p.pCnt + (isCombo ? 2 : 0), Math.max(0, caps.parts - (view.parts ? view.parts.length : 0)));
       for (let i = 0; i < cnt; i++) {
-        const ba = (i / Math.max(1, cnt)) * 6.283 + (Math.random() - 0.5) * 0.5;
-        const sp0 = 2.6 + Math.random() * 4.4;
+        const ba = (i / Math.max(1, cnt)) * 6.283 + (ART.fxRandom() - 0.5) * 0.5;
+        const sp0 = 2.6 + ART.fxRandom() * 4.4;
         view.part({
-          x: hx + (Math.random() - 0.5) * 0.55,
-          y: 1.15 + Math.random() * 0.65,
-          z: hz + (Math.random() - 0.5) * 0.5,
+          x: hx + (ART.fxRandom() - 0.5) * 0.55,
+          y: 1.15 + ART.fxRandom() * 0.65,
+          z: hz + (ART.fxRandom() - 0.5) * 0.5,
           vx: Math.cos(ba) * sp0,
-          vy: 2.5 + Math.random() * 3.6,
+          vy: 2.5 + ART.fxRandom() * 3.6,
           vz: Math.sin(ba) * sp0,
           g: p.shape === 'ring' || p.shape === 'plume' ? 9 : 11,
-          k: p.pKind, s: 0.28 + Math.random() * 0.28, grow: 1.2,
+          k: p.pKind, s: 0.28 + ART.fxRandom() * 0.28, grow: 1.2,
           c: i % 2 === 0 ? p.pCol : [1, 1, 1], a: 0.92,
-          life: 0.34 + Math.random() * 0.22, rot: Math.random() * 6.28, sp: 6, add: p.pKind === 14 ? 0.7 : 0.25,
+          life: 0.34 + ART.fxRandom() * 0.22, rot: ART.fxRandom() * 6.28, sp: 6, add: p.pKind === 14 ? 0.7 : 0.25,
         });
       }
       if (view.fxMeats) {
         const mCap = Math.min(28, caps.meat >> 2);
         const mCnt = isSup ? 4 : 2;
         for (let i = 0; i < mCnt; i++) {
-          const ba = Math.random() * 6.283, sp0 = 2.8 + Math.random() * 4.2;
+          const ba = ART.fxRandom() * 6.283, sp0 = 2.8 + ART.fxRandom() * 4.2;
           ART.capPush(view.fxMeats, {
-            x: hx, y: 1.45 + Math.random() * 0.4, z: hz,
-            vx: Math.cos(ba) * sp0, vy: 4.5 + Math.random() * 3.5, vz: Math.sin(ba) * sp0,
-            rx: Math.random() * 6, ry: Math.random() * 6, s: 0.65 + Math.random() * 0.4,
+            x: hx, y: 1.45 + ART.fxRandom() * 0.4, z: hz,
+            vx: Math.cos(ba) * sp0, vy: 4.5 + ART.fxRandom() * 3.5, vz: Math.sin(ba) * sp0,
+            rx: ART.fxRandom() * 6, ry: ART.fxRandom() * 6, s: 0.65 + ART.fxRandom() * 0.4,
             t: 0, life: 0.85, land: -1,
           }, mCap);
         }
