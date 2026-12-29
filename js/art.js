@@ -62,4 +62,49 @@ const ART = {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   },
+
+  isMobile() {
+    if (typeof PERF !== 'undefined' && PERF && PERF.small) return true;
+    try {
+      if (typeof innerWidth === 'number' && innerWidth <= 820 && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) return true;
+    } catch (e) { /* headless */ }
+    return false;
+  },
+  /* 吃效能項目預設值：手機預設全關；桌機依實測預設刀光/粒子開、Bloom 關（玩家可隨時開啟） */
+  fxDefaults(mob) {
+    const m = mob !== undefined ? !!mob : this.isMobile();
+    return m
+      ? { fxTrail: false, fxParts: false, fxBloom: false }
+      : { fxTrail: true, fxParts: true, fxBloom: true };
+  },
+  /* 舊存檔 chop-till-frozen-1 向後相容：缺欄位才補預設，保留原本所有設定 */
+  resolveFx(set, mob) {
+    const d = this.fxDefaults(mob), s = set ? { ...set } : {};
+    if (s.fxTrail === undefined) s.fxTrail = d.fxTrail;
+    if (s.fxParts === undefined) s.fxParts = d.fxParts;
+    if (s.fxBloom === undefined) s.fxBloom = d.fxBloom;
+    return s;
+  },
+  /* 粒子與滿畫面肉塊硬上限 */
+  caps(mob) {
+    const m = mob !== undefined ? !!mob : this.isMobile();
+    return m ? { parts: 64, meat: 80 } : { parts: 120, meat: 160 };
+  },
+  capPush(arr, item, max) {
+    if (max <= 0) return;
+    while (arr.length >= max) arr.shift();
+    arr.push(item);
+  },
+  /* 獸王 / 巨獸受擊與攻擊表情狀態（等效 blend shape / 骨骼參數） */
+  expr(pu, ak, mad, dead) {
+    if (dead) return { eyeScale: 0.85, browTilt: -0.35, browY: -0.04, mouth: 0.35 };
+    if (pu > 0.12) {
+      const k = Math.min(1, pu);
+      return { eyeScale: 1 + 0.36 * k, browTilt: 0.45 * k, browY: 0.16 * k, mouth: 0.85 * k };
+    }
+    if (ak > 0 || mad) {
+      return { eyeScale: 1.08, browTilt: 0.55, browY: -0.06, mouth: ak > 0.4 ? 0.65 : 0.25 };
+    }
+    return { eyeScale: 1, browTilt: 0, browY: 0, mouth: 0 };
+  },
 };

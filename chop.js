@@ -190,7 +190,7 @@ class Gfx {
     this.VP = new Float32Array(16); this.LP = new Float32Array(16); this.eye = [0, 0, 0]; this.R = [1, 0, 0]; this.U = [0, 1, 0];
     this.env = { L: [-.45, .82, .36], sun: [.6, .55, .45], amb: [.4, .42, .6], sky: [.6, .62, .75], fog: [.8, .85, 1], fogP: [-24, .07, 15, .12] };
     this.pl = new Float32Array(20); this.pc = new Float32Array(15); this.stats = { calls: 0, inst: 0 };
-    this.hook = null; this.fxOn = true;
+    this.hook = null; this.fxOn = true; this.bloomOn = false;
     /* 要暫時改畫法（巨獸皇冠、打擊震動、武器縮放……）就串在 hook 上，不再每幀換掉、刪掉 draw：draw 一直留在原型上，營地起伏、會動的造型這些包在原型上的也照樣接得到 */
     Object.defineProperty(this, 'draw', { value: Gfx.pass, writable: true, configurable: true });
   }
@@ -274,8 +274,9 @@ class Gfx {
       }
     };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, this.LP); pass(true);
-    const e = this.env; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const e = this.env; gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomBegin(w, h)); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const u = this.pM.u; gl.useProgram(this.pM.p); gl.uniformMatrix4fv(u.uVP, false, this.VP); gl.uniformMatrix4fv(u.uLP, false, this.LP); gl.uniform3fv(u.uL, this.Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); gl.uniform4fv(u.uPL, this.pl); gl.uniform3fv(u.uPC, this.pc); gl.uniform1f(u.uTx, 2.0 / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); if (u.uFx) gl.uniform1f(u.uFx, this.fxOn ? 1.0 : 0.0);
+
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st); gl.uniform1i(u.uSh, 0); pass(false);
     if (this.decN) {
       const d = this.pD; gl.useProgram(d.p); this.attrs(5); gl.uniformMatrix4fv(d.u.uVP, false, this.VP); gl.uniform3fv(d.u.uR, this.R); gl.uniform3fv(d.u.uU, this.U); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(d.u.uTex, 0);
@@ -284,8 +285,69 @@ class Gfx {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferData(gl.ARRAY_BUFFER, this.decA.subarray(0, this.decN * 16), gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 64, i * 16); ext.vertexAttribDivisorANGLE(1 + i, 1); }
       ext.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP, 0, 4, this.decN); this.stats.calls++;
     }
+    this.bloomEnd(w, h);
     for (const m of this.meshes) m.n = 0; this.decN = 0;
   }
+  /* PR B: Quarter-resolution separable Gaussian Bloom FBO (bypassed completely when bloomOn is false) */
+  bloomInit(w, h) {
+    const gl = this.gl;
+    if (!this.pBExt) {
+      const vs = 'attribute vec2 aQ; varying vec2 vUV; void main(){ vUV=aQ*.5+.5; gl_Position=vec4(aQ,0.,1.); }';
+      const fsExt = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS; void main(){ vec3 c=texture2D(uS,vUV).rgb; float l=dot(c,vec3(.299,.587,.114)); float b=max(0.,l-.76)*2.4; gl_FragColor=vec4(c*b,1.); }';
+      const fsBlur = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS; uniform vec2 uD; void main(){ vec3 c=texture2D(uS,vUV).rgb*.26; c+=(texture2D(uS,vUV+uD).rgb+texture2D(uS,vUV-uD).rgb)*.22; c+=(texture2D(uS,vUV+uD*2.).rgb+texture2D(uS,vUV-uD*2.).rgb)*.15; gl_FragColor=vec4(c,1.); }';
+      const fsComp = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS,uB; void main(){ vec3 s=texture2D(uS,vUV).rgb; vec3 b=texture2D(uB,vUV).rgb; gl_FragColor=vec4(min(vec3(1.),s+b*.52),1.); }';
+      this.pBExt = this.prog(vs, fsExt, ['aQ']);
+      this.pBBlur = this.prog(vs, fsBlur, ['aQ']);
+      this.pBComp = this.prog(vs, fsComp, ['aQ']);
+    }
+    const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2);
+    if (this._bw === w && this._bh === h && this._sfbo) return;
+    const mk = (W, H, depth) => {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      let r = null;
+      if (depth) { r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); }
+      return { f, t, r, w: W, h: H };
+    };
+    for (const q of [this._sfbo, this._bfboA, this._bfboB]) if (q) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); if (q.r) gl.deleteRenderbuffer(q.r); }
+    this._sfbo = mk(w, h, true); this._bfboA = mk(bw, bh, false); this._bfboB = mk(bw, bh, false);
+    this._bw = w; this._bh = h;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  bloomBegin(w, h) {
+    if (!this.bloomOn) return null;
+    this.bloomInit(w, h);
+    return this._sfbo ? this._sfbo.f : null;
+  }
+  bloomEnd(w, h) {
+    if (!this.bloomOn || !this._sfbo) return;
+    const gl = this.gl, ext = this.inst, A = this._bfboA, B = this._bfboB;
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    this.attrs(1); gl.bindBuffer(gl.ARRAY_BUFFER, this.qb); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); ext.vertexAttribDivisorANGLE(0, 0);
+    // 1. Bright extract -> A (quarter-res)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, A.w, A.h);
+    gl.useProgram(this.pBExt.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._sfbo.t); gl.uniform1i(this.pBExt.u.uS, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // 2. Horizontal blur A -> B
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.viewport(0, 0, B.w, B.h);
+    gl.useProgram(this.pBBlur.p); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(this.pBBlur.u.uS, 0); gl.uniform2f(this.pBBlur.u.uD, 1.4 / A.w, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // 3. Vertical blur B -> A
+    gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, A.w, A.h);
+    gl.bindTexture(gl.TEXTURE_2D, B.t); gl.uniform2f(this.pBBlur.u.uD, 0, 1.4 / B.h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // 4. Composite scene + bloom -> screen
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.useProgram(this.pBComp.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._sfbo.t); gl.uniform1i(this.pBComp.u.uS, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(this.pBComp.u.uB, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
 }
 
 ;
@@ -539,7 +601,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     const all = [A, B, C, D], L = this._l || (this._l = []); L.length = 0; for (let j = 0; j < 4; j++) { const l = all[j]; for (let i = 0; i < l.length; i++) L.push(l[i]); } this.sM.fit(L, 'k1'); put(this.sM, 1, all);
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     if (re) { st.sh = 1; this.sS.fit(Sh, 'k2'); put(this.sS, 2, [Sh]); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, P); drawAll(this, Sh, 'k2', 1); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomBegin ? this.bloomBegin(w, h) : null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st);
     const fxOn = this.fxOn !== false ? 1 : 0;
     const use = (cut, n) => { const p = prog(this, cut, n, fxOn), u = p.u; gl.useProgram(p.p); if (p.fr === this.fr) return u.uMat; p.fr = this.fr; gl.uniformMatrix4fv(u.uVP, false, V); gl.uniformMatrix4fv(u.uLP, false, P); gl.uniform3fv(u.uL, Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); if (n) { gl.uniform4fv(u.uPL, U.pl.subarray(0, n * 4)); gl.uniform3fv(u.uPC, U.pc.subarray(0, n * 3)); } gl.uniform1f(u.uTx, (fxOn ? 1.65 : 1.3) / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); gl.uniform1i(u.uSh, 0); return u.uMat; };
     const NL = nl === 0 ? 0 : nl < 3 ? 2 : 5; /* 人和東西先畫，地面最後：被擋住的地面就不用算了 */ if (A.length) { const um = use(1, 5); drawAll(this, A, 'k1', 0, um); } if (B.length) { const um = use(0, NL); drawAll(this, B, 'k1', 0, um); } if (C.length) { const um = use(0, 0); drawAll(this, C, 'k1', 0, um); }
@@ -553,7 +615,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferData(gl.ARRAY_BUFFER, this.decA.subarray(0, this.decN * 16), gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 64, i * 16); ext.vertexAttribDivisorANGLE(1 + i, 1); }
       ext.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP, 0, 4, this.decN); st.calls++;
     }
-    this.stats.calls = st.calls; for (const m of this.meshes) m.n = 0; this.decN = 0;
+    if (this.bloomEnd) this.bloomEnd(w, h); this.stats.calls = st.calls; for (const m of this.meshes) m.n = 0; this.decN = 0;
     /* 搬營地後舊的東西不在名單上了，接線也一起丟掉，記憶體才不會越積越多 */
     if (this.vx && this.fr % 240 === 0) { const on = new Set(this.meshes); for (const m of this.vs) if (!on.has(m)) { for (const k of ['Mv', 'Sv']) if (m[k]) { this.vx.deleteVertexArrayOES(m[k]); m[k] = null; } this.vs.delete(m); } }
   };
@@ -648,6 +710,51 @@ const ART = {
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  },
+
+  isMobile() {
+    if (typeof PERF !== 'undefined' && PERF && PERF.small) return true;
+    try {
+      if (typeof innerWidth === 'number' && innerWidth <= 820 && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) return true;
+    } catch (e) { /* headless */ }
+    return false;
+  },
+  /* 吃效能項目預設值：手機預設全關；桌機依實測預設刀光/粒子開、Bloom 關（玩家可隨時開啟） */
+  fxDefaults(mob) {
+    const m = mob !== undefined ? !!mob : this.isMobile();
+    return m
+      ? { fxTrail: false, fxParts: false, fxBloom: false }
+      : { fxTrail: true, fxParts: true, fxBloom: true };
+  },
+  /* 舊存檔 chop-till-frozen-1 向後相容：缺欄位才補預設，保留原本所有設定 */
+  resolveFx(set, mob) {
+    const d = this.fxDefaults(mob), s = set ? { ...set } : {};
+    if (s.fxTrail === undefined) s.fxTrail = d.fxTrail;
+    if (s.fxParts === undefined) s.fxParts = d.fxParts;
+    if (s.fxBloom === undefined) s.fxBloom = d.fxBloom;
+    return s;
+  },
+  /* 粒子與滿畫面肉塊硬上限 */
+  caps(mob) {
+    const m = mob !== undefined ? !!mob : this.isMobile();
+    return m ? { parts: 64, meat: 80 } : { parts: 120, meat: 160 };
+  },
+  capPush(arr, item, max) {
+    if (max <= 0) return;
+    while (arr.length >= max) arr.shift();
+    arr.push(item);
+  },
+  /* 獸王 / 巨獸受擊與攻擊表情狀態（等效 blend shape / 骨骼參數） */
+  expr(pu, ak, mad, dead) {
+    if (dead) return { eyeScale: 0.85, browTilt: -0.35, browY: -0.04, mouth: 0.35 };
+    if (pu > 0.12) {
+      const k = Math.min(1, pu);
+      return { eyeScale: 1 + 0.36 * k, browTilt: 0.45 * k, browY: 0.16 * k, mouth: 0.85 * k };
+    }
+    if (ak > 0 || mad) {
+      return { eyeScale: 1.08, browTilt: 0.55, browY: -0.06, mouth: ak > 0.4 ? 0.65 : 0.25 };
+    }
+    return { eyeScale: 1, browTilt: 0, browY: 0, mouth: 0 };
   },
 };
 
@@ -1195,7 +1302,7 @@ class Sim {
     /* ec：這份存檔是新經濟的。存檔時寫成當下的遊戲時間；時間對不上，代表拿去舊版玩過，要再換算一次 */
     const eco = s.ec === -1 || (s.ec !== undefined && s.ec === s.time); const r0 = this.raw0; this.raw0 = null; this.before = null; if (!eco) { this.before = JSON.parse(JSON.stringify(r0 || s)); s = JSON.parse(JSON.stringify(s)); if (s.ec > 0 && !s.em && ECO.back) try { const m = ECO.back(s); if (m) s.em = m; } catch (e) { console.error(e); } }
     if (s.hv !== 3) s = this.fromOld(s);
-    const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; if (!s.own) { this.s.own = {}; if (s.camp > 0 || s.kills >= 50) this.s.own = { gun: 1, axe: 1 }; } this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
+    const f = freshState(); this.s = { ...f, ...s, stock: { ...f.stock, ...s.stock }, set: typeof ART !== 'undefined' ? ART.resolveFx({ ...f.set, ...s.set }) : { ...f.set, ...s.set }, rate: { ...f.rate, ...s.rate }, res: { ...f.res, ...s.res } }; this.bh = null; if (!s.own) { this.s.own = {}; if (s.camp > 0 || s.kills >= 50) this.s.own = { gun: 1, axe: 1 }; } this.s.shop = f.shop.map((q, i) => ({ ...q, ...((s.shop || [])[i] || {}) })); this.sc = SHOPS.map(() => ({ cust: [], ct: 0, sv: 0, rf: 0 }));
     { /* 比較新的版本存的進度也讀得了：不認得的任務、獎勵、武器跳過，不要當掉 */ const q = this.s; q.qs = (Array.isArray(q.qs) ? q.qs : []).filter(v => v && QUESTS[v.k]); if (q.offer && !q.offer.every(v => BOONS.some(b => b.id === v))) q.offer = null; if (q.wep && !WEAPONS.some(w => w.id === q.wep)) q.wep = 'blade'; if (Array.isArray(q.wq)) q.wq = q.wq.filter(v => WEAPONS.some(w => w.id === v)); }
     Lay.load(this.s); this.colN = -1; this.time = 0; this.inAir = 0; this.bankPop = 0; this._c = null; this.pw = null; this.bowT = 0; this.items = []; this.logs = []; this.logAir = 0; this.inW = 0; this.flyers = []; this.hazards = []; this.fighters = []; this.workers = []; this.recruits = []; this.cust = []; this.shots = []; this.gone = []; this.fell = []; this.lost = 0; this.bonesD = []; this.pets = {}; this.supCd = {}; this.fs = { st: 0, t: 0, near: false }; this.fh = 3; this.wh = { a: 0, st: 0, t: 0, cd: 0 }; this.might = 0; this.rush = 0; this.rushT = 100; this.vipT = 60;
     this.p = { x: MAP.home[0], z: MAP.home[1], vx: 0, vz: 0, rot: 0, swing: 0, swT: 0, stack: [], logs: [], hand: null, stun: 0, act: 0, payT: 0, walk: 0, full: 0, bump: 0, hurt: 0, combo: 0, comT: 0, hits: 0, shell: 0, heat: 0, rage: 0, hp: 3, rg: 0 };
@@ -2187,6 +2294,11 @@ function buildModels(G) {
     M.street = function (m) { const mesh = st0.call(this, m); if (mesh) { mesh.ground = true; mesh.mat = new Float32Array([0, 8, 1, 0]); } return mesh; };
   }
   for (const k of ['peng', 'yakF', 'yakHF', 'boarF', 'boarHF', 'mamF', 'mamHF', 'rhinoF', 'rhinoHF', 'deerF', 'deerHF']) setMat(k, [0.14, 22, 0, 1.32]);
+  
+  /* PR B: procedural facial expression sub-meshes (eyebrow, wide shocked eye, open mouth) */
+  mk('expBrow', g => g.box(.58, .17, .24, dark, .06, 1), { cast: false });
+  mk('expEye', g => { g.ball(.28, .31, .22, W, 10); g.at(0, 0, .16, q => q.ball(.11, .12, .10, dark, 8)); g.at(.06, .08, .21, q => q.ball(.04, .04, .04, W, 6)); }, { cast: false });
+  mk('expMouth', g => { g.ball(.36, .28, .20, dark, 10); g.at(0, -.09, .09, q => q.ball(.20, .10, .10, C(0xe85a6a), 8)); }, { cast: false });
   return M;
 }
 const lerpN = (a, b, t) => a + (b - a) * t;
@@ -2205,7 +2317,7 @@ const WHS = { blade: 1.95, twin: 1.75, axe: 1.75, hammer: 1.7, spear: 1.5, gun: 
 const VILD = a => (a || .46) < .7 ? 1.15 : 1;
 class View {
   constructor(gfx, sim, mkCanvas) {
-    this.g = gfx; this.sim = sim; this.M = buildModels(gfx); this.x = new Xf(); this.t = 0; this.bSqT = 9; this.bSqA = 0; this.lastStop = -9; this.shDir = [0, 0]; this.parts = []; this.trac = []; this.wv = []; this.cut = []; this.crk = []; this.sl = []; this.sd = 1; this.wepT = -9; this.kick = { x: 0, z: 0 }; this.stop = 0; this.knock = 0; this.mz = null; this.ringT = null; this.texts = []; this.cam = { x: 0, z: 0, d: 1, shake: 0 }; this.bend = { x: 0, z: 0, vx: 0, vz: 0 };
+    this.g = gfx; this.sim = sim; this.M = buildModels(gfx); this.x = new Xf(); this.t = 0; this.bSqT = 9; this.bSqA = 0; this.lastStop = -9; this.shDir = [0, 0]; this.fxArcs = []; this.fxMeats = []; this.parts = []; this.trac = []; this.wv = []; this.cut = []; this.crk = []; this.sl = []; this.sd = 1; this.wepT = -9; this.kick = { x: 0, z: 0 }; this.stop = 0; this.knock = 0; this.mz = null; this.ringT = null; this.texts = []; this.cam = { x: 0, z: 0, d: 1, shake: 0 }; this.bend = { x: 0, z: 0, vx: 0, vz: 0 };
     this.env = null; this.hz = []; this.boneT = -9; this.slow = 0; this.zoom = 1; this.pops = {}; this.gongA = 0; this.gongV = 0; this.look = null;
     this.mk = mkCanvas; this.cv = mkCanvas(1024, 1024); this.cx = this.cv.getContext('2d'); this.cells = {}; this.texT = 0; this.paintAtlas(true); this.tex = gfx.texture(this.cv);
     const rn = seeded(77); this.pines = []; for (let i = 0; i < 900 && this.pines.length < 80; i++) { const x = -33 + rn() * 67, z = -34 + rn() * 58; if ((Math.abs(x) < 11 && z > -30 && z < 16.5) || (x > 6 && x < 23 && z < 14 && z > -12) || (x < -7 && x > -30 && z > -7.5 && z < 14.6)) continue; if (this.pines.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.3)) continue; this.pines.push([x, z, .95 + rn() * .75, rn() * 6, rn()]); }
@@ -2253,7 +2365,25 @@ class View {
       case 'tier': { const c = TCOL[d.w.id][d.n]; this.wepT = this.t; this.cam.shake = .35; this.ringT = { x: p.x, z: p.z - .6, t: this.t, c }; if (d.n > 3) this.bolt(p.x, p.z + .2, c, 2); this.burst(p.x, 1, p.z, 26, i => { const b = i / 26 * 6.28; return { vx: Math.cos(b) * 5, vy: 3 + R() * 4, vz: Math.sin(b) * 5, k: 14, s: .26, c, add: .3, life: .9, g: 7, rot: R() * 6, sp: 8 }; }); break; }
       case 'healed': this.text(p.x, 3, p.z, '愛心 +1', '#ff9fb0', 24); this.burst(p.x, 1.6, p.z, 8, i => ({ vx: Math.cos(i * .785) * 2, vy: 2.5, vz: Math.sin(i * .785) * 2, k: 14, s: .2, c: [1, .5, .6], add: .3, life: .6, g: 4 })); break;
       case 'newWep': case 'pickW': case 'wep': this.burst(p.x, 1, p.z, 12, (i) => { const b = i / 12 * 6.28; return { vx: Math.cos(b) * 3, vy: 1.5 + R() * 2, vz: Math.sin(b) * 3, k: 14, s: .2, c: [1, .85, .4], life: .45, g: 5, rot: R() * 6, sp: 6, add: .3 }; }); this.wepT = this.t; break;
-      case 'hit': if (d.kind === 0) { this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.vStop || 0, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > (this.vStop || 0)) { this.vStop = hs; this.lastStop = this.t; this.vStopPose = null; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
+      case 'hit': if (d.kind === 0) {
+        const fxSet = this.sim.s.set || {};
+        const isCombo = ((this.sim.p && this.sim.p.combo) || 0) >= 4 || !!(this.sim.p && this.sim.p.rage > 0) || !!d.sup;
+        if (fxSet.fxTrail && typeof ART !== 'undefined') {
+          const ang = Math.atan2(MAP.beast[0] - p.x, MAP.beast[1] - p.z);
+          ART.capPush(this.fxArcs, { x: p.x, y: 1.05, z: p.z, a: ang, r: isCombo ? 2.75 : 2.25, t: 0, T: isCombo ? 0.24 : 0.18, c: isCombo ? [0.42, 0.92, 1.0] : [1.0, 0.92, 0.68], cyan: isCombo }, 10);
+        }
+        if (fxSet.fxParts && typeof ART !== 'undefined') {
+          const hx0 = d.far ? d.far.hx : (d.x + MAP.beast[0]) * 0.5, hz0 = d.far ? d.far.hz : (d.z + MAP.beast[1]) * 0.5;
+          const mCap = Math.min(28, ART.caps().meat >> 2);
+          for (let i = 0; i < (isCombo ? 5 : 3); i++) {
+            const ba = R() * 6.283, sp0 = 2.4 + R() * 3.8;
+            this.part({ x: hx0 + (R() - .5) * .6, y: 1.1 + R() * .7, z: hz0 + (R() - .5) * .5, vx: Math.cos(ba) * sp0, vy: 2.2 + R() * 3.2, vz: Math.sin(ba) * sp0, g: 11, k: 10, s: .32 + R() * .26, grow: 1.1, c: [.94, .97, 1], a: .88, life: .42 + R() * .2 });
+          }
+          for (let i = 0; i < (isCombo ? 4 : 2); i++) {
+            const ba = R() * 6.283, sp0 = 2.8 + R() * 4.2;
+            ART.capPush(this.fxMeats, { x: hx0, y: 1.45 + R() * .4, z: hz0, vx: Math.cos(ba) * sp0, vy: 4.5 + R() * 3.5, vz: Math.sin(ba) * sp0, rx: R() * 6, ry: R() * 6, s: .65 + R() * .4, t: 0, life: .85, land: -1 }, mCap);
+          }
+        } this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.vStop || 0, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > (this.vStop || 0)) { this.vStop = hs; this.lastStop = this.t; this.vStopPose = null; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
       case 'stomp': this.cam.shake = Math.max(this.cam.shake, d); break;
       case 'boom': this.burst(d.x, .15, d.z, d.ice ? 6 : 10, (i) => { const b = i / 10 * 6.28 + R(), v = 2.5 + R() * 2; return { vx: Math.cos(b) * v, vy: .8 + R() * 1.4, vz: Math.sin(b) * v, k: 10, s: .7 + R() * .5, c: d.ice ? [.8, .96, 1] : [.95, .95, 1], a: .75, life: .5, grow: 1.4 }; }); break;
@@ -2378,7 +2508,10 @@ class View {
     { const e = Math.exp(-dt * 13); this.kick.x *= e; this.kick.z *= e; this.knock *= Math.exp(-dt * 8); if (this.mz) this.mz.t += dt; }
     for (const q of this.sl) q.t += dt; if (this.sl.length) { const L = this.sl; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < q.T) L[n++] = q; } L.length = n; }
     for (const q of this.trac) q.t += dt; if (this.trac.length) { const L = this.trac; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < (q.T || .11)) L[n++] = q; } L.length = n; } for (const q of this.wv) q.t += dt; if (this.wv.length) { const L = this.wv; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < .34) L[n++] = q; } L.length = n; } for (const q of this.cut) q.t += dt; if (this.cut.length) { const L = this.cut; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < .16) L[n++] = q; } L.length = n; } for (const q of this.crk) q.t += dt; if (this.crk.length) { const L = this.crk; let n = 0; for (let i = 0; i < L.length; i++) { const q = L[i]; if (q.t < .5) L[n++] = q; } L.length = n; }
-    this.t += dt; if (this.bSqT < 1) this.bSqT += dt; const c = this.cam, S = this.sim, p = S.p; this.dust(p); const fk = 1 - Math.exp(-dt * 5); /* 寬螢幕原本站得太近，巨獸的頭會被切掉：到戰場就退遠一點、往前看 */ const wd = clamp(42 / Math.max(5.7 / (.2867 * (this.asp || .46)), 31), 1, 1.36), wk = (wd - 1) / .36, inF = clamp((.6 + 2.2 * wk - Lay.fd(p.x, p.z)) / 4, 0, 1); let tx = p.x, tz = p.z - lerp(.6, 3.1 + 1.6 * wk, inF); if (this.look) { this.look.t -= dt; tx = this.look.x; tz = this.look.z; if (this.look.t <= 0) this.look = null; }
+    this.t += dt; if (this.bSqT < 1) this.bSqT += dt;
+    for (const q of this.fxArcs) q.t += dt; if (this.fxArcs.length) this.fxArcs = this.fxArcs.filter(q => q.t < q.T);
+    for (const m of this.fxMeats) { m.t += dt; m.vy -= 18 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.rx += 9 * dt; m.ry += 6 * dt; if (m.y < .18) { m.y = .18; m.vy = Math.abs(m.vy) * .32; m.vx *= .62; m.vz *= .62; if (m.land < 0) m.land = 0; } if (m.land >= 0) m.land += dt; }
+    if (this.fxMeats.length) this.fxMeats = this.fxMeats.filter(m => m.t < m.life); const c = this.cam, S = this.sim, p = S.p; this.dust(p); const fk = 1 - Math.exp(-dt * 5); /* 寬螢幕原本站得太近，巨獸的頭會被切掉：到戰場就退遠一點、往前看 */ const wd = clamp(42 / Math.max(5.7 / (.2867 * (this.asp || .46)), 31), 1, 1.36), wk = (wd - 1) / .36, inF = clamp((.6 + 2.2 * wk - Lay.fd(p.x, p.z)) / 4, 0, 1); let tx = p.x, tz = p.z - lerp(.6, 3.1 + 1.6 * wk, inF); if (this.look) { this.look.t -= dt; tx = this.look.x; tz = this.look.z; if (this.look.t <= 0) this.look = null; }
     { /* 獸王太高就退遠一點、往前看，但主角不能跑到按鈕後面 */ let e = this.ex || 0; if (this.bTop && inF > .5 && this.g.VP[15] !== undefined) { const lim = 1 - 2 * (this.barB || .16), a = this.g.project(0, this.bTop[0], this.bTop[1])[1] - lim, u = -.42 - this.g.project(p.x, 0, p.z)[1]; e += (u > 0 ? -u : a > .02 ? a : a < -.1 ? (a + .1) * .5 : 0) * dt * 2.2; } else e -= dt * .4; this.ex = e = clamp(e, 0, .42); tz -= e * 9; }
     c.x += (tx - c.x) * fk; c.z += (tz - c.z) * fk; c.d += (lerp(VILD(this.asp), 1.16 * wd, inF) * (1 + (this.ex || 0) * .8) + Math.min(.2, Math.max(0, Math.log2((p.stack.length + 1) / 50)) * .06) - c.d) * (1 - Math.exp(-dt * 2.5)); c.shake = Math.max(0, c.shake - dt * 2.2); if (!(isFinite(c.x) && isFinite(c.z) && isFinite(c.d))) { this.look = null; this.ex = 0; c.x = p.x; c.z = p.z; c.d = VILD(this.asp); } // 鏡頭算壞了就回到主角身上，不會整片空白
     const b = this.bend, h = p.stack.length; const ax = -p.vx * .16, az = -p.vz * .16, K = 60 / (1 + h * .012), D = 7; b.vx += ((ax - b.x) * K - b.vx * D) * dt; b.vz += ((az - b.z) * K - b.vz * D) * dt; b.x += b.vx * dt; b.z += b.vz * dt;
@@ -2459,7 +2592,9 @@ class View {
     G.dec(p.x, .035, p.z, 1.7, 1.7, 4, .13, 1, .78, .25, .9, 0, .2);
     if (this.wave && t - this.wave < .9) { const k = (t - this.wave) / .9; G.dec(MAP.gong[0], .06, MAP.gong[1], k * 40, k * 40, 4, .1, 1, .86, .4, (1 - k) * .8, 0, .5); } if (S.frenzy > 0) for (const f of S.fighters) if (vis(f.x, f.z)) G.dec(f.x, .05, f.z, 1.9, 1.9, 0, 0, 1, .55, .2, .55, 0, .7);
     /* 肉片、飛行物 */
-    for (const it of S.items) if (vis(it.x, it.z)) { X.reset().move(it.x, it.y + Math.abs(it.rot * 7.3) % 1 * .05, it.z).ry(it.rot); if (!it.rest) X.rx(it.t * 9 + it.tilt); X.scale(it.gold ? 1.15 : 1.05); G.draw(it.gold ? M.gslice : M.slice, X, 1, 1, 1, it.gold ? .3 : 0); }
+    { const mLim = typeof ART !== 'undefined' ? ART.caps().meat : 160; let mDrawn = 0;
+    for (const it of S.items) if (mDrawn < mLim && vis(it.x, it.z)) { mDrawn++; X.reset().move(it.x, it.y + Math.abs(it.rot * 7.3) % 1 * .05, it.z).ry(it.rot); if (!it.rest) X.rx(it.t * 9 + it.tilt); const sc = it.gold ? 1.15 : 1.05; X.scale(sc); G.draw(it.gold ? M.gslice : M.slice, X, 1, 1, 1, it.gold ? .3 : 0); }
+    for (const fm of this.fxMeats) if (mDrawn < mLim) { mDrawn++; const lq = fm.land >= 0 && typeof ART !== 'undefined' ? ART.squash(fm.land, .85) : { sx: 1, sy: 1, sz: 1 }; const fade = fm.t > fm.life * .72 ? Math.max(.05, 1 - (fm.t - fm.life * .72) / (fm.life * .28)) : 1; X.reset().move(fm.x, fm.y, fm.z).ry(fm.ry).rx(fm.rx).scale(fm.s * fade * lq.sx, fm.s * fade * lq.sy, fm.s * fade * lq.sz); G.draw(M.slice, X, 1, 1, 1, .08); } }
     for (const it of S.logs) if (vis(it.x, it.z)) { X.reset().move(it.x, it.y + Math.abs(it.rot * 7.3) % 1 * .05, it.z).ry(it.rot); if (!it.rest) X.rx(it.t * 8); G.draw(M.log, X); }
     for (const f of S.flyers) { const k = Math.min(1, f.t), b = f.b === 'head' ? [p.x, 1.9 + (this.towH || 0), p.z] : f.b === 'hand' ? [p.x + sn * .5, .9 + (H ? H.n * .16 : 0), p.z + cs * .5] : f.b; const x = lerp(f.a[0], b[0], k), z = lerp(f.a[2], b[2], k), y = lerp(f.a[1], b[1], k) + Math.sin(k * Math.PI) * f.h; X.reset().move(x, y, z).ry(f.r + k * 5).rx(k * 6); if (f.kind.startsWith('fish')) { const q = FISH[+f.kind[4]], c = hex(q.col); X.scale(q.s); G.draw(M.fishM, X, c[0], c[1], c[2], .1); } else if (f.kind === 'dish') this.food(0); else if (f.kind === 'blade') this.blade(X, 1.1); else if (f.kind.startsWith('good')) this.good(+f.kind[4], X); else G.draw(M[{ meat: 'slice', ore: 'ore', ingot: 'ingot', dish: 'dish', coin: 'coin', log: 'log', crate: 'crate', bundle: 'coin' }[f.kind]], X, 1, 1, 1, f.kind === 'ingot' ? .8 : f.kind === 'coin' ? .25 : 0); }
     for (const q of S.shots) { if (q.k === 'snow' || q.k === 'barrel') { const k = q.t; X.reset().move(lerp(q.a[0], q.b[0], k), lerp(q.a[1], q.b[1], k) + Math.sin(k * Math.PI) * q.h, lerp(q.a[2], q.b[2], k)).rx(k * 9).rz(k * 5).scale(q.k === 'snow' ? 1.2 : 1.7); G.draw(q.k === 'snow' ? M.snowb : M.barrelM, X); continue; } const k = q.t, x = lerp(q.a[0], q.b[0], k), z = lerp(q.a[2], q.b[2], k), y = lerp(q.a[1], q.b[1], k) + Math.sin(k * Math.PI) * q.h, k2 = k + .02, dy = lerp(q.a[1], q.b[1], k2) + Math.sin(k2 * Math.PI) * q.h - y, dx = (q.b[0] - q.a[0]) * .02, dz = (q.b[2] - q.a[2]) * .02; X.reset().move(x, y, z).ry(Math.atan2(dx, dz)).rx(q.k === 'arrow' ? -Math.atan2(dy, Math.hypot(dx, dz)) : k * 7); G.draw(M[q.k === 'arrow' ? 'arrow' : 'ibrick'], X); }
@@ -2486,6 +2621,22 @@ class View {
     /* 粒子與雪 */
     for (const q of this.parts) { const k = q.t / q.life, a = q.a * (k > .5 ? (1 - k) * 2 : 1); G.dec(q.x, q.y, q.z, q.s, q.s, q.k, 0, q.c[0], q.c[1], q.c[2], a, q.rot, q.add); }
     for (const f of this.flk) { const fx = ((f[0] + t * .5 * f[3] - c.x) % 26 + 26) % 26 - 13 + c.x + Math.sin(t + f[4]) * .4, fy = 13 - ((t * 1.5 * f[3] + f[1]) % 13), fz = ((f[2] + t * .3 - c.z) % 34 + 34) % 34 - 20 + c.z; G.dec(fx, fy, fz, .1 + f[3] * .07, .1 + f[3] * .07, 10, 0, 1, 1, 1, .85); }
+    if (s.set && s.set.fxTrail) {
+      for (const q of this.fxArcs) {
+        const k = q.t / q.T, al = (1 - k * k) * 0.92, N = 9;
+        for (let i = 0; i < N; i++) {
+          const u = i / (N - 1), ang = q.a + (u - 0.5) * 2.15 + (k - 0.35) * 0.7;
+          const r = q.r * (0.88 + 0.18 * k), sz = (0.35 + 0.55 * Math.sin(u * 3.1416)) * (1 - k * 0.45) * (q.cyan ? 1.25 : 1.0);
+          G.dec(q.x + Math.sin(ang) * r, q.y + (u - 0.5) * 0.45, q.z + Math.cos(ang) * r, sz, sz * 1.45, 13, 0, q.c[0], q.c[1], q.c[2], al, ang, 1.0);
+          if (i % 2 === 0) G.dec(q.x + Math.sin(ang) * r, q.y + (u - 0.5) * 0.45, q.z + Math.cos(ang) * r, sz * 0.55, sz * 0.55, 10, 0, 1, 1, 1, al * 0.85, 0, 1.0);
+        }
+      }
+      if ((p.combo >= 4 || p.rage > 0) && S.b && S.b.st === 'on') {
+        const pulse = 3.2 + Math.sin(t * 14) * 0.25;
+        G.dec(p.x, 0.14, p.z, pulse, pulse, 4, 0.11, 0.38, 0.90, 1.0, 0.72, t * 3.5, 1.0);
+      }
+    }
+    G.bloomOn = !!(s.set && s.set.fxBloom);
     G.flush(w, h, this.tex);
   }
   /* ---- 林場 ---- */
@@ -2540,7 +2691,7 @@ class View {
     /* 頭：蓄力時低頭瞪人，抬起來張望，砸下去時往前頂；偶爾眨眼 */
     base().move(0, H0[0] + br * 8 - crouch * .5 - slam * .35, H0[1] + slam * .35 - crouch * .1).rx(Math.sin(t * 1.3) * .05 + crouch * .32 - up * .42 + slam * .3 + pu * .1 + fall * .3).ry(Math.sin(t * .7) * .14 * (1 - Math.min(1, ak * 3)) + b.lean * .35 + (id === 'boar' ? Math.sin(t * 34) * .05 * crouch : 0)).rz(Math.sin(t * .9) * .03).scale(1 + pu * .04); if (id === 'deer') X.scale(1.12);
     G.draw(M[id + 'HF'], X, c[0] * 1.04, c[1] * 1.04, c[2] * 1.04, fl); G.draw(M[id + 'HD'], X, 1, 1, 1, fl); if (M[id + 'HA']) G.draw(M[id + 'HA'], X, cH[0], cH[1], cH[2], Math.max(fl, gl));
-    { const E = { yak: [.55, .06, .86, .25], boar: [.6, .34, .9, .23], mam: [.68, .24, .9, .23], rhino: [.72, .14, .9, .22], deer: [.48, .14, .7, .22] }[id], bl = t % 3.7, shut = dead || pu > .55 ? 1 : bl < .14 ? Math.sin(bl / .14 * 3.14) : ak > 0 || boss ? .34 : .18; for (const e of [-1, 1]) { X.push().move(E[0] * e, E[1], E[2]); if (boss && cyc >= 1 && !dead) { const k = E[3], q = hex(BOSSC[cyc % BOSSC.length]); X.push().move(e * -.035, -k * .1, k * .58).scale(k * .56, k * .62, k * .62); G.draw(M.glowE, X, q[0], q[1], q[2], 1); X.pop(); } X.rz(-e * (ak > 0 || boss ? .38 : .12)).rx(-.95 + shut * 1.35).move(0, 0, -E[3] * .12).scale(E[3] * 1.17); G.draw(M.lid, X, c[0] * .82, c[1] * .82, c[2] * .82, fl); X.pop(); } }
+    { const E = { yak: [.55, .06, .86, .25], boar: [.6, .34, .9, .23], mam: [.68, .24, .9, .23], rhino: [.72, .14, .9, .22], deer: [.48, .14, .7, .22] }[id], ex = typeof ART !== 'undefined' ? ART.expr(Math.max(pu, this.bSqT < .26 ? 1 - this.bSqT / .26 : 0), ak, b.mad, dead) : { eyeScale: 1, browTilt: 0, browY: 0, mouth: 0 }, bl = t % 3.7, shut = dead ? 1 : ex.eyeScale > 1.08 ? 0.05 : bl < .14 ? Math.sin(bl / .14 * 3.14) : ak > 0 || boss ? .34 : .18; for (const e of [-1, 1]) { X.push().move(E[0] * e, E[1], E[2]); if (ex.eyeScale > 1.06 && M.expEye && !dead) { X.push().move(0, 0, E[3] * .35).scale(E[3] * 3.1 * ex.eyeScale); G.draw(M.expEye, X, 1, 1, 1, fl); X.pop(); } if (M.expBrow && (ex.browTilt !== 0 || ak > 0)) { X.push().move(0, E[3] * (1.05 + ex.browY), E[3] * .5).rz(-e * (ex.browTilt || .32)).scale(E[3] * 2.4); G.draw(M.expBrow, X, c[0] * .45, c[1] * .38, c[2] * .38, fl); X.pop(); } if (boss && cyc >= 1 && !dead) { const k = E[3], q = hex(BOSSC[cyc % BOSSC.length]); X.push().move(e * -.035, -k * .1, k * .58).scale(k * .56, k * .62, k * .62); G.draw(M.glowE, X, q[0], q[1], q[2], 1); X.pop(); } X.rz(-e * (ak > 0 || boss ? .38 : .12)).rx(-.95 + shut * 1.35).move(0, 0, -E[3] * .12).scale(E[3] * 1.17); G.draw(M.lid, X, c[0] * .82, c[1] * .82, c[2] * .82, fl); X.pop(); } if (ex.mouth > 0.15 && M.expMouth) { X.push().move(0, E[1] - E[3] * 1.6, E[2] + E[3] * .55).scale(E[3] * 2.1 * (0.6 + 0.6 * ex.mouth), E[3] * 2.3 * ex.mouth, E[3] * 1.5); G.draw(M.expMouth, X, 1, 1, 1, fl); X.pop(); } }
     if (boss) { X.move(0, { yak: 1.2, boar: 1.08, mam: 2.0, rhino: 1.1, deer: .72 }[id], id === 'mam' ? -.15 : id === 'boar' ? -.25 : -.05).rx(-.08).scale({ yak: 1.1, boar: 1.0, mam: 1.05, rhino: 1.0, deer: .82 }[id] * (1 + Math.min(.3, cyc * .05))); G.draw(M.crown, X, 1, 1, 1, .15); }
   }
 }
@@ -3332,7 +3483,28 @@ const BB = (() => {
       if (o.hit === 'hard' && pu) X.move(p.pos[0] * pu * .05, pu * .05, 0);
       if (p.rot) X.ry(p.rot[1]).rx(p.rot[0]).rz(p.rot[2]); AN[p.an.k](X, p.an, A); if (p.sc !== 1) X.scale(p.sc);
       const m = e.M[p.key]; if (m) { const g3 = Math.max(fl, ice ? .22 : 0, p.gl ? p.gl * (.82 + .18 * Math.sin(t * 2.6 + p.i)) : 0); G.draw(m, X, cr, cg, cb, g3); }
-      if (p.face) for (const f of p.face) { const bl = (t + p.i * .13) % 3.7, shut = dead || pu > .55 ? 1 : bl < .14 ? Math.sin(bl / .14 * 3.14) : f.sh === undefined ? .3 : f.sh, l = f.lid || o.c; for (const q of f.E) { const sd = q[4] === undefined ? Math.sign(q[0]) : q[4]; X.push().move(q[0], q[1], q[2]); if (f.gl && !dead) { X.push().move(0, 0, q[3] * .5).scale(q[3] * .62, q[3] * .68, q[3] * .5); G.draw(M.glowE, X, f.gl[0], f.gl[1], f.gl[2], 1); X.pop(); } X.rz(sd * f.a).rx(-.95 + shut * 1.35).move(0, 0, -q[3] * .12).scale(q[3] * 1.17); G.draw(M.lid, X, l[0] * .82 * cr, l[1] * .82 * cg, l[2] * .82 * cb, fl); X.pop(); } }
+      if (p.face) for (const f of p.face) {
+        const ex = typeof ART !== 'undefined' ? ART.expr(Math.max(pu, V.bSqT < .26 ? 1 - V.bSqT / .26 : 0), ak, b.mad, dead) : { eyeScale: 1, browTilt: 0, browY: 0, mouth: 0 };
+        const bl = (t + p.i * .13) % 3.7, shut = dead ? 1 : ex.eyeScale > 1.08 ? 0.05 : bl < .14 ? Math.sin(bl / .14 * 3.14) : f.sh === undefined ? .3 : f.sh, l = f.lid || o.c;
+        let mx = 0, my = 0, mz = 0, mr = 0;
+        for (const q of f.E) {
+          mx += q[0]; my += q[1]; mz += q[2]; mr += q[3];
+          const sd = q[4] === undefined ? Math.sign(q[0]) : q[4];
+          X.push().move(q[0], q[1], q[2]);
+          if (ex.eyeScale > 1.06 && M.expEye && !dead) {
+            X.push().move(0, 0, q[3] * .38).scale(q[3] * 3.2 * ex.eyeScale); G.draw(M.expEye, X, 1, 1, 1, fl); X.pop();
+          }
+          if (M.expBrow && (ex.browTilt !== 0 || b.mad)) {
+            X.push().move(0, q[3] * (1.05 + ex.browY), q[3] * .55).rz(-sd * (ex.browTilt || .3)).scale(q[3] * 2.5); G.draw(M.expBrow, X, l[0] * .45, l[1] * .35, l[2] * .35, fl); X.pop();
+          }
+          if (f.gl && !dead) { X.push().move(0, 0, q[3] * .5).scale(q[3] * .62, q[3] * .68, q[3] * .5); G.draw(M.glowE, X, f.gl[0], f.gl[1], f.gl[2], 1); X.pop(); }
+          X.rz(sd * f.a).rx(-.95 + shut * 1.35).move(0, 0, -q[3] * .12).scale(q[3] * 1.17); G.draw(M.lid, X, l[0] * .82 * cr, l[1] * .82 * cg, l[2] * .82 * cb, fl); X.pop();
+        }
+        if (ex.mouth > 0.15 && M.expMouth && f.E.length) {
+          const nE = f.E.length; mx /= nE; my /= nE; mz /= nE; mr /= nE;
+          X.push().move(mx, my - mr * 1.55, mz + mr * .65).scale(mr * 2.2 * (0.6 + 0.6 * ex.mouth), mr * 2.4 * ex.mouth, mr * 1.6); G.draw(M.expMouth, X, 1, 1, 1, fl); X.pop();
+        }
+      }
       if (p.crown) { const c = p.crown; X.push().move(c[0], c[1], c[2]).rx(c[4]).rz(c[5]).scale(c[3]); G.draw(M.crown, X, 1, 1, 1, .15); X.pop(); }
       for (const k of p.kids) draw(k); X.pop();
     };
@@ -3809,10 +3981,11 @@ class Hud {
     if (m.k === 'quest') { const s = S.s, own = BOONS.filter(b => S.bo(b.id)), rows = Math.ceil(own.length / 2), H = 366 + (own.length ? 30 + rows * 24 : 0), [x, y] = box(H); this.T(c, '廚師 ' + s.rank + ' 階', w / 2, y + 34, 25, INK, 'center', 900); this.T(c, '完成任務得星星，集滿就升階選獎勵', w / 2, y + 62, 14, '#5b5488', 'center', 700); stars(w / 2, y + 92); s.qs.forEach((q, i) => { const Q = QUESTS[q.k], yy = y + 116 + i * 60, f = Math.min(1, q.a / q.n); c.fillStyle = '#fff'; rr(c, x + 18, yy, W - 36, 52, 14); c.fill(); this.I(c, Q.icon, x + 46, yy + 26, 34); this.T(c, Q.t(fmt(q.n)), x + 74, yy + 18, 16, INK, 'left', 900); this.T(c, fmt(q.a) + '/' + fmt(q.n), x + W - 32, yy + 18, 13, '#5b5488', 'right', 800); c.fillStyle = '#e4dcf4'; rr(c, x + 74, yy + 33, W - 110, 9, 5); c.fill(); if (f > .03) { c.fillStyle = TEAL; rr(c, x + 74, yy + 33, Math.max(9, (W - 110) * f), 9, 5); c.fill(); } }); let yy = y + 306; if (own.length) { this.T(c, '已經拿到的獎勵', x + 26, yy + 4, 14, INK, 'left', 900); own.forEach((b, i) => this.fit(c, b.eff + ' ' + b.show(S.bo(b.id)), x + 26 + (i % 2) * (W - 40) / 2, yy + 28 + (i >> 1) * 24, 12.5, '#5b5488', 'left', 700, (W - 60) / 2)); yy += 30 + rows * 24; } this.btn(c, x + 24, yy, W - 48, 44, '繼續砍', true, () => { this.modal = null; this.act('close'); }, { size: 18, id: 'go' }); }
     if (m.k === 'off') { const o = m.o, [x, y] = box(286); this.T(c, '夜班成果', w / 2, y + 38, 27, INK, 'center', 900); const hr = o.t / 3600; this.T(c, (o.cap ? '' : '你不在的 ') + (hr >= 1 ? hr.toFixed(1).replace('.0', '') + ' 小時' : Math.floor(o.t / 60) + ' 分鐘') + (o.cap ? '收成（一次最多 ' + o.cap + ' 小時）' : '，大家沒閒著'), w / 2, y + 72, 15, '#5b5488', 'center', 700); this.I(c, 'meat', w / 2 - 58, y + 122, 58); this.T(c, '+' + fmt(o.m), w / 2 - 18, y + 123, 32, INK, 'left', 900); { const L = [['coin', o.c], ['log', o.w]].filter(q => q[1]); L.forEach(([ic, v], i) => { const cx = L.length > 1 ? w / 2 - 118 + i * 130 : w / 2 - 54; this.I(c, ic, cx, y + 172, 36); this.T(c, '+' + fmt(v), cx + 24, y + 173, 21, INK, 'left', 900); }); } this.btn(c, x + 40, y + 212, W - 80, 48, '收下，開工', true, () => { S.s.meat += o.m; S.s.coin += o.c; S.s.wood += o.w || 0; this.modal = null; this.act('claim'); }, { size: 19, id: 'claim' }); }
     if (m.k === 'neww') { const q = m.w, [x, y] = box(392), bye = () => { this.modal = null; this.act('close'); }; this.T(c, '拿到新武器！', w / 2, y + 38, 26, INK, 'center', 900); c.save(); c.beginPath(); c.arc(w / 2, y + 142, 82, 0, 7); c.fillStyle = '#ffe9ac'; c.fill(); c.clip(); c.translate(w / 2, y + 142); c.rotate(this.t * .4); c.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 8; i++) { c.rotate(.7854); c.beginPath(); c.moveTo(0, 0); c.lineTo(-14, -90); c.lineTo(14, -90); c.fill(); } c.restore(); this.turn(c, q.id, w / 2, y + 142, 132); this.T(c, q.name, w / 2, y + 246, 23, INK, 'center', 900); this.fit(c, '強在：' + q.best, w / 2, y + 274, 15, '#15877a', 'center', 800, W - 40); this.btn(c, x + 24, y + 300, W - 48, 46, '馬上換', true, () => { S.setWep(q.id); S.s.seen.wbtn = 1; bye(); }, { size: 19, id: 'nwy' }); this.T(c, '等等再說', w / 2, y + 370, 15.5, '#7a72a3', 'center', 800); this.hit(x + 60, y + 352, W - 120, 36, bye, { id: 'nwn' }); }
-    if (m.k === 'set') { const s = S.s, bt = s.pads.butler, low = h < 480, [x, y] = box((bt ? 456 : 400) + PERF.rowH(low) - (low ? 166 : 0)); this.T(c, '砍到天荒地凍', x + 24, y + 36, 24, INK, 'left', 900); this.btn(c, x + W - 118, y + 13, 94, 33, '關於、個資', true, () => this.act('about'), { size: 14.5, id: 'about', col: '#fff', sh: '#cfc3ea', tc: INK }); let yy = y + 66; const line = (l, v) => { this.T(c, l, x + 26, yy, 15, '#5b5488', 'left', 700); this.T(c, v, x + W - 26, yy, 16, INK, 'right', 900); yy += 27; }; if (!low) { line('打倒巨獸', fmt(s.kills) + ' 隻'); line('最遠紀錄', '第 ' + s.best + ' 隻'); line('這座營地', S.camp.name); const mm = Math.floor(s.time / 60); line('遊玩時間', mm >= 60 ? Math.floor(mm / 60) + ' 小時 ' + mm % 60 + ' 分' : mm + ' 分鐘'); yy += 6; }
+    if (m.k === 'set') { const s = S.s, bt = s.pads.butler, low = h < 480, fxH = low ? 48 : 54, [x, y] = box((bt ? 456 : 400) + PERF.rowH(low) + fxH - (low ? 166 : 0)); this.T(c, '砍到天荒地凍', x + 24, y + 36, 24, INK, 'left', 900); this.btn(c, x + W - 118, y + 13, 94, 33, '關於、個資', true, () => this.act('about'), { size: 14.5, id: 'about', col: '#fff', sh: '#cfc3ea', tc: INK }); let yy = y + 66; const line = (l, v) => { this.T(c, l, x + 26, yy, 15, '#5b5488', 'left', 700); this.T(c, v, x + W - 26, yy, 16, INK, 'right', 900); yy += 27; }; if (!low) { line('打倒巨獸', fmt(s.kills) + ' 隻'); line('最遠紀錄', '第 ' + s.best + ' 隻'); line('這座營地', S.camp.name); const mm = Math.floor(s.time / 60); line('遊玩時間', mm >= 60 ? Math.floor(mm / 60) + ' 小時 ' + mm % 60 + ' 分' : mm + ' 分鐘'); yy += 6; }
       const tog = (l, on, fn, id) => { this.T(c, l, x + 26, yy + 21, 17, INK, 'left', 900); c.fillStyle = on ? TEAL : '#cfc9de'; rr(c, x + W - 88, yy + 5, 62, 32, 16); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x + W - (on ? 42 : 72), yy + 21, 12, 0, 7); c.fill(); this.hit(x + 16, yy - 4, W - 32, 50, fn, { id }); yy += 54; }; { /* 音量：拖曳調大小，點喇叭靜音 */ const on = s.set.snd && this.vol > 0, v = on ? this.vol : 0, sx = x + 86, sw = W - 86 - 74, sy = yy + 21; c.save(); c.translate(x + 40, sy); c.fillStyle = on ? INK : '#a9a1c6'; c.strokeStyle = on ? INK : '#a9a1c6'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(-13, -5); c.lineTo(-6, -5); c.lineTo(2, -12); c.lineTo(2, 12); c.lineTo(-6, 5); c.lineTo(-13, 5); c.closePath(); c.fill(); if (on) { c.beginPath(); c.arc(3, 0, 7, -.8, .8); c.stroke(); if (v > .45) { c.beginPath(); c.arc(3, 0, 13, -.8, .8); c.stroke(); } } else { c.beginPath(); c.moveTo(8, -6); c.lineTo(18, 6); c.moveTo(18, -6); c.lineTo(8, 6); c.stroke(); } c.restore();
         c.fillStyle = '#dcd4ee'; rr(c, sx, sy - 6, sw, 12, 6); c.fill(); if (v > .01) { c.fillStyle = TEAL; rr(c, sx, sy - 6, Math.max(12, sw * v), 12, 6); c.fill(); } c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.arc(sx + sw * v, sy, 13, 0, 7); c.fill(); c.stroke(); this.T(c, on ? Math.round(v * 100) : '靜音', x + W - 26, sy, 16, on ? INK : '#8a82b3', 'right', 900);
-        this.hit(x + 14, yy - 4, 48, 50, () => { if (!on && this.vol <= 0) { this.vol = .7; s.set.snd = true; } else s.set.snd = !s.set.snd; this.act('snd'); if (s.set.snd) this.act('volEnd'); }, { id: 'mute' }); this.hit(sx - 16, yy - 4, sw + 32, 50, () => { }, { id: 'vol', drag: X => { this.vol = Math.round(clamp((X - sx) / sw, 0, 1) * 100) / 100; s.set.snd = this.vol > 0; this.act('vol'); } }); yy += 54; } yy = PERF.row(this, c, x, yy, W, low); if (h >= 480 && typeof LAUNCH !== 'undefined') tog('畫面平靜一點', LAUNCH.calm, () => this.act('calm'), 'calm'); if (bt) tog('管家自動升級', s.set.auto, () => { s.set.auto = !s.set.auto; this.act('tap'); }, 'auto');
+        this.hit(x + 14, yy - 4, 48, 50, () => { if (!on && this.vol <= 0) { this.vol = .7; s.set.snd = true; } else s.set.snd = !s.set.snd; this.act('snd'); if (s.set.snd) this.act('volEnd'); }, { id: 'mute' }); this.hit(sx - 16, yy - 4, sw + 32, 50, () => { }, { id: 'vol', drag: X => { this.vol = Math.round(clamp((X - sx) / sw, 0, 1) * 100) / 100; s.set.snd = this.vol > 0; this.act('vol'); } }); yy += 54; } yy = PERF.row(this, c, x, yy, W, low); { /* 3D 特效開關（存檔持久化，手機預設關） */ const fxL = [['fxTrail', '刀光'], ['fxParts', '粒子'], ['fxBloom', '溢光']], fw = (W - 52 - 12) / 3; this.T(c, '3D 特效', x + 26, yy + 10, 13.5, '#5b5488', 'left', 800); fxL.forEach(([k, lb], i) => { const bx = x + 26 + i * (fw + 6), by = yy + 20, on = !!(s.set && s.set[k]); c.fillStyle = on ? TEAL : '#dcd4ee'; rr(c, bx, by, fw, 28, 14); c.fill(); this.T(c, lb + (on ? ' 開' : ' 關'), bx + fw / 2, by + 14.5, 13.5, on ? '#fff' : '#6c6496', 'center', 900); this.hit(bx, by - 4, fw, 36, () => { s.set[k] = !s.set[k]; this.act('tap'); }, { id: k }); }); yy += fxH; }
+      if (h >= 480 && typeof LAUNCH !== 'undefined') tog('畫面平靜一點', LAUNCH.calm, () => this.act('calm'), 'calm'); if (bt) tog('管家自動升級', s.set.auto, () => { s.set.auto = !s.set.auto; this.act('tap'); }, 'auto');
       const hw = low ? (W - 58) / 2 : W - 48, sy2 = low ? yy + 4 : yy + 56, wy = low ? yy + 54 : yy + 106; this.btn(c, x + 24, yy + 4, hw, 44, '繼續砍', true, () => { this.modal = null; this.act('close'); }, { size: 18, id: 'go' }); this.btn(c, low ? x + 34 + hw : x + 24, sy2, hw, low ? 44 : 40, this.home ? (this.cloud ? (s.kills ? '雲端存檔' : '用救援碼拿回進度') : '進度備份') : low ? '搬到新網址' : '搬到新網址，進度帶走', true, () => { this.arm = 0; this.act('save'); }, { size: 16.5, id: 'save', col: '#fff', sh: '#cfc3ea', tc: INK }); this.btn(c, x + 24, wy, W - 48, 36, this.arm > 0 ? '真的要全部清掉？再按一次' : '刪除進度，從頭開始', true, () => { if (this.arm > 0) { this.arm = 0; this.modal = null; this.act('wipe'); } else { this.arm = 3; this.act('tap'); } }, { col: this.arm > 0 ? CORAL : '#ece4fa', sh: this.arm > 0 ? '#c9402f' : '#cfc3ea', tc: this.arm > 0 ? '#fff' : '#7a72a3', size: 15, id: 'wipe' }); }
   }
 }

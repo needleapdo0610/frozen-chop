@@ -303,6 +303,11 @@ function buildModels(G) {
     M.street = function (m) { const mesh = st0.call(this, m); if (mesh) { mesh.ground = true; mesh.mat = new Float32Array([0, 8, 1, 0]); } return mesh; };
   }
   for (const k of ['peng', 'yakF', 'yakHF', 'boarF', 'boarHF', 'mamF', 'mamHF', 'rhinoF', 'rhinoHF', 'deerF', 'deerHF']) setMat(k, [0.14, 22, 0, 1.32]);
+  
+  /* PR B: procedural facial expression sub-meshes (eyebrow, wide shocked eye, open mouth) */
+  mk('expBrow', g => g.box(.58, .17, .24, dark, .06, 1), { cast: false });
+  mk('expEye', g => { g.ball(.28, .31, .22, W, 10); g.at(0, 0, .16, q => q.ball(.11, .12, .10, dark, 8)); g.at(.06, .08, .21, q => q.ball(.04, .04, .04, W, 6)); }, { cast: false });
+  mk('expMouth', g => { g.ball(.36, .28, .20, dark, 10); g.at(0, -.09, .09, q => q.ball(.20, .10, .10, C(0xe85a6a), 8)); }, { cast: false });
   return M;
 }
 const lerpN = (a, b, t) => a + (b - a) * t;
