@@ -17,12 +17,11 @@ void main(){ vec4 p=vec4(aP,1.); vec3 w=vec3(dot(i0,p),dot(i1,p),dot(i2,p));
 /* CUT：會挖洞的樹才用（有 discard 的著色器，手機就沒辦法先跳過被擋住的點）。NL：這一批照得到幾盞燈 */
 const PERF_FS = (cut, nl) => `precision mediump float;
 varying vec3 vN,vC; varying highp vec3 vW,vS; varying float vG;
-uniform highp sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog; uniform highp vec3 uEye; uniform highp vec4 uFogP; uniform vec4 uMat; uniform highp vec2 uRes; uniform highp float uTx;
+uniform highp sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog; uniform highp vec3 uEye; uniform highp vec4 uFogP; uniform vec4 uMat; uniform highp vec2 uRes; uniform highp float uTx; uniform float uFx;
 ${nl ? `uniform highp vec4 uPL[${nl}]; uniform vec3 uPC[${nl}];` : ''}
 highp float dec(highp vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float sh(vec2 o,highp float z){return step(z,dec(texture2D(uSh,vS.xy*.5+.5+o*uTx)));}
 float h2(highp vec2 p){highp vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float vnoise(highp vec2 p){highp vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
 vec3 grade(vec3 c){
  float l=dot(c,vec3(.299,.587,.114));
  c=mix(vec3(l),c,1.15);
@@ -33,17 +32,16 @@ vec3 grade(vec3 c){
  return clamp(c*(1.-dot(uv,uv)*.26),0.,1.);
 }
 void main(){${cut ? ' if(vG<0.){ highp vec2 q=mod(floor(gl_FragCoord.xy),2.); float b=(q.x<.5?(q.y<.5?.2:.8):(q.y<.5?1.:.45)); if(b<-vG) discard; }' : ''}
- highp float f0=max((uFogP.x-vW.z)*uFogP.y,(abs(vW.x)-uFogP.z)*uFogP.w); if(f0>=1.){ gl_FragColor=vec4(grade(uFog),1.); return; }
+ highp float f0=max((uFogP.x-vW.z)*uFogP.y,(abs(vW.x)-uFogP.z)*uFogP.w); if(f0>=1.){ gl_FragColor=vec4(uFog,1.); return; }
  vec3 n=normalize(vN); vec3 V=normalize(vec3(uEye-vW));
  vec3 baseC=vC;
- if(uMat.z>.5&&n.y>.55){
+ if(uFx>.5&&uMat.z>.5&&n.y>.55){
   float isSnow=smoothstep(.68,.84,baseC.b);
-  float n1=vnoise(vW.xz*.42);
-  float n2=vnoise(vW.xz*2.4);
-  baseC+=isSnow*(mix(vec3(-.020,-.010,.032),vec3(.026,.022,.016),n1)*.82+vec3((n2-.5)*.024));
-  float spk=h2(floor(vW.xz*16.0));
-  float glnt=max(0.,spk-.972)*18.0;
-  baseC+=vec3(.95,.98,1.)*(glnt*isSnow*.65);
+  highp vec2 wp=vW.xz;
+  float n1=h2(floor(wp*1.5));
+  baseC+=isSnow*mix(vec3(-.018,-.009,.028),vec3(.022,.019,.014),n1)*.75;
+  float spk=h2(floor(wp*16.0));
+  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.972)*11.5*isSnow);
  }
  float ndl=dot(n,uL); float lit=smoothstep(-.12,.62,ndl); float s=1.;
  if(lit>0.){ highp vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){ highp float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.));
@@ -59,10 +57,10 @@ void main(){${cut ? ' if(vG<0.){ highp vec2 q=mod(floor(gl_FragCoord.xy),2.); fl
 ${nl ? ` for(int i=0;i<${nl};i++){ highp vec3 d=uPL[i].xyz-vW; highp float r=uPL[i].w; float a=1.-dot(d,d)/(r*r); if(a>0.) c+=baseC*uPC[i]*(a*a*(.45+.55*max(0.,dot(n,vec3(normalize(d)))))); }` : ''}
  float rm=1.-max(0.,dot(n,V));
  vec3 rimC=mix(uSky,vec3(.86,.95,1.),.45);
- c+=rimC*(rm*rm*sqrt(rm)*.38*uMat.w*(.45+.55*litS));
+ c+=rimC*(rm*rm*rm*.38*uMat.w*(.45+.55*litS));
  c=mix(c,baseC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
  float f=max(0.,f0); c=mix(c,uFog,f*f*(3.-2.*f));
- gl_FragColor=vec4(grade(c),1.); }`;
+ gl_FragColor=vec4(uFx>.5?grade(c):c,1.); }`;
 
 /* ================= 畫圖引擎 ================= */
 const PERF = {
@@ -244,7 +242,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     if (re) { st.sh = 1; this.sS.fit(Sh, 'k2'); put(this.sS, 2, [Sh]); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, P); drawAll(this, Sh, 'k2', 1); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st);
-    const use = (cut, n) => { const p = prog(this, cut, n), u = p.u; gl.useProgram(p.p); if (p.fr === this.fr) return u.uMat; p.fr = this.fr; gl.uniformMatrix4fv(u.uVP, false, V); gl.uniformMatrix4fv(u.uLP, false, P); gl.uniform3fv(u.uL, Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); if (n) { gl.uniform4fv(u.uPL, U.pl.subarray(0, n * 4)); gl.uniform3fv(u.uPC, U.pc.subarray(0, n * 3)); } gl.uniform1f(u.uTx, 2.0 / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); gl.uniform1i(u.uSh, 0); return u.uMat; };
+    const use = (cut, n) => { const p = prog(this, cut, n), u = p.u; gl.useProgram(p.p); if (p.fr === this.fr) return u.uMat; p.fr = this.fr; gl.uniformMatrix4fv(u.uVP, false, V); gl.uniformMatrix4fv(u.uLP, false, P); gl.uniform3fv(u.uL, Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); if (n) { gl.uniform4fv(u.uPL, U.pl.subarray(0, n * 4)); gl.uniform3fv(u.uPC, U.pc.subarray(0, n * 3)); } gl.uniform1f(u.uTx, 2.0 / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); if (u.uFx) gl.uniform1f(u.uFx, this.fxOn ? 1.0 : 0.0); gl.uniform1i(u.uSh, 0); return u.uMat; };
     const NL = nl === 0 ? 0 : nl < 3 ? 2 : 5; /* 人和東西先畫，地面最後：被擋住的地面就不用算了 */ if (A.length) { const um = use(1, 5); drawAll(this, A, 'k1', 0, um); } if (B.length) { const um = use(0, NL); drawAll(this, B, 'k1', 0, um); } if (C.length) { const um = use(0, 0); drawAll(this, C, 'k1', 0, um); }
     if (D.length) { const a = this._dA || (this._dA = []), b = this._dB || (this._dB = []); a.length = 0; b.length = 0; for (let i = 0; i < D.length; i++) (D[i].li ? b : a).push(D[i]); if (a.length) { const um = use(0, 0); drawAll(this, a, 'k1', 0, um); } if (b.length) { const um = use(0, NL); drawAll(this, b, 'k1', 0, um); } }
     if (this.vx) this.vx.bindVertexArrayOES(null);
