@@ -14826,35 +14826,24 @@ if (typeof View !== 'undefined') {
   });
   wrap(V, 'update', function (o, dt, ...a) {
     const r = o.call(this, dt, ...a), q = this.rmT, S = this.sim; if (!q) return r; const age = this.t - q.at, wild = !!(S.wld && S.wld.on), dead = age > .55; q.pop = Math.max(0, (q.pop || 0) - dt * 9);
+    (() => {
+    if (!q.a || !this.texts.includes(q.a)) { if (dead) { this.rmT = null; return; } if (q.a && age > .3) return; this.texts.push(q.a = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 }); }
+    const T = q.a, k = Math.min(1, q.n / 40); if (dead) { T.t = .35; T.life = .8; this.rmT = null; return; } /* 停在原地一直加；停手就淡出 */ T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y; T.col = q.col; { /* 被打到就彈一下，再慢慢停住；重的那一下彈得大 */ const h = Math.min(dt, .05) / 3; for (let i = 0; i < 3; i++) { q.sv += (-q.sz * 420 - q.sv * 19) * h; q.sz += q.sv * h; } } T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7)); if ((q.st = (q.st || 0) - dt) <= 0) { q.st = .06; const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0; T.s = wild && kl > 1 ? kl + ' 隻！' : fmt(q.sum); if (wild && kl > 1) { T.size += Math.min(14, kl); T.col = kl > 9 ? '#ffe45c' : '#fff'; } } return;
+    })();
     if (typeof WFX !== 'undefined') {
       const legacy = this.legacyTexts || (this.legacyTexts = []);
-      q.legacyPresent = true;
       if (!q.legacyA || !legacy.includes(q.legacyA)) {
-        if (dead) q.legacyDone = true;
-        else if (q.legacyA && age > .3) q.legacyDone = true;
-        else legacy.push(q.legacyA = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 });
-      } else q.legacyDone = false;
-      if (legacy.includes(q.legacyA) && !q.legacyDone) {
-        const T = q.legacyA, k = Math.min(1, q.n / 40);
-        if (dead) { T.t = .35; T.life = .8; }
-        else {
-          T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y;
-          T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp((q.sv || 0) * .13, -.12, .7));
-          q.legacyRefresh = (q.st || 0) - dt <= 0;
-        }
+        if (dead || (q.legacyA && age > .3)) return r;
+        legacy.push(q.legacyA = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 });
       }
-    }
-    if (!q.a || !this.texts.includes(q.a)) { if (dead) { this.rmT = null; return r; } if (q.a && age > .3) return r; this.texts.push(q.a = { x: q.x, y: q.y, z: q.z, s: '', col: q.col, size: 24, t: .1, life: 1, vx: 0, rm: 1 }); }
-    const T = q.a, k = Math.min(1, q.n / 40); if (dead) { T.t = .35; T.life = .8; this.rmT = null; return r; } /* 停在原地一直加；停手就淡出 */ T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y; T.col = q.col; { /* 被打到就彈一下，再慢慢停住；重的那一下彈得大 */ const h = Math.min(dt, .05) / 3; for (let i = 0; i < 3; i++) { q.sv += (-q.sz * 420 - q.sv * 19) * h; q.sz += q.sv * h; } } T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7)); if ((q.st = (q.st || 0) - dt) <= 0) { q.st = .06; const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0; T.s = wild && kl > 1 ? kl + ' 隻！' : fmt(q.sum); if (wild && kl > 1) { T.size += Math.min(14, kl); T.col = kl > 9 ? '#ffe45c' : '#fff'; } } return r;
-  });
-  wrap(V, 'update', function (o, dt, ...a) {
-    const r = o.call(this, dt, ...a);
-    if (typeof WFX !== 'undefined') {
-      for (const t of this.texts) {
-        if (!t.rm) continue;
-        const legacy = this.legacyTexts || (this.legacyTexts = []);
-        if (!t.legacyCopy) { t.legacyCopy = { ...t }; legacy.push(t.legacyCopy); }
-        else if (legacy.includes(t.legacyCopy)) Object.assign(t.legacyCopy, { x: t.x, y: t.y, z: t.z, size: t.size, t: t.t, life: t.life, vx: t.vx });
+      const T = q.legacyA, k = Math.min(1, q.n / 40);
+      if (dead) { T.t = .35; T.life = .8; return r; }
+      T.t = .1; T.life = 1; T.x = lerp(T.x, q.x, .3); T.z = lerp(T.z, q.z, .3); T.y = q.y;
+      T.size = (wild ? 22 : 24 + k * 9) * (1 + clamp(q.sz, -.12, .7));
+      if ((q.legacySt = (q.legacySt || 0) - dt) <= 0) {
+        q.legacySt = .06;
+        const kl = S.time - (RM.kt || -9) < 1.1 ? RM.kills : 0;
+        if (wild && kl > 1) T.size += Math.min(14, kl);
       }
     }
     return r;
