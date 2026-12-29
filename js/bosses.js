@@ -773,7 +773,7 @@ const BB = (() => {
       for (const k of p.kids) draw(k); X.pop();
     };
     for (const p of r.parts) if (p.par === 'R') draw(p);
-    const sq = (pu * .06 + crouch * .1 + slam * .09 - up * .03) * soft; if (dig) POSE.dig(X, A); X.push().move(0, -crouch * .16 - slam * .12, 0).scale(1 + pu * .05 * soft + sq * .5, 1 - sq + br, 1 + pu * .03 + sq * .3);
+    if (!dead) G.dec(B0[0], .025, b.z, 6.0 * s, 5.0 * s, 5, 0, .14, .16, .34, .28, 0, 0); const qS = typeof ART !== 'undefined' ? ART.squash(V.bSqT, V.bSqA) : { sx: 1, sy: 1, sz: 1 }; const sq = (pu * .06 + crouch * .1 + slam * .09 - up * .03) * soft; if (dig) POSE.dig(X, A); X.push().move(0, -crouch * .16 - slam * .12, 0).scale((1 + pu * .05 * soft + sq * .5) * qS.sx, (1 - sq + br) * qS.sy, (1 + pu * .03 + sq * .3) * qS.sz);
     for (const p of r.parts) if (p.par === 'B') draw(p);
     if (!crumble || !fall) { const lost = 1 - b.hp / b.max; e.wd.forEach((w, i) => { const k = clampB(lost * 11 - i, 0, 1) * o.ws; if (k <= 0) return; X.push().move(w[0], w[1], w[2]).ry(w[3]).rx(w[4]).scale(.8 * k * (.85 + (i % 3) * .14), 1, .92 * k); G.draw(M.wound, X, 1, 1, 1, fl); X.pop(); }); } X.pop();
     if (b.mad && b.st === 'on' && R1() < .35) V.part({ x: B0[0] + (R1() - .5) * 4 * s, y: 2 + R1() * 2.5, z: B0[1] + (R1() - .3) * 4, vy: 2.5 + R1() * 2, k: 10, s: .3 + R1() * .3, c: R1() < .5 ? [1, .3, .15] : [1, .6, .2], a: .8, life: .6 });
