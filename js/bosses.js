@@ -768,7 +768,28 @@ const BB = (() => {
       if (o.hit === 'hard' && pu) X.move(p.pos[0] * pu * .05, pu * .05, 0);
       if (p.rot) X.ry(p.rot[1]).rx(p.rot[0]).rz(p.rot[2]); AN[p.an.k](X, p.an, A); if (p.sc !== 1) X.scale(p.sc);
       const m = e.M[p.key]; if (m) { const g3 = Math.max(fl, ice ? .22 : 0, p.gl ? p.gl * (.82 + .18 * Math.sin(t * 2.6 + p.i)) : 0); G.draw(m, X, cr, cg, cb, g3); }
-      if (p.face) for (const f of p.face) { const bl = (t + p.i * .13) % 3.7, shut = dead || pu > .55 ? 1 : bl < .14 ? Math.sin(bl / .14 * 3.14) : f.sh === undefined ? .3 : f.sh, l = f.lid || o.c; for (const q of f.E) { const sd = q[4] === undefined ? Math.sign(q[0]) : q[4]; X.push().move(q[0], q[1], q[2]); if (f.gl && !dead) { X.push().move(0, 0, q[3] * .5).scale(q[3] * .62, q[3] * .68, q[3] * .5); G.draw(M.glowE, X, f.gl[0], f.gl[1], f.gl[2], 1); X.pop(); } X.rz(sd * f.a).rx(-.95 + shut * 1.35).move(0, 0, -q[3] * .12).scale(q[3] * 1.17); G.draw(M.lid, X, l[0] * .82 * cr, l[1] * .82 * cg, l[2] * .82 * cb, fl); X.pop(); } }
+      if (p.face) for (const f of p.face) {
+        const ex = typeof ART !== 'undefined' ? ART.expr(Math.max(pu, V.bSqT < .26 ? 1 - V.bSqT / .26 : 0), ak, b.mad, dead) : { eyeScale: 1, browTilt: 0, browY: 0, mouth: 0 };
+        const bl = (t + p.i * .13) % 3.7, shut = dead ? 1 : ex.eyeScale > 1.08 ? 0.05 : bl < .14 ? Math.sin(bl / .14 * 3.14) : f.sh === undefined ? .3 : f.sh, l = f.lid || o.c;
+        let mx = 0, my = 0, mz = 0, mr = 0;
+        for (const q of f.E) {
+          mx += q[0]; my += q[1]; mz += q[2]; mr += q[3];
+          const sd = q[4] === undefined ? Math.sign(q[0]) : q[4];
+          X.push().move(q[0], q[1], q[2]);
+          if (ex.eyeScale > 1.06 && M.expEye && !dead) {
+            X.push().move(0, 0, q[3] * .38).scale(q[3] * 3.2 * ex.eyeScale); G.draw(M.expEye, X, 1, 1, 1, fl); X.pop();
+          }
+          if (M.expBrow && (ex.browTilt !== 0 || b.mad)) {
+            X.push().move(0, q[3] * (1.05 + ex.browY), q[3] * .55).rz(-sd * (ex.browTilt || .3)).scale(q[3] * 2.5); G.draw(M.expBrow, X, l[0] * .45, l[1] * .35, l[2] * .35, fl); X.pop();
+          }
+          if (f.gl && !dead) { X.push().move(0, 0, q[3] * .5).scale(q[3] * .62, q[3] * .68, q[3] * .5); G.draw(M.glowE, X, f.gl[0], f.gl[1], f.gl[2], 1); X.pop(); }
+          X.rz(sd * f.a).rx(-.95 + shut * 1.35).move(0, 0, -q[3] * .12).scale(q[3] * 1.17); G.draw(M.lid, X, l[0] * .82 * cr, l[1] * .82 * cg, l[2] * .82 * cb, fl); X.pop();
+        }
+        if (ex.mouth > 0.15 && M.expMouth && f.E.length) {
+          const nE = f.E.length; mx /= nE; my /= nE; mz /= nE; mr /= nE;
+          X.push().move(mx, my - mr * 1.55, mz + mr * .65).scale(mr * 2.2 * (0.6 + 0.6 * ex.mouth), mr * 2.4 * ex.mouth, mr * 1.6); G.draw(M.expMouth, X, 1, 1, 1, fl); X.pop();
+        }
+      }
       if (p.crown) { const c = p.crown; X.push().move(c[0], c[1], c[2]).rx(c[4]).rz(c[5]).scale(c[3]); G.draw(M.crown, X, 1, 1, 1, .15); X.pop(); }
       for (const k of p.kids) draw(k); X.pop();
     };

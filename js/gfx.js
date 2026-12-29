@@ -189,7 +189,7 @@ class Gfx {
     this.VP = new Float32Array(16); this.LP = new Float32Array(16); this.eye = [0, 0, 0]; this.R = [1, 0, 0]; this.U = [0, 1, 0];
     this.env = { L: [-.45, .82, .36], sun: [.6, .55, .45], amb: [.4, .42, .6], sky: [.6, .62, .75], fog: [.8, .85, 1], fogP: [-24, .07, 15, .12] };
     this.pl = new Float32Array(20); this.pc = new Float32Array(15); this.stats = { calls: 0, inst: 0 };
-    this.hook = null; this.fxOn = true;
+    this.hook = null; this.fxOn = true; this.bloomOn = false;
     /* 要暫時改畫法（巨獸皇冠、打擊震動、武器縮放……）就串在 hook 上，不再每幀換掉、刪掉 draw：draw 一直留在原型上，營地起伏、會動的造型這些包在原型上的也照樣接得到 */
     Object.defineProperty(this, 'draw', { value: Gfx.pass, writable: true, configurable: true });
   }
@@ -273,8 +273,9 @@ class Gfx {
       }
     };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, this.LP); pass(true);
-    const e = this.env; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const e = this.env; gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomBegin(w, h)); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const u = this.pM.u; gl.useProgram(this.pM.p); gl.uniformMatrix4fv(u.uVP, false, this.VP); gl.uniformMatrix4fv(u.uLP, false, this.LP); gl.uniform3fv(u.uL, this.Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); gl.uniform4fv(u.uPL, this.pl); gl.uniform3fv(u.uPC, this.pc); gl.uniform1f(u.uTx, 2.0 / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); if (u.uFx) gl.uniform1f(u.uFx, this.fxOn ? 1.0 : 0.0);
+
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st); gl.uniform1i(u.uSh, 0); pass(false);
     if (this.decN) {
       const d = this.pD; gl.useProgram(d.p); this.attrs(5); gl.uniformMatrix4fv(d.u.uVP, false, this.VP); gl.uniform3fv(d.u.uR, this.R); gl.uniform3fv(d.u.uU, this.U); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(d.u.uTex, 0);
@@ -283,6 +284,67 @@ class Gfx {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferData(gl.ARRAY_BUFFER, this.decA.subarray(0, this.decN * 16), gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 64, i * 16); ext.vertexAttribDivisorANGLE(1 + i, 1); }
       ext.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP, 0, 4, this.decN); this.stats.calls++;
     }
+    this.bloomEnd(w, h);
     for (const m of this.meshes) m.n = 0; this.decN = 0;
   }
+  /* PR B: Quarter-resolution separable Gaussian Bloom FBO (bypassed completely when bloomOn is false) */
+  bloomInit(w, h) {
+    const gl = this.gl;
+    if (!this.pBExt) {
+      const vs = 'attribute vec2 aQ; varying vec2 vUV; void main(){ vUV=aQ*.5+.5; gl_Position=vec4(aQ,0.,1.); }';
+      const fsExt = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS; void main(){ vec3 c=texture2D(uS,vUV).rgb; float l=dot(c,vec3(.299,.587,.114)); float b=max(0.,l-.88)*1.6; gl_FragColor=vec4(c*b,1.); }';
+      const fsBlur = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS; uniform vec2 uD; void main(){ vec3 c=texture2D(uS,vUV).rgb*.26; c+=(texture2D(uS,vUV+uD).rgb+texture2D(uS,vUV-uD).rgb)*.22; c+=(texture2D(uS,vUV+uD*2.).rgb+texture2D(uS,vUV-uD*2.).rgb)*.15; gl_FragColor=vec4(c,1.); }';
+      const fsComp = 'precision mediump float; varying vec2 vUV; uniform sampler2D uS,uB; uniform vec2 uInv; float lum(vec3 c){return dot(c,vec3(.299,.587,.114));} void main(){ vec3 cM=texture2D(uS,vUV).rgb; vec3 cNW=texture2D(uS,vUV+vec2(-uInv.x,-uInv.y)).rgb, cNE=texture2D(uS,vUV+vec2(uInv.x,-uInv.y)).rgb, cSW=texture2D(uS,vUV+vec2(-uInv.x,uInv.y)).rgb, cSE=texture2D(uS,vUV+vec2(uInv.x,uInv.y)).rgb; float lM=lum(cM),lNW=lum(cNW),lNE=lum(cNE),lSW=lum(cSW),lSE=lum(cSE); float lMin=min(lM,min(min(lNW,lNE),min(lSW,lSE))), lMax=max(lM,max(max(lNW,lNE),max(lSW,lSE))); vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE))); float dR=max((lNW+lNE+lSW+lSE)*.03125,.0078125); dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+dR),vec2(-4.),vec2(4.))*uInv; vec3 rA=.5*(texture2D(uS,vUV+dir*(1./3.-.5)).rgb+texture2D(uS,vUV+dir*(2./3.-.5)).rgb); float lA=lum(rA); vec3 s=(lA<lMin||lA>lMax)?cM:rA; vec3 b=texture2D(uB,vUV).rgb; gl_FragColor=vec4(min(vec3(1.),s+b*.22),1.); }';
+      this.pBExt = this.prog(vs, fsExt, ['aQ']);
+      this.pBBlur = this.prog(vs, fsBlur, ['aQ']);
+      this.pBComp = this.prog(vs, fsComp, ['aQ']);
+    }
+    const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2);
+    if (this._bw === w && this._bh === h && this._sfbo) return;
+    const mk = (W, H, depth) => {
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      let r = null;
+      if (depth) { r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); }
+      return { f, t, r, w: W, h: H };
+    };
+    for (const q of [this._sfbo, this._bfboA, this._bfboB]) if (q) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); if (q.r) gl.deleteRenderbuffer(q.r); }
+    this._sfbo = mk(w, h, true); this._bfboA = mk(bw, bh, false); this._bfboB = mk(bw, bh, false);
+    this._bw = w; this._bh = h;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  bloomBegin(w, h) {
+    if (!this.bloomOn) return null;
+    this.bloomInit(w, h);
+    return this._sfbo ? this._sfbo.f : null;
+  }
+  bloomEnd(w, h) {
+    if (!this.bloomOn || !this._sfbo) return;
+    const gl = this.gl, ext = this.inst, A = this._bfboA, B = this._bfboB;
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    this.attrs(1); gl.bindBuffer(gl.ARRAY_BUFFER, this.qb); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); ext.vertexAttribDivisorANGLE(0, 0);
+    // 1. Bright extract -> A (quarter-res)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, A.w, A.h);
+    gl.useProgram(this.pBExt.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._sfbo.t); gl.uniform1i(this.pBExt.u.uS, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // 2. Horizontal blur A -> B
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.f); gl.viewport(0, 0, B.w, B.h);
+    gl.useProgram(this.pBBlur.p); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(this.pBBlur.u.uS, 0); gl.uniform2f(this.pBBlur.u.uD, 1.4 / A.w, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // 3. Vertical blur B -> A
+    gl.bindFramebuffer(gl.FRAMEBUFFER, A.f); gl.viewport(0, 0, A.w, A.h);
+    gl.bindTexture(gl.TEXTURE_2D, B.t); gl.uniform2f(this.pBBlur.u.uD, 0, 1.4 / B.h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // 4. Composite scene + bloom -> screen
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.useProgram(this.pBComp.p); if (this.pBComp.u.uInv) gl.uniform2f(this.pBComp.u.uInv, 1 / w, 1 / h);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._sfbo.t); gl.uniform1i(this.pBComp.u.uS, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.uniform1i(this.pBComp.u.uB, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
 }
