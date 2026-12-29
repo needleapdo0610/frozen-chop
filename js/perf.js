@@ -15,7 +15,41 @@ void main(){ vec4 p=vec4(aP,1.); vec3 w=vec3(dot(i0,p),dot(i1,p),dot(i2,p));
  vN=normalize(c0*aN.x/max(dot(c0,c0),1e-8)+c1*aN.y/max(dot(c1,c1),1e-8)+c2*aN.z/max(dot(c2,c2),1e-8));
  vC=aC*iT.rgb; vG=iT.a; vW=w; vS=(uLP*vec4(w,1.)).xyz; gl_Position=uVP*vec4(w,1.); }`;
 /* CUT：會挖洞的樹才用（有 discard 的著色器，手機就沒辦法先跳過被擋住的點）。NL：這一批照得到幾盞燈 */
-const PERF_FS = (cut, nl) => `precision mediump float;
+const PERF_FS = (cut, nl, fx = 1) => fx ? `precision mediump float;
+varying vec3 vN,vC; varying highp vec3 vW,vS; varying float vG;
+uniform highp sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog; uniform highp vec3 uEye; uniform highp vec4 uFogP; uniform vec4 uMat; uniform highp vec2 uRes; uniform highp float uTx;
+${nl ? `uniform highp vec4 uPL[${nl}]; uniform vec3 uPC[${nl}];` : ''}
+highp float dec(highp vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
+float sh(vec2 o,highp float z){return step(z,dec(texture2D(uSh,vS.xy*.5+.5+o*uTx)));}
+float h2(highp vec2 p){highp vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+void main(){${cut ? ' if(vG<0.){ highp vec2 q=mod(floor(gl_FragCoord.xy),2.); float b=(q.x<.5?(q.y<.5?.2:.8):(q.y<.5?1.:.45)); if(b<-vG) discard; }' : ''}
+ highp float f0=max((uFogP.x-vW.z)*uFogP.y,(abs(vW.x)-uFogP.z)*uFogP.w); if(f0>=1.){ gl_FragColor=vec4(uFog,1.); return; }
+ vec3 n=normalize(vN); vec3 V=normalize(vec3(uEye-vW));
+ vec3 baseC=vC;
+ if(uMat.z>.5&&n.y>.55){
+  float isSnow=smoothstep(.68,.84,baseC.b);
+  float spk=h2(floor(vW.xz*16.0));
+  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.985)*6.0*isSnow);
+ }
+ float ndl=dot(n,uL); float lit=smoothstep(-.12,.62,ndl); float s=1.;
+ if(lit>0.){ highp vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){ highp float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.));
+  s=.2*(sh(vec2(-1.05,-.44),z)+sh(vec2(.44,-1.05),z)+sh(vec2(1.05,.44),z)+sh(vec2(-.44,1.05),z)+sh(vec2(0.),z)); } }
+ vec3 shCol=mix(vec3(.64,.66,.84),vec3(1.),s);
+ float litS=min(lit,mix(.06,1.,s));
+ vec3 c=baseC*(mix(uAmb,uSky,n.y*.5+.5)*shCol+uSun*litS);
+ if(uMat.x>.01){
+  vec3 H=normalize(uL+V);
+  float nh=max(0.,dot(n,H)); float s2=nh*nh; s2*=s2; s2*=s2; s2*=s2; s2*=s2;
+  c+=vec3(1.,.96,.92)*(s2*nh*nh*uMat.x*(.35+.65*litS));
+ }
+${nl ? ` for(int i=0;i<${nl};i++){ highp vec3 d=uPL[i].xyz-vW; highp float r=uPL[i].w; float a=1.-dot(d,d)/(r*r); if(a>0.) c+=baseC*uPC[i]*(a*a*(.45+.55*max(0.,dot(n,vec3(normalize(d)))))); }` : ''}
+ float rm=1.-max(0.,dot(n,V));
+ c+=mix(uSky,vec3(.86,.95,1.),.45)*(rm*rm*rm*.38*uMat.w*(.45+.55*litS));
+ c=mix(c,baseC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
+ float f=max(0.,f0); c=mix(c,uFog,f*f*(3.-2.*f)*.58);
+ float l=dot(c,vec3(.299,.587,.114));
+ c=mix(vec3(l),c,1.34)*.855+mix(vec3(-.034,-.028,-.008),vec3(.006,.004,-.006),clamp(l*1.5-.15,0.,1.));
+ gl_FragColor=vec4(clamp(c,0.,1.),1.); }` : `precision mediump float;
 varying vec3 vN,vC; varying highp vec3 vW,vS; varying float vG;
 uniform highp sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog; uniform highp vec3 uEye; uniform highp vec4 uFogP; uniform highp float uTx;
 ${nl ? `uniform highp vec4 uPL[${nl}]; uniform vec3 uPC[${nl}];` : ''}
@@ -168,7 +202,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     const gl = g.gl; g.fr = 0; g.vx = gl.getExtension('OES_vertex_array_object'); g.sM = new Slots(g, 'M'); g.sM.w = 16; g.sS = new Slots(g, 'S'); g.sS.w = 12; g.pg = {}; g.sLP = new Float32Array(16); g.shT = -1e9; g.vs = new Set();
     /* 先把會用到的著色器都編好，玩到一半才不會頓一下 */ for (const n of [0, 2, 5]) prog(g, 0, n); prog(g, 1, 5); if (typeof PEN !== 'undefined' && PEN.ready) PEN.ready(g);
   };
-  const prog = (g, cut, nl) => { const k = cut + '_' + nl; return g.pg[k] || (g.pg[k] = g.prog(PERF_VS, PERF_FS(cut, nl), ['aP', 'aN', 'aC', 'i0', 'i1', 'i2', 'iT'])); };
+  const prog = (g, cut, nl, fx = 1) => { const k = cut + '_' + nl + '_' + (fx ? 1 : 0); return g.pg[k] || (g.pg[k] = g.prog(PERF_VS, PERF_FS(cut, nl, fx), ['aP', 'aN', 'aC', 'i0', 'i1', 'i2', 'iT'])); };
   G.setShadow = function (s) { if (this.ss === s && this.sf) return; set0.call(this, s); this.shT = -1e9; };
   /* 接線：哪個欄位在緩衝區的哪裡 */
   const wire = (g, m, sh) => {
@@ -177,9 +211,11 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     gl.bindBuffer(gl.ARRAY_BUFFER, S.b); const b = sh ? 1 : 3, n = sh ? 3 : 4, w = S.w * 4; for (let i = 0; i < n; i++) { gl.enableVertexAttribArray(b + i); gl.vertexAttribPointer(b + i, 4, gl.FLOAT, false, w, m[k + 'o'] * w + i * 16); e.vertexAttribDivisorANGLE(b + i, 1); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gm.eb);
   };
-  const drawAll = (g, L, cnt, sh) => {
+  const DEF_MAT = new Float32Array([0.08, 18, 0, 1]), SNOW_MAT = new Float32Array([0, 8, 1, 0]);
+  const drawAll = (g, L, cnt, sh, uMat) => {
     const S = sh ? g.sS : g.sM, k = S.k, V = g.vx, e = g.inst, gl = g.gl; if (!V) g.attrs(sh ? 4 : 7);
-    for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); const gm = sh && m.shMesh || m; e.drawElementsInstancedANGLE(gl.TRIANGLES, gm.ct, gm.it, 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += gm.ct / 3 * n; }
+    let lastM = null;
+    for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); if (!sh && uMat) { const mv = m.mat || (m.ground ? SNOW_MAT : DEF_MAT); if (mv !== lastM) { gl.uniform4fv(uMat, mv); lastM = mv; } } const gm = sh && m.shMesh || m; e.drawElementsInstancedANGLE(gl.TRIANGLES, gm.ct, gm.it, 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += gm.ct / 3 * n; }
   };
   G.flush = function (w, h, tex) {
     const gl = this.gl, e = this.env, V = this.VP, LP0 = this.LP, st = PERF.stats; if (!this.pg) init(this); if (PERF.dry) { for (const m of this.meshes) m.n = 0; this.decN = 0; return; } this.fr++; st.calls = st.tris = st.shTris = st.sh = 0;
@@ -213,9 +249,10 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     if (re) { st.sh = 1; this.sS.fit(Sh, 'k2'); put(this.sS, 2, [Sh]); gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, P); drawAll(this, Sh, 'k2', 1); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st);
-    const use = (cut, n) => { const p = prog(this, cut, n), u = p.u; gl.useProgram(p.p); if (p.fr === this.fr) return; p.fr = this.fr; gl.uniformMatrix4fv(u.uVP, false, V); gl.uniformMatrix4fv(u.uLP, false, P); gl.uniform3fv(u.uL, Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); if (n) { gl.uniform4fv(u.uPL, U.pl.subarray(0, n * 4)); gl.uniform3fv(u.uPC, U.pc.subarray(0, n * 3)); } gl.uniform1f(u.uTx, 1.3 / this.ss); gl.uniform1i(u.uSh, 0); };
-    const NL = nl === 0 ? 0 : nl < 3 ? 2 : 5; /* 人和東西先畫，地面最後：被擋住的地面就不用算了 */ if (A.length) { use(1, 5); drawAll(this, A, 'k1', 0); } if (B.length) { use(0, NL); drawAll(this, B, 'k1', 0); } if (C.length) { use(0, 0); drawAll(this, C, 'k1', 0); }
-    if (D.length) { const a = this._dA || (this._dA = []), b = this._dB || (this._dB = []); a.length = 0; b.length = 0; for (let i = 0; i < D.length; i++) (D[i].li ? b : a).push(D[i]); if (a.length) { use(0, 0); drawAll(this, a, 'k1', 0); } if (b.length) { use(0, NL); drawAll(this, b, 'k1', 0); } }
+    const fxOn = this.fxOn !== false ? 1 : 0;
+    const use = (cut, n) => { const p = prog(this, cut, n, fxOn), u = p.u; gl.useProgram(p.p); if (p.fr === this.fr) return u.uMat; p.fr = this.fr; gl.uniformMatrix4fv(u.uVP, false, V); gl.uniformMatrix4fv(u.uLP, false, P); gl.uniform3fv(u.uL, Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); if (n) { gl.uniform4fv(u.uPL, U.pl.subarray(0, n * 4)); gl.uniform3fv(u.uPC, U.pc.subarray(0, n * 3)); } gl.uniform1f(u.uTx, (fxOn ? 1.65 : 1.3) / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); gl.uniform1i(u.uSh, 0); return u.uMat; };
+    const NL = nl === 0 ? 0 : nl < 3 ? 2 : 5; /* 人和東西先畫，地面最後：被擋住的地面就不用算了 */ if (A.length) { const um = use(1, 5); drawAll(this, A, 'k1', 0, um); } if (B.length) { const um = use(0, NL); drawAll(this, B, 'k1', 0, um); } if (C.length) { const um = use(0, 0); drawAll(this, C, 'k1', 0, um); }
+    if (D.length) { const a = this._dA || (this._dA = []), b = this._dB || (this._dB = []); a.length = 0; b.length = 0; for (let i = 0; i < D.length; i++) (D[i].li ? b : a).push(D[i]); if (a.length) { const um = use(0, 0); drawAll(this, a, 'k1', 0, um); } if (b.length) { const um = use(0, NL); drawAll(this, b, 'k1', 0, um); } }
     if (this.vx) this.vx.bindVertexArrayOES(null);
     if (this.vx && this.fr < 4 && gl.getError && gl.getError() && !gl.isContextLost()) { console.warn('VAO 不能用，改回一個一個接線'); this.vx = null; this.shT = -1e9; } /* 有的顯示卡說有 VAO 卻不能用，畫面會整片空白 */
     if (this.decN) {

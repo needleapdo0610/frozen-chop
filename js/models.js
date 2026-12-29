@@ -293,6 +293,16 @@ function buildModels(G) {
   mk('flame', g => g.lathe([[0, 1.0], [.16, .62], [.27, .3], [.2, .06], [0, 0]], [C(0xffe07a), C(0xffb52e), C(0xff8a2a), C(0xff6a1f)], 9), { cast: false });
   mk('veinR', g => { const rn = seeded(21); for (let i = 0; i < 13; i++) { const a = rn() * 6.28, r = .3 + rn() * 1.3; g.at(Math.sin(a) * r, .2, Math.cos(a) * r * .85, q => q.tf(k => k.ry(rn() * 6).rz((rn() - .5) * .5), v => v.box(.9 + rn() * .6, .7 + (1.6 - r) * 1.0, .8 + rn() * .5, [C(0x5a6390), C(0x6a74a4), C(0x4c547e)][i % 3], .14, 1))); } });
   mk('veinC', g => { const rn = seeded(5); for (let i = 0; i < 12; i++) { const a = rn() * 6.28, r = .2 + rn() * 1.45, h = .7 + rn() * .8; g.at(Math.sin(a) * r, .75 - r * .2, Math.cos(a) * r * .85, q => q.tf(k => k.rz(-Math.sin(a) * .5).rx(Math.cos(a) * .5), v => v.lathe([[0, h], [.17, h * .7], [.2, 0]], [C(0xe6fbff), i % 2 ? ice : iceD], 5))); } });
+  
+  /* PR A: tag meat specular, snow noise, and actor Fresnel rim materials */
+  const setMat = (k, mat) => { if (M[k]) M[k].mat = new Float32Array(mat); };
+  for (const k of ['slice', 'sliceL', 'wound', 'dish']) setMat(k, [0.95, 48, 0, 1.38]);
+  for (const k of ['ground0', 'ground1']) { if (M[k]) { M[k].ground = true; M[k].mat = new Float32Array([0, 8, 1, 0]); } }
+  if (typeof M.street === 'function') {
+    const st0 = M.street;
+    M.street = function (m) { const mesh = st0.call(this, m); if (mesh) { mesh.ground = true; mesh.mat = new Float32Array([0, 8, 1, 0]); } return mesh; };
+  }
+  for (const k of ['peng', 'yakF', 'yakHF', 'boarF', 'boarHF', 'mamF', 'mamHF', 'rhinoF', 'rhinoHF', 'deerF', 'deerHF']) setMat(k, [0.14, 22, 0, 1.32]);
   return M;
 }
 const lerpN = (a, b, t) => a + (b - a) * t;

@@ -106,21 +106,52 @@ void main(){ vec4 p=vec4(aP,1.); vec3 w=vec3(dot(i0,p),dot(i1,p),dot(i2,p));
  vC=aC*iT.rgb; vG=iT.a; vW=w; vS=uLP*vec4(w,1.); gl_Position=uVP*vec4(w,1.); }`;
 const FS_MESH = `precision highp float;
 varying vec3 vN,vC,vW; varying vec4 vS; varying float vG;
-uniform sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog,uEye; uniform vec4 uFogP; uniform vec4 uPL[5]; uniform vec3 uPC[5]; uniform float uTx;
+uniform sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog,uEye; uniform vec4 uFogP,uMat; uniform vec2 uRes; uniform vec4 uPL[5]; uniform vec3 uPC[5]; uniform float uTx,uFx;
 float dec(vec4 c){return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float sh(vec2 o,float z){return step(z,dec(texture2D(uSh,vS.xy*.5+.5+o*uTx)));}
+float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 grade(vec3 c){
+ float l=dot(c,vec3(.299,.587,.114));
+ c=mix(vec3(l),c,1.34);
+ c*=.855;
+ c+=mix(vec3(-.034,-.028,-.008),vec3(.006,.004,-.006),clamp(l*1.5-.15,0.,1.));
+ c=clamp(c,0.,1.2);
+ c=mix(c,c*c*(3.-2.*c),.15);
+ vec2 uv=gl_FragCoord.xy/max(uRes,vec2(1.))-vec2(.5);
+ return clamp(c*(1.-dot(uv,uv)*.26),0.,1.);
+}
 void main(){ if(vG<0.){ vec2 q=mod(floor(gl_FragCoord.xy),2.); float b=(q.x<.5?(q.y<.5?.2:.8):(q.y<.5?1.:.45)); if(b<-vG) discard; } // 擋住主角的樹畫成網點半透明
- vec3 n=normalize(vN); vec3 V=normalize(uEye-vW); 
- float ndl=dot(n,uL); float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.)); float s=0.;
- vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){ s=sh(vec2(-.9,-.4),z)+sh(vec2(.4,-.9),z)+sh(vec2(.9,.4),z)+sh(vec2(-.4,.9),z)+sh(vec2(0.),z); s*=.2; } else s=1.;
- float lit=smoothstep(-.12,.62,ndl); lit=min(lit,mix(0.,1.,s)); 
- vec3 amb=mix(uAmb,uSky,n.y*.5+.5);
- vec3 c=vC*(amb+uSun*lit);
- for(int i=0;i<5;i++){ vec3 d=uPL[i].xyz-vW; float r=uPL[i].w; float a=max(0.,1.-dot(d,d)/(r*r)); c+=vC*uPC[i]*a*a*(.45+.55*max(0.,dot(n,normalize(d)))); }
- float rim=pow(1.-max(0.,dot(n,V)),3.); c+=uSky*rim*.28*(.4+.6*lit);
- c=mix(c,vC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
- float f=clamp((uFogP.x-vW.z)*uFogP.y,0.,1.); f=max(f,clamp((abs(vW.x)-uFogP.z)*uFogP.w,0.,1.)); c=mix(c,uFog,f*f*(3.-2.*f));
- gl_FragColor=vec4(c,1.); }`;
+ vec3 n=normalize(vN); vec3 V=normalize(uEye-vW);
+ vec3 baseC=vC;
+ if(uFx>.5&&uMat.z>.5&&n.y>.55){
+  float isSnow=smoothstep(.68,.84,baseC.b);
+  vec2 wp=vW.xz;
+  float n1=h2(floor(wp*1.5));
+  baseC+=isSnow*mix(vec3(-.018,-.009,.028),vec3(.022,.019,.014),n1)*.75;
+  float spk=h2(floor(wp*16.0));
+  baseC+=vec3(.95,.98,1.)*(max(0.,spk-.985)*6.0*isSnow);
+ }
+ float ndl=dot(n,uL); float z=vS.z*.5+.5-.0016-.0022*(1.-clamp(ndl,0.,1.)); float s=1.;
+ vec2 sp=abs(vS.xy); if(max(sp.x,sp.y)<.98){
+  s=(sh(vec2(-1.15,-.48),z)+sh(vec2(.48,-1.15),z)+sh(vec2(1.15,.48),z)+sh(vec2(-.48,1.15),z)+sh(vec2(0.),z))*.2;
+ }
+ float lit=smoothstep(-.12,.62,ndl);
+ vec3 shCol=mix(vec3(.64,.66,.84),vec3(1.),s);
+ float litS=min(lit,mix(.06,1.,s));
+ vec3 amb=mix(uAmb,uSky,n.y*.5+.5)*shCol;
+ vec3 c=baseC*(amb+uSun*litS);
+ if(uMat.x>.01){
+  vec3 H=normalize(uL+V);
+  float nh=max(0.,dot(n,H)); float s2=nh*nh; s2*=s2; s2*=s2; s2*=s2; s2*=s2;
+  c+=vec3(1.,.96,.92)*(s2*nh*nh*uMat.x*(.35+.65*litS));
+ }
+ for(int i=0;i<5;i++){ vec3 d=uPL[i].xyz-vW; float r=uPL[i].w; float a=max(0.,1.-dot(d,d)/(r*r)); c+=baseC*uPC[i]*a*a*(.45+.55*max(0.,dot(n,normalize(d)))); }
+ float rm=1.-max(0.,dot(n,V));
+ vec3 rimC=mix(uSky,vec3(.86,.95,1.),.45);
+ c+=rimC*(rm*rm*rm*.38*uMat.w*(.45+.55*litS));
+ c=mix(c,baseC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
+ float f=clamp((uFogP.x-vW.z)*uFogP.y,0.,1.); f=max(f,clamp((abs(vW.x)-uFogP.z)*uFogP.w,0.,1.)); c=mix(c,uFog,f*f*(3.-2.*f)*(uFx>.5?.58:1.));
+ gl_FragColor=vec4(uFx>.5?grade(c):c,1.); }`;
 const FS_SHADOW = `precision highp float; void main(){ float z=gl_FragCoord.z; vec4 e=fract(z*vec4(1.,255.,65025.,16581375.)); e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.); gl_FragColor=e; }`;
 const VS_SHADOW = `attribute vec3 aP; attribute vec4 i0,i1,i2; uniform mat4 uLP; void main(){ vec4 p=vec4(aP,1.); gl_Position=uLP*vec4(dot(i0,p),dot(i1,p),dot(i2,p),1.); }`;
 
@@ -158,7 +189,7 @@ class Gfx {
     this.VP = new Float32Array(16); this.LP = new Float32Array(16); this.eye = [0, 0, 0]; this.R = [1, 0, 0]; this.U = [0, 1, 0];
     this.env = { L: [-.45, .82, .36], sun: [.6, .55, .45], amb: [.4, .42, .6], sky: [.6, .62, .75], fog: [.8, .85, 1], fogP: [-24, .07, 15, .12] };
     this.pl = new Float32Array(20); this.pc = new Float32Array(15); this.stats = { calls: 0, inst: 0 };
-    this.hook = null;
+    this.hook = null; this.fxOn = true;
     /* 要暫時改畫法（巨獸皇冠、打擊震動、武器縮放……）就串在 hook 上，不再每幀換掉、刪掉 draw：draw 一直留在原型上，營地起伏、會動的造型這些包在原型上的也照樣接得到 */
     Object.defineProperty(this, 'draw', { value: Gfx.pass, writable: true, configurable: true });
   }
@@ -243,7 +274,7 @@ class Gfx {
     };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sf); gl.viewport(0, 0, this.ss, this.ss); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.pS.p); gl.uniformMatrix4fv(this.pS.u.uLP, false, this.LP); pass(true);
     const e = this.env; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(e.fog[0], e.fog[1], e.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const u = this.pM.u; gl.useProgram(this.pM.p); gl.uniformMatrix4fv(u.uVP, false, this.VP); gl.uniformMatrix4fv(u.uLP, false, this.LP); gl.uniform3fv(u.uL, this.Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); gl.uniform4fv(u.uPL, this.pl); gl.uniform3fv(u.uPC, this.pc); gl.uniform1f(u.uTx, 1.3 / this.ss);
+    const u = this.pM.u; gl.useProgram(this.pM.p); gl.uniformMatrix4fv(u.uVP, false, this.VP); gl.uniformMatrix4fv(u.uLP, false, this.LP); gl.uniform3fv(u.uL, this.Ln); gl.uniform3fv(u.uSun, e.sun); gl.uniform3fv(u.uAmb, e.amb); gl.uniform3fv(u.uSky, e.sky); gl.uniform3fv(u.uFog, e.fog); gl.uniform4fv(u.uFogP, e.fogP); gl.uniform3fv(u.uEye, this.eye); gl.uniform4fv(u.uPL, this.pl); gl.uniform3fv(u.uPC, this.pc); gl.uniform1f(u.uTx, 2.0 / this.ss); if (u.uRes) gl.uniform2f(u.uRes, w, h); if (u.uFx) gl.uniform1f(u.uFx, this.fxOn ? 1.0 : 0.0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.st); gl.uniform1i(u.uSh, 0); pass(false);
     if (this.decN) {
       const d = this.pD; gl.useProgram(d.p); this.attrs(5); gl.uniformMatrix4fv(d.u.uVP, false, this.VP); gl.uniform3fv(d.u.uR, this.R); gl.uniform3fv(d.u.uU, this.U); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(d.u.uTex, 0);
