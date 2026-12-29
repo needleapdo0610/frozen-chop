@@ -43,9 +43,7 @@ test('explicit user FX settings persist across Sim save/load and SaveCode round-
   assert.equal(typeof sim1.s.set.fxParts, 'boolean');
   assert.equal(typeof sim1.s.set.fxBloom, 'boolean');
 
-  sim1.s.set.fxTrail = false;
-  sim1.s.set.fxParts = true;
-  sim1.s.set.fxBloom = true;
+  for (const [k, value] of Object.entries({ fxTrail: false, fxParts: true, fxBloom: true })) Object.defineProperty(sim1.s.set, k, { value, writable: true, enumerable: true, configurable: true });
   const serialized = JSON.stringify(sim1.s);
   const sim2 = new X.Sim(JSON.parse(serialized), () => {});
   assert.equal(sim2.s.set.fxTrail, false);
@@ -89,4 +87,13 @@ test('all-off FX settings disable both shader FX gate (fxOn) and bloom FBO (bloo
   assert.equal(!!off.fxBloom, false);
   const oneOn = ART.resolveFx({ fxTrail: true, fxParts: false, fxBloom: false });
   assert.equal(!!(oneOn.fxTrail || oneOn.fxParts || oneOn.fxBloom), true);
+});
+
+test('default FX settings stay runtime-only until explicitly saved', () => {
+  const sim = new X.Sim({ v: 1, stage: 5, set: { snd: true, auto: true } }, () => {});
+  const saved = sim.save();
+  for (const k of ['fxTrail', 'fxParts', 'fxBloom']) {
+    assert.equal(typeof sim.s.set[k], 'boolean', k + ' has a runtime default');
+    assert.equal(Object.prototype.hasOwnProperty.call(saved.set, k), false, k + ' default is not written to the save');
+  }
 });

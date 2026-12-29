@@ -85,6 +85,17 @@ const ART = {
     if (s.fxBloom === undefined) s.fxBloom = d.fxBloom;
     return s;
   },
+  /* Apply platform defaults at runtime; only explicit user choices are written into saves. */
+  loadFx(set) {
+    const d = this.fxDefaults(), s = set ? { ...set } : {};
+    for (const k of ['fxTrail', 'fxParts', 'fxBloom']) {
+      if (s[k] === undefined) {
+        const value = set && set[k] !== undefined ? set[k] : d[k];
+        Object.defineProperty(s, k, { value, writable: true, enumerable: false, configurable: true });
+      }
+    }
+    return s;
+  },
   /* 粒子與滿畫面肉塊硬上限 */
   caps(mob) {
     const m = mob !== undefined ? !!mob : this.isMobile();
