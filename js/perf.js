@@ -46,9 +46,9 @@ ${nl ? ` for(int i=0;i<${nl};i++){ highp vec3 d=uPL[i].xyz-vW; highp float r=uPL
  float rm=1.-max(0.,dot(n,V));
  c+=mix(uSky,vec3(.86,.95,1.),.45)*(rm*rm*rm*.38*uMat.w*(.45+.55*litS));
  c=mix(c,baseC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
- float f=max(0.,f0); c=mix(c,uFog,f*f*(3.-2.*f));
+ float f=max(0.,f0); c=mix(c,uFog,f*f*(3.-2.*f)*.58);
  float l=dot(c,vec3(.299,.587,.114));
- c=mix(vec3(l),c,1.34)*.90+mix(vec3(-.028,-.022,-.004),vec3(.012,.008,-.004),clamp(l*1.5-.15,0.,1.));
+ c=mix(vec3(l),c,1.34)*.855+mix(vec3(-.034,-.028,-.008),vec3(.006,.004,-.006),clamp(l*1.5-.15,0.,1.));
  gl_FragColor=vec4(clamp(c,0.,1.),1.); }` : `precision mediump float;
 varying vec3 vN,vC; varying highp vec3 vW,vS; varying float vG;
 uniform highp sampler2D uSh; uniform vec3 uL,uSun,uAmb,uSky,uFog; uniform highp vec3 uEye; uniform highp vec4 uFogP; uniform highp float uTx;

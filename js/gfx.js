@@ -113,8 +113,8 @@ float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fr
 vec3 grade(vec3 c){
  float l=dot(c,vec3(.299,.587,.114));
  c=mix(vec3(l),c,1.34);
- c*=.90;
- c+=mix(vec3(-.028,-.022,-.004),vec3(.012,.008,-.004),clamp(l*1.5-.15,0.,1.));
+ c*=.855;
+ c+=mix(vec3(-.034,-.028,-.008),vec3(.006,.004,-.006),clamp(l*1.5-.15,0.,1.));
  c=clamp(c,0.,1.2);
  c=mix(c,c*c*(3.-2.*c),.15);
  vec2 uv=gl_FragCoord.xy/max(uRes,vec2(1.))-vec2(.5);
@@ -150,7 +150,7 @@ void main(){ if(vG<0.){ vec2 q=mod(floor(gl_FragCoord.xy),2.); float b=(q.x<.5?(
  vec3 rimC=mix(uSky,vec3(.86,.95,1.),.45);
  c+=rimC*(rm*rm*rm*.38*uMat.w*(.45+.55*litS));
  c=mix(c,baseC*1.12,clamp(vG,0.,1.)); if(vG>1.) c=mix(c,vec3(1.),min(1.,vG-1.));
- float f=clamp((uFogP.x-vW.z)*uFogP.y,0.,1.); f=max(f,clamp((abs(vW.x)-uFogP.z)*uFogP.w,0.,1.)); c=mix(c,uFog,f*f*(3.-2.*f));
+ float f=clamp((uFogP.x-vW.z)*uFogP.y,0.,1.); f=max(f,clamp((abs(vW.x)-uFogP.z)*uFogP.w,0.,1.)); c=mix(c,uFog,f*f*(3.-2.*f)*(uFx>.5?.58:1.));
  gl_FragColor=vec4(uFx>.5?grade(c):c,1.); }`;
 const FS_SHADOW = `precision highp float; void main(){ float z=gl_FragCoord.z; vec4 e=fract(z*vec4(1.,255.,65025.,16581375.)); e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.); gl_FragColor=e; }`;
 const VS_SHADOW = `attribute vec3 aP; attribute vec4 i0,i1,i2; uniform mat4 uLP; void main(){ vec4 p=vec4(aP,1.); gl_Position=uLP*vec4(dot(i0,p),dot(i1,p),dot(i2,p),1.); }`;
