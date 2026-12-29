@@ -64,7 +64,7 @@ class View {
         const isCombo = ((this.sim.p && this.sim.p.combo) || 0) >= 4 || !!(this.sim.p && this.sim.p.rage > 0) || !!d.sup;
         if (fxSet.fxTrail && typeof ART !== 'undefined') {
           const ang = Math.atan2(MAP.beast[0] - p.x, MAP.beast[1] - p.z);
-          ART.capPush(this.fxArcs, { x: p.x, y: 1.05, z: p.z, a: ang, r: isCombo ? 2.75 : 2.25, t: 0, T: isCombo ? 0.24 : 0.18, c: isCombo ? [0.12, 0.78, 1.0] : [1.0, 0.78, 0.32], cyan: isCombo }, 10);
+          ART.capPush(this.fxArcs, { x: p.x, y: 1.05, z: p.z, a: ang, r: isCombo ? 4.4 : 3.4, t: 0, T: isCombo ? 0.24 : 0.18, c: isCombo ? [0.12, 0.78, 1.0] : [1.0, 0.78, 0.32], cyan: isCombo }, 10);
         }
         if (fxSet.fxParts && typeof ART !== 'undefined') {
           const hx0 = d.far ? d.far.hx : (d.x + MAP.beast[0]) * 0.5, hz0 = d.far ? d.far.hz : (d.z + MAP.beast[1]) * 0.5;
@@ -73,9 +73,9 @@ class View {
             const ba = R() * 6.283, sp0 = 2.4 + R() * 3.8;
             this.part({ x: hx0 + (R() - .5) * .6, y: 1.1 + R() * .7, z: hz0 + (R() - .5) * .5, vx: Math.cos(ba) * sp0, vy: 2.2 + R() * 3.2, vz: Math.sin(ba) * sp0, g: 11, k: 10, s: .32 + R() * .26, grow: 1.1, c: [.78, .88, 1], a: .62, life: .42 + R() * .2 });
           }
-          for (let i = 0; i < (isCombo ? 4 : 2); i++) {
+          for (let i = 0; i < (isCombo ? 7 : 5); i++) {
             const ba = R() * 6.283, sp0 = 2.8 + R() * 4.2;
-            ART.capPush(this.fxMeats, { x: hx0, y: 1.45 + R() * .4, z: hz0, vx: Math.cos(ba) * sp0, vy: 4.5 + R() * 3.5, vz: Math.sin(ba) * sp0, rx: R() * 6, ry: R() * 6, s: .95 + R() * .45, t: 0, life: .85, land: -1 }, mCap);
+            ART.capPush(this.fxMeats, { x: hx0, y: 1.45 + R() * .4, z: hz0, vx: Math.cos(ba) * sp0, vy: 4.5 + R() * 3.5, vz: Math.sin(ba) * sp0, rx: R() * 6, ry: R() * 6, s: 1.85 + R() * .7, t: 0, life: .85, land: -1 }, mCap);
           }
         } this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.vStop || 0, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > (this.vStop || 0)) { this.vStop = hs; this.lastStop = this.t; this.vStopPose = null; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
@@ -288,7 +288,7 @@ class View {
     /* 肉片、飛行物 */
     { const mLim = typeof ART !== 'undefined' ? ART.caps().meat : 160; let mDrawn = 0;
     for (const it of S.items) if (mDrawn < mLim && vis(it.x, it.z)) { mDrawn++; X.reset().move(it.x, it.y + Math.abs(it.rot * 7.3) % 1 * .05, it.z).ry(it.rot); if (!it.rest) X.rx(it.t * 9 + it.tilt); const sc = it.gold ? 1.15 : 1.05; X.scale(sc); G.draw(it.gold ? M.gslice : M.slice, X, 1, 1, 1, it.gold ? .3 : 0); }
-    for (const fm of this.fxMeats) if (mDrawn < mLim) { mDrawn++; const lq = fm.land >= 0 && typeof ART !== 'undefined' ? ART.squash(fm.land, .85) : { sx: 1, sy: 1, sz: 1 }; const fade = fm.t > fm.life * .72 ? Math.max(.05, 1 - (fm.t - fm.life * .72) / (fm.life * .28)) : 1; X.reset().move(fm.x, fm.y, fm.z).ry(fm.ry).rx(fm.rx).scale(fm.s * fade * lq.sx, fm.s * fade * lq.sy, fm.s * fade * lq.sz); G.draw(M.slice, X, 1.18, 0.72, 0.68, .22); } }
+    for (const fm of this.fxMeats) if (mDrawn < mLim) { mDrawn++; const lq = fm.land >= 0 && typeof ART !== 'undefined' ? ART.squash(fm.land, .85) : { sx: 1, sy: 1, sz: 1 }; const fade = fm.t > fm.life * .72 ? Math.max(.05, 1 - (fm.t - fm.life * .72) / (fm.life * .28)) : 1; X.reset().move(fm.x, fm.y, fm.z).ry(fm.ry).rx(fm.rx).scale(fm.s * fade * lq.sx, fm.s * fade * lq.sy * 2.6, fm.s * fade * lq.sz); G.draw(M.slice, X, 1.28, 0.42, 0.40, .55); } }
     for (const it of S.logs) if (vis(it.x, it.z)) { X.reset().move(it.x, it.y + Math.abs(it.rot * 7.3) % 1 * .05, it.z).ry(it.rot); if (!it.rest) X.rx(it.t * 8); G.draw(M.log, X); }
     for (const f of S.flyers) { const k = Math.min(1, f.t), b = f.b === 'head' ? [p.x, 1.9 + (this.towH || 0), p.z] : f.b === 'hand' ? [p.x + sn * .5, .9 + (H ? H.n * .16 : 0), p.z + cs * .5] : f.b; const x = lerp(f.a[0], b[0], k), z = lerp(f.a[2], b[2], k), y = lerp(f.a[1], b[1], k) + Math.sin(k * Math.PI) * f.h; X.reset().move(x, y, z).ry(f.r + k * 5).rx(k * 6); if (f.kind.startsWith('fish')) { const q = FISH[+f.kind[4]], c = hex(q.col); X.scale(q.s); G.draw(M.fishM, X, c[0], c[1], c[2], .1); } else if (f.kind === 'dish') this.food(0); else if (f.kind === 'blade') this.blade(X, 1.1); else if (f.kind.startsWith('good')) this.good(+f.kind[4], X); else G.draw(M[{ meat: 'slice', ore: 'ore', ingot: 'ingot', dish: 'dish', coin: 'coin', log: 'log', crate: 'crate', bundle: 'coin' }[f.kind]], X, 1, 1, 1, f.kind === 'ingot' ? .8 : f.kind === 'coin' ? .25 : 0); }
     for (const q of S.shots) { if (q.k === 'snow' || q.k === 'barrel') { const k = q.t; X.reset().move(lerp(q.a[0], q.b[0], k), lerp(q.a[1], q.b[1], k) + Math.sin(k * Math.PI) * q.h, lerp(q.a[2], q.b[2], k)).rx(k * 9).rz(k * 5).scale(q.k === 'snow' ? 1.2 : 1.7); G.draw(q.k === 'snow' ? M.snowb : M.barrelM, X); continue; } const k = q.t, x = lerp(q.a[0], q.b[0], k), z = lerp(q.a[2], q.b[2], k), y = lerp(q.a[1], q.b[1], k) + Math.sin(k * Math.PI) * q.h, k2 = k + .02, dy = lerp(q.a[1], q.b[1], k2) + Math.sin(k2 * Math.PI) * q.h - y, dx = (q.b[0] - q.a[0]) * .02, dz = (q.b[2] - q.a[2]) * .02; X.reset().move(x, y, z).ry(Math.atan2(dx, dz)).rx(q.k === 'arrow' ? -Math.atan2(dy, Math.hypot(dx, dz)) : k * 7); G.draw(M[q.k === 'arrow' ? 'arrow' : 'ibrick'], X); }
@@ -317,12 +317,15 @@ class View {
     for (const f of this.flk) { const fx = ((f[0] + t * .5 * f[3] - c.x) % 26 + 26) % 26 - 13 + c.x + Math.sin(t + f[4]) * .4, fy = 13 - ((t * 1.5 * f[3] + f[1]) % 13), fz = ((f[2] + t * .3 - c.z) % 34 + 34) % 34 - 20 + c.z; G.dec(fx, fy, fz, .1 + f[3] * .07, .1 + f[3] * .07, 10, 0, 1, 1, 1, .85); }
     if (s.set && s.set.fxTrail) {
       for (const q of this.fxArcs) {
-        const k = q.t / q.T, al = (1 - k * k) * 0.92, N = 9;
+        const k = q.t / q.T, al = (1 - k * k) * 0.96, N = 15;
         for (let i = 0; i < N; i++) {
-          const u = i / (N - 1), ang = q.a + (u - 0.5) * 2.15 + (k - 0.35) * 0.7;
-          const r = q.r * (0.88 + 0.18 * k), sz = (0.55 + 0.85 * Math.sin(u * 3.1416)) * (1 - k * 0.35) * (q.cyan ? 1.35 : 1.1);
-          G.dec(q.x + Math.sin(ang) * r, q.y + (u - 0.5) * 0.45, q.z + Math.cos(ang) * r, sz, sz * 1.55, 13, 0, q.c[0], q.c[1], q.c[2], Math.min(1, al * 1.15), ang, 0.35);
-          if (i % 2 === 0) G.dec(q.x + Math.sin(ang) * r, q.y + (u - 0.5) * 0.45, q.z + Math.cos(ang) * r, sz * 0.42, sz * 0.42, 10, 0, 1, 1, 1, al * 0.55, 0, 1.0);
+          const u = i / (N - 1), ang = q.a + (u - 0.5) * 2.35 + (k - 0.35) * 0.7;
+          const taper = Math.sin(u * 3.1416), r = q.r * (0.92 + 0.16 * k);
+          const sz = (0.26 + 2.35 * taper) * (1 - k * 0.22) * (q.cyan ? 1.15 : 1.0);
+          const px = q.x + Math.sin(ang) * r, py = q.y + 0.55 + (u - 0.5) * 0.55, pz = q.z + Math.cos(ang) * r + 1.6;
+          G.dec(px, py, pz, sz * 1.55, sz * 1.55, 10, 0, q.c[0], q.c[1], q.c[2], al * 0.42, 0, 0.55);
+          G.dec(px, py, pz, sz, sz * 1.25, 12, 0, q.c[0], q.c[1], q.c[2], Math.min(1, al * 1.05), ang, 0.12);
+          G.dec(px, py, pz, sz * 0.42, sz * 0.5, 12, 0, 0.92, 0.99, 1.0, al * (0.75 + 0.25 * taper), 0, 0.05);
         }
       }
       if ((p.combo >= 4 || p.rage > 0) && S.b && S.b.st === 'on') {
