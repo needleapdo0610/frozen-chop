@@ -23,7 +23,7 @@ const SAVE_MAX_BYTES = 16384;
 const CAPS = { flyers: 160, items: 171, logs: 91, workers: 43, fighters: 30, recruits: 6, cust: 6 };
 /* Informational only: outcome of replaying the fixture for 600 ticks with the guide bot and SEED
    (sha256 of the canonical save JSON). A difference is logged, never failed. */
-const OUTCOME = { stage: 66, workers: 40, fighters: 8, sha256: '636ed74f47bc9187a479b9f94e20d6dfd01e503646a112f0ad78115f52c52c05' };
+const OUTCOME = { stage: 66, workers: 40, fighters: 8, sha256: '47c30038a9c71a2a4c39205f266f4fcec5e25b56cb34ddf5f4ca65cf885c76ab' };
 
 const loadFixture = () => JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 const canon = o => Array.isArray(o) ? o.map(canon) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map(k => [k, canon(o[k])])) : o;
