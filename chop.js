@@ -640,6 +640,15 @@ const ART = {
     const side = 1 / Math.sqrt(sy);
     return { sx: side, sy, sz: side };
   },
+  /* Visual-only effects use their own random stream so they cannot change simulation rolls. */
+  fxSeed: 0x6d2b79f5,
+  fxRandom() {
+    this.fxSeed = (this.fxSeed + 0x6D2B79F5) | 0;
+    let t = this.fxSeed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  },
 };
 
 ;
@@ -2244,7 +2253,7 @@ class View {
       case 'tier': { const c = TCOL[d.w.id][d.n]; this.wepT = this.t; this.cam.shake = .35; this.ringT = { x: p.x, z: p.z - .6, t: this.t, c }; if (d.n > 3) this.bolt(p.x, p.z + .2, c, 2); this.burst(p.x, 1, p.z, 26, i => { const b = i / 26 * 6.28; return { vx: Math.cos(b) * 5, vy: 3 + R() * 4, vz: Math.sin(b) * 5, k: 14, s: .26, c, add: .3, life: .9, g: 7, rot: R() * 6, sp: 8 }; }); break; }
       case 'healed': this.text(p.x, 3, p.z, '愛心 +1', '#ff9fb0', 24); this.burst(p.x, 1.6, p.z, 8, i => ({ vx: Math.cos(i * .785) * 2, vy: 2.5, vz: Math.sin(i * .785) * 2, k: 14, s: .2, c: [1, .5, .6], add: .3, life: .6, g: 4 })); break;
       case 'newWep': case 'pickW': case 'wep': this.burst(p.x, 1, p.z, 12, (i) => { const b = i / 12 * 6.28; return { vx: Math.cos(b) * 3, vy: 1.5 + R() * 2, vz: Math.sin(b) * 3, k: 14, s: .2, c: [1, .85, .4], life: .45, g: 5, rot: R() * 6, sp: 6, add: .3 }; }); this.wepT = this.t; break;
-      case 'hit': if (d.kind === 0) { this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.stop, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > this.stop) { this.stop = hs; this.lastStop = this.t; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
+      case 'hit': if (d.kind === 0) { this.bSqT = 0; this.bSqA = d.sup ? 1.15 : d.crit ? 1.0 : 0.78; const combo = (this.sim.p && this.sim.p.combo) || 0; const dxa = MAP.beast[0] - p.x, dza = MAP.beast[1] - p.z, dla = Math.hypot(dxa, dza) || 1; this.shDir = [dxa / dla, dza / dla]; if (typeof ART !== 'undefined') { this.cam.shake = ART.shake(this.cam.shake, d.sup ? .24 : .085, { combo }); const hs = ART.hitStop(this.vStop || 0, d.sup ? .06 : .045, { combo, sup: !!d.sup, now: this.t, last: this.lastStop }); if (hs > (this.vStop || 0)) { this.vStop = hs; this.lastStop = this.t; this.vStopPose = null; } } else this.cam.shake = Math.max(this.cam.shake, .03); const a = Math.atan2(MAP.beast[0] - d.x, MAP.beast[1] - d.z), hx = d.far ? d.far.hx : d.x + Math.sin(a) * 1.3, hz = d.far ? d.far.hz : d.z + Math.cos(a) * 1.3; this.burst(hx, 1.5, hz, 7, () => { const b = R() * 6.28, v = 3 + R() * 4; return { vx: Math.cos(b) * v, vy: Math.sin(b) * v * .8 + 1.5, vz: R() * 2.5, k: 12, s: .1 + R() * .1, c: R() < .5 ? [1, .55, .5] : [1, .9, .82], life: .32, g: 9 }; }); this.part({ x: hx, y: 1.6, z: hz + .4, k: 14, s: .5, grow: 5.5, life: .14, c: [1, .97, .8], add: .4, rot: R() * 6 }); this.text(hx + (R() - .5), 2.5, hz, fmt(d.d), d.far && d.far.sup ? '#ff9a3d' : d.cr ? '#ffd84d' : '#fff', d.far && d.far.sup ? 40 : d.cr ? 30 : d.far ? 25 : 22); } else if (d.kind === 1) { if (R() < .5) this.part({ x: lerp(d.x, MAP.beast[0], .3), y: 1.4 + R(), z: lerp(d.z, MAP.beast[1], .3) + .5, k: 14, s: .3, grow: 3, life: .12, c: [1, .95, .85], add: .3, rot: R() * 6 }); if (d.cr) this.text(d.x, 2.6, d.z, fmt(d.d), '#ffd84d', 22); } else this.text(d.x, 4, d.z, fmt(d.d), d.kind === 3 ? '#a5ecff' : '#d6f4ff', d.kind === 3 ? 30 : 18); break;
       case 'brick': this.cam.shake = .4; this.burst(d.b[0], d.b[1], d.b[2], 16, () => { const b = R() * 6.28, v = 3 + R() * 5; return { vx: Math.cos(b) * v, vy: 2 + R() * 6, vz: Math.sin(b) * v, k: 12, s: .16 + R() * .22, c: [.75, .95, 1], life: .7, g: 14 }; }); break;
       case 'stomp': this.cam.shake = Math.max(this.cam.shake, d); break;
       case 'boom': this.burst(d.x, .15, d.z, d.ice ? 6 : 10, (i) => { const b = i / 10 * 6.28 + R(), v = 2.5 + R() * 2; return { vx: Math.cos(b) * v, vy: .8 + R() * 1.4, vz: Math.sin(b) * v, k: 10, s: .7 + R() * .5, c: d.ice ? [.8, .96, 1] : [.95, .95, 1], a: .75, life: .5, grow: 1.4 }; }); break;
@@ -2534,6 +2543,22 @@ class View {
     { const E = { yak: [.55, .06, .86, .25], boar: [.6, .34, .9, .23], mam: [.68, .24, .9, .23], rhino: [.72, .14, .9, .22], deer: [.48, .14, .7, .22] }[id], bl = t % 3.7, shut = dead || pu > .55 ? 1 : bl < .14 ? Math.sin(bl / .14 * 3.14) : ak > 0 || boss ? .34 : .18; for (const e of [-1, 1]) { X.push().move(E[0] * e, E[1], E[2]); if (boss && cyc >= 1 && !dead) { const k = E[3], q = hex(BOSSC[cyc % BOSSC.length]); X.push().move(e * -.035, -k * .1, k * .58).scale(k * .56, k * .62, k * .62); G.draw(M.glowE, X, q[0], q[1], q[2], 1); X.pop(); } X.rz(-e * (ak > 0 || boss ? .38 : .12)).rx(-.95 + shut * 1.35).move(0, 0, -E[3] * .12).scale(E[3] * 1.17); G.draw(M.lid, X, c[0] * .82, c[1] * .82, c[2] * .82, fl); X.pop(); } }
     if (boss) { X.move(0, { yak: 1.2, boar: 1.08, mam: 2.0, rhino: 1.1, deer: .72 }[id], id === 'mam' ? -.15 : id === 'boar' ? -.25 : -.05).rx(-.08).scale({ yak: 1.1, boar: 1.0, mam: 1.05, rhino: 1.0, deer: .82 }[id] * (1 + Math.min(.3, cyc * .05))); G.draw(M.crown, X, 1, 1, 1, .15); }
   }
+}
+
+/* Freeze the rendered hero and beast poses during hit stop; restore simulation values afterwards. */
+{
+  const renderWithLivePose = View.prototype.render;
+  View.prototype.render = function (...args) {
+    if (!(this.vStop > 0)) { this.vStopPose = null; return renderWithLivePose.apply(this, args); }
+    const p = this.sim.p, b = this.sim.b;
+    if (!this.vStopPose || this.vStopPose.b !== b) {
+      this.vStopPose = { b, swing: p.swing > 0 ? Math.max(.02, p.swing) : .42, punch: b.punch, bSqT: this.bSqT };
+    }
+    const live = [p.swing, b.punch, this.bSqT];
+    p.swing = this.vStopPose.swing; b.punch = this.vStopPose.punch; this.bSqT = this.vStopPose.bSqT;
+    try { return renderWithLivePose.apply(this, args); }
+    finally { p.swing = live[0]; b.punch = live[1]; this.bSqT = live[2]; }
+  };
 }
 
 ;
@@ -4272,7 +4297,7 @@ class Game {
   }
   step(dt) {
     dt = Math.min(dt, .1); const V = this.view, H = this.hud, S = this.sim; if (S.s.conv && !H.modal && !H.panel) H.modal = { k: 'conv' }; if (!S.s.seen.big && !H.modal && !H.panel && H.calm) { S.s.seen.big = 1; if (S.s.time > 90) { H.modal = { k: 'map', big: Lay.now.id === 'dawn' ? 1 : 2 }; } S.s.seen.pl17 = 1; } if (!S.s.seen.pl17 && !H.modal && !H.panel && H.calm) { S.s.seen.pl17 = 1; if (Lay.now.id !== 'dawn') H.modal = { k: 'map', big: 2 }; } if (H.modal && (H.modal.k === 'off' || H.modal.k === 'boon' || (H.modal.k === 'conv' && S.s.cv))) { /* 選升階獎勵時停住，打王也不會被打到；看換算說明時先暫停，管家才不會偷跑去花錢 */ V.update(dt * .3); H.update(dt); return; }
-    const k = V.stop > 0 ? .06 : V.slow > 0 ? .4 : 1; V.stop = Math.max(0, V.stop - dt); V.slow = Math.max(0, V.slow - dt); let left = dt * k; const inp = H.panel || H.modal ? { x: 0, z: 0 } : this.input; if (inp.x || inp.z) S.s.seen.move = 1; if (left > 1e-5) { const n = Math.min(2, Math.max(1, Math.ceil(left * 29.5 - 1e-6))), h = left / n; for (let i = 0; i < n; i++) S.step(h, inp); }
+    const k = V.stop > 0 ? .06 : V.slow > 0 ? .4 : 1; V.stop = Math.max(0, V.stop - dt); V.slow = Math.max(0, V.slow - dt); if (V.vStop > 0) V.vStop = Math.max(0, V.vStop - dt); let left = dt * k; const inp = H.panel || H.modal ? { x: 0, z: 0 } : this.input; if (inp.x || inp.z) S.s.seen.move = 1; if (left > 1e-5) { const n = Math.min(2, Math.max(1, Math.ceil(left * 29.5 - 1e-6))), h = left / n; for (let i = 0; i < n; i++) S.step(h, inp); }
     if (this.bonesAt > 0) { this.bonesAt -= dt; if (this.bonesAt <= 0 && S.s.bone > 0) { H.toast('帶來 ' + fmt(S.s.bone) + ' 根獸骨，選單的「永久」可以花', 'bone'); if (typeof NAV !== 'undefined') NAV.news(S, 'camp/perm', 'pdmg'); } }
     this.goalT = (this.goalT || 0) - dt; if (this.goalT <= 0) { this.goalT = .15; V.goal = H.quiet ? null : S.goal(); if (V.goal) { const w = this.wy = this.wy || {}, g = V.goal; w.x = S.p.x; w.z = S.p.z; const q = Lay.cell(w.x, w.z) === Lay.cell(g.x, g.z) ? null : Lay.way(w, g.x, g.z, S.s.pads); const L = q && w.way && w.way.p, n = L && L.length > 1 && Math.hypot(L[0][0] - w.x, L[0][1] - w.z) < 3.2 ? L[1] : L ? L[0] : null; V.goalV = n ? [n[0], n[1]] : [g.x, g.z]; } } V.update(dt * k); H.update(dt);
   }
