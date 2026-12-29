@@ -330,6 +330,7 @@ class View {
         G.dec(p.x, 0.14, p.z, pulse, pulse, 4, 0.11, 0.38, 0.90, 1.0, 0.72, t * 3.5, 1.0);
       }
     }
+    G.fxOn = !!(s.set && (s.set.fxTrail || s.set.fxParts || s.set.fxBloom));
     G.bloomOn = !!(s.set && s.set.fxBloom);
     G.flush(w, h, this.tex);
   }

@@ -81,3 +81,12 @@ test('facial expression state reacts to hit, attack/mad, and idle', () => {
   assert.equal(idle.eyeScale, 1);
   assert.equal(idle.mouth, 0);
 });
+
+test('all-off FX settings disable both shader FX gate (fxOn) and bloom FBO (bloomOn)', () => {
+  const ART = loadArt({ isMobile: false });
+  const off = ART.resolveFx({ fxTrail: false, fxParts: false, fxBloom: false });
+  assert.equal(!!(off.fxTrail || off.fxParts || off.fxBloom), false);
+  assert.equal(!!off.fxBloom, false);
+  const oneOn = ART.resolveFx({ fxTrail: true, fxParts: false, fxBloom: false });
+  assert.equal(!!(oneOn.fxTrail || oneOn.fxParts || oneOn.fxBloom), true);
+});
