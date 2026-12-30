@@ -1,4 +1,6 @@
 // 同一頁再載一次進度（輸入換機碼、切回舊分頁）：讀進去什麼樣子，出來就要什麼樣子
+/* 亂數固定下來，同一個版本每次跑都一樣。sim.js 一載入就把 Math.random 記住，所以要在載入前換 */
+let seed = +process.env.SEED || 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const test = require('node:test'), assert = require('node:assert'); const { Sim, PADS, UPS, PACE } = require('./bot.js'); PACE.all = 0;
 const cp = q => JSON.parse(JSON.stringify(q)), go = (s, n) => { for (let i = 0; i < n * 30; i++) s.step(1 / 30, { x: Math.sin(i / 50), z: Math.cos(i / 70) }); }, big = (st, camp = 0) => { const s = new Sim(null).save(), q = cp(s); q.stage = st; q.kills = st; q.camp = camp; q.time = 9000; for (const p of PADS) q.pads[p.id] = 1; for (const u of UPS) if (!u.hide) q.up[u.id] = 3; q.fighters = 9; delete q.pc; return q; };
 for (const [n, st, camp] of [['新玩家', 0, 0], ['第 40 隻', 40, 0], ['第 160 隻、搬過家', 160, 1]]) test('玩過之後再載一次，開過的東西都還在：' + n, () => {
@@ -12,9 +14,8 @@ test('已經被洗掉開放順序的存檔，一打開就還回來；正常的�
 });
 test('更早版本的老玩家被洗掉開放順序：什麼設施都沒蓋，也一個都不少', () => { for (const k of [150, 300]) { const o = big(k, 0); for (const p in o.pads) if (/^f_/.test(p)) delete o.pads[p]; const s = new Sim(o, () => { }); go(s, 2); const a = cp(s.save()), hit = cp(a); hit.pc = { o: 'bqc', c: { b: 0 }, l: 5 }; const r = new Sim(hit, () => { }); for (const c of a.pc.o) assert.ok(r.s.pc.o.includes(c), k + ' 少了 ' + c); } });
 test('新玩家被洗掉開放順序：打開跟原本一樣，不會多拿還沒開過的', () => {
-  const { Bot } = require('./bot.js'), R0 = Math.random; let q = 7; Math.random = () => (q = q * 16807 % 2147483647) / 2147483647;
-  try { const s = new Sim(null, () => { }), b = new Bot(s, {}); for (let t = 0; t < 22 * 60; t += .05) { s.step(.05, b.input(.05)); if (Math.abs(t % 420 - 419.99) > .026) continue;
-    const a = cp(s.save()), k = Math.floor(a.kills / 5); if (!k) continue; const hit = cp(a); hit.pc = { o: '', c: {}, l: -99 }; const r = new Sim(cp(hit), () => { }), set = x => [...x].sort().join(''); assert.equal(set(r.s.pc.o), set(a.pc.o), '第 ' + Math.round(t / 60) + ' 分');
+  const { Bot } = require('./bot.js');
+  const s = new Sim(null, () => { }), b = new Bot(s, {}); for (let t = 0; t < 22 * 60; t += .05) { s.step(.05, b.input(.05)); if (Math.abs(t % 420 - 419.99) > .026) continue;
+    const a = cp(s.save()), k = Math.floor(a.kills / 5); if (!k) continue; const hit = cp(a); hit.pc = { o: '', c: {}, l: -99 }; const r = new Sim(cp(hit), () => { }), set = x => [...x].sort().join(''); /* 開放一分鐘只開一個；存檔時條件已經到、還在排隊的，補回來時先開了不算多拿 */ const due = PACE.LIST.filter(d => PACE.met(r.s, d)).map(d => d.c), more = set(r.s.pc.o).split('').filter(c => !a.pc.o.includes(c)); for (const c of a.pc.o) assert.ok(r.s.pc.o.includes(c), '第 ' + Math.round(t / 60) + ' 分少了 ' + c); assert.deepEqual(more.filter(c => !due.includes(c)), [], '第 ' + Math.round(t / 60) + ' 分多拿了條件沒到的');
     const n = new Sim(cp(a), () => { }); assert.equal(n.s.pc.o, a.pc.o); }
-  } finally { Math.random = R0; }
 });

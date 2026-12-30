@@ -105,9 +105,10 @@ PEN.VS = VS_INK; PEN.FS = FS_INK;
     const u = G.pI.u; if (G.vx) G.vx.bindVertexArrayOES(null); gl.useProgram(G.pI.p); G.attrs(4); gl.uniformMatrix4fv(u.uVP, false, G.VP); gl.uniform3fv(u.uE, G.eye); gl.uniform4fv(u.uPal, PEN.P); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.bindBuffer(gl.ARRAY_BUFFER, G.kb); gl.bufferData(gl.ARRAY_BUFFER, PEN.buf.subarray(0, n * F), gl.DYNAMIC_DRAW); for (let i = 0; i < 4; i++) { gl.vertexAttribPointer(i, i < 3 ? 4 : 2, gl.FLOAT, false, PEN.F * 4, i * 16); G.inst.vertexAttribDivisorANGLE(i, 0); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.kx); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_SHORT, 0); gl.depthMask(true); G.stats.calls++;
   };
+  /* 開柔光（Bloom）時，畫面先畫在另一張上：筆刷要在合成之前畫上去，才會被王和樹擋住 */ { const be = P.bloomEnd; if (be) P.bloomEnd = function (...a) { if (this.bloomOn && this._sfbo && this.cap === undefined && PEN.mainV) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this._sfbo.f); PEN.paint(this); PEN.did = 1; } return be.apply(this, a); }; }
   const f0 = P.flush; P.flush = function (w, h, tex) {
     const E = this.env, k = PEN.mainV ? PEN.dimA : 0; let sv = null; if (k > .01 && E) { sv = [E.sun, E.amb, E.sky, E.fog]; const c = PEN.dimC, m = (q, s) => q.map((v, i) => v * (1 - k * s) + v * c[i] * k * s); E.sun = m(E.sun, .95); E.amb = m(E.amb, .5); E.sky = m(E.sky, .6); E.fog = m(E.fog, .8); }
-    try { f0.call(this, w, h, tex); } finally { if (sv) [E.sun, E.amb, E.sky, E.fog] = sv; } if (this.cap === undefined && PEN.mainV) PEN.paint(this); PEN.clear();
+    try { f0.call(this, w, h, tex); } finally { if (sv) [E.sun, E.amb, E.sky, E.fog] = sv; } if (this.cap === undefined && PEN.mainV && !PEN.did) PEN.paint(this); PEN.did = 0; PEN.clear();
   };
 }
 if (typeof View !== 'undefined') {

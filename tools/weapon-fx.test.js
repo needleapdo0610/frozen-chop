@@ -22,7 +22,7 @@ const EXPECTED_STATS = {
   pan:    { dmg: 1.5,  reach: 2,    every: 5,  sup: 1.8,  mine: 1.05, ice: 1.1  },
   stick:  { dmg: 1.52, reach: 2.3,  every: 4,  sup: 1.65, mine: 1.1,  ice: 1.15 },
   mochi:  { dmg: 2.2,  reach: 3.3,  every: 3,  sup: 1.35, mine: 1.45, ice: 1.2  },
-  skate:  { dmg: 2.1,  reach: 2.2,  every: 3,  sup: 1.4,  mine: 1.45, ice: 1.4  },
+  skate:  { dmg: 1.7,  reach: 7.4,  every: 4,  sup: 1.6,  mine: 1.1,  ice: 1    },
   kettle: { dmg: 1.5,  reach: 6.2,  every: 3,  sup: 1.4,  mine: 1.05, ice: 0.95 },
   kite:   { dmg: 1.52, reach: 8.4,  every: 5,  sup: 1.7,  mine: 0.9,  ice: 0.9  },
   whis:   { dmg: 1.74, reach: 7.5,  every: 14, sup: 2,    mine: 1.05, ice: 1    },

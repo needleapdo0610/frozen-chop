@@ -70,7 +70,7 @@
   const stepOnce = (dt) => { game.step(dt); }, draw3 = () => { game.view.render(cv.width, cv.height); }, drawH = () => { game.hud.draw(hc, W, Hh, hv._d); if (torn) { torn = false; mend('hud'); } };
   let shownUp = false; /* 第一張畫面畫好才收掉載入畫面：地形要長個一兩秒 */
   const loop = (t) => {
-    requestAnimationFrame(loop); if (document.hidden) return; keys(); const go = PERF.tick(t); if (!go) return; const raw = (t - last) / 1000; last = t; if (!raw || raw > 1) { PERF.dirty = true; return; }
+    requestAnimationFrame(loop); if (document.hidden) return; keys(); const go = PERF.tick(t); if (!go) return; const raw = (t - last) / 1000; last = t; if (!(raw > 0) || raw > 1) { /* 切回來那一格的時間會比剛記下的還早，不能倒著走 */ PERF.dirty = true; return; }
     if (shownUp) { let cov = false; try { cov = PERF.cover(game, t); } catch (e) { PERF.cov = null; PERF.dry = false; const q = $('mv'); if (q) q.remove(); oops('搬家', e); } if (cov) { PERF.dirty = true; return; } } sv += raw; if (sv > 8) { sv = 0; save(); if (cloud) cloud.push(); if (safe) safe.tick(8); } /* 存檔排在畫圖前面：畫面出錯也照樣存 */ const f1 = !shownUp; if (f1) at('走一格'); part('step', stepOnce, PERF.pace(raw, t)); if (f1) { at('看一圈'); part('warm', () => PERF.warm(game)); at('畫3D'); } if (go & 2) part('view', draw3); if (f1) at('畫介面'); if (go & 4) part('hud', drawH); PERF.end(); if (!shownUp) { shownUp = true; $('load').hidden = true; if (window.BOOT) BOOT.up(); } // 間隔的小抖動抹平，移動才滑順
     /* 跟不上時的處理在 perf.js 的 PERF.pace */
     swap(raw);

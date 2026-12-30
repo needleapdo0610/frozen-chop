@@ -11,8 +11,8 @@ const IMP = {
     { stop: .065, shake: .13, push: .85, star: 2.3, bits: 7, hop: .1, face: .3, zoom: .014, num: 1.2 },
     { stop: .1, shake: .26, push: 1.35, star: 2.7, bits: 12, hop: .34, face: .6, zoom: .03, num: 1.4 },
     { stop: .17, shake: .5, push: 1.6, star: 3.5, bits: 24, hop: .5, face: 9, zoom: .06, num: 1.5 }],
-  W: { blade: 1, axe: 1.25, gun: .9, spear: .95, twin: .62, hammer: 1.5, bow: 1.1, staff: .85, ball: 1.3, lid: .8, rod: 1.4, fish: 1.3, pan: 1.1, stick: 1.35, mochi: 1.3, skate: .7, kettle: .9, kite: .8 }, // 每把的分量
-  MARK: { blade: 'cut', axe: 'cut', twin: 'cut', spear: 'hole', gun: 'hole', bow: 'arrow', hammer: 'bump', staff: 'frost', rod: 'hole', skate: 'cut', kite: 'hole' }, // 留在巨獸身上的痕跡
+  W: { blade: 1, axe: 1.25, gun: .9, spear: .95, twin: .62, hammer: 1.5, bow: 1.1, staff: .85, ball: 1.3, lid: .8, rod: 1.4, fish: 1.3, pan: 1.1, stick: 1.35, mochi: 1.3, skate: .75, kettle: .9, kite: .8 }, // 每把的分量
+  MARK: { blade: 'cut', axe: 'cut', twin: 'cut', spear: 'hole', gun: 'hole', bow: 'arrow', hammer: 'bump', staff: 'frost', rod: 'hole', skate: 'hole', kite: 'hole' }, // 留在巨獸身上的痕跡
   END: { blade: '亂斬', axe: '旋風斬', gun: '狂射', spear: '百裂突刺', twin: '旋舞', hammer: '地震', bow: '箭雨', staff: '暴風雪' },
   MAX: 84, calm: false, on: true,
 };

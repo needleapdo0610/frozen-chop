@@ -114,3 +114,5 @@ if (typeof View !== 'undefined' && typeof FLO !== 'undefined') {
   const on = View.prototype.on; View.prototype.on = function (e, d) { if (e === 'slash' && RC.NEAR[d.k] && RC.NEAR[d.k].arc && RC.use(this.sim) && PEN.on) { const n = this.sl.length, c = this.cut.length, r = on.call(this, e, d); this.sl.length = Math.min(this.sl.length, n); this.cut.length = Math.min(this.cut.length, c); RC.slash(this, d); return r; } return on.call(this, e, d); };
   for (const id in RC.NEAR) if (RC.NEAR[id].arc) FLO.ids[id] = 1;
 }
+/* 大招延長 */ // 收尾打過了、時間又變長，就重新開一輪
+if (typeof RM !== 'undefined' && typeof ARM !== 'undefined') for (const id in RM.ids) { const D = ARM.ults[id] || ARM.by[id]; if (!D || !D.step || D.again) continue; D.again = 1; const st = D.step; D.step = function (S, p, A, dt, c) { const u = A.u; if (c.rage && u && p.rage > .95) { if (u.fin) A.u = null; else if (u.hs) u.hs = 0; } return st.call(this, S, p, A, dt, c); }; }

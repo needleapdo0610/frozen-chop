@@ -53,10 +53,10 @@ class Geo {
     return this;
   }
   cyl(r0, r1, h, c, s = 12, b = 0.04) { // r0 上, r1 下, 底在 y=0，有倒角
-    b = Math.min(b, r0 * .6 + .001, r1 * .6 + .001);
+    b = Math.min(b, r0 * .6 + .001, r1 * .6 + .001, h * .4);
     return this.lathe([[0, h], [r0 - b, h], [r0, h - b], [r1, b], [r1 - b, 0], [0, 0]], c, s);
   }
-  cone(r, h, c, s = 10) { return this.lathe([[0, h], [r, 0], [0, 0]], c, s); }
+  cone(r, h, c, s = 10) { return this.lathe(h < 0 ? [[0, 0], [r, 0], [0, h]] : [[0, h], [r, 0], [0, 0]], c, s); }
   box(w, h, d, c, r = 0.06, n = Math.max(w, h, d) < .8 ? 1 : 2) { // 圓角方塊，中心在原點
     r = Math.min(r, w / 2, h / 2, d / 2); const H = [w / 2 - r, h / 2 - r, d / 2 - r];
     const F = [[0, 1, 2, 1], [0, 1, 2, -1], [1, 2, 0, 1], [1, 2, 0, -1], [2, 0, 1, 1], [2, 0, 1, -1]];
@@ -234,7 +234,7 @@ class Gfx {
   }
   camera(tx, ty, tz, dist, pitch, fov, asp, roll = 0) {
     const cp = Math.cos(pitch), sp = Math.sin(pitch), e = this.eye; e[0] = tx; e[1] = ty + sp * dist; e[2] = tz + cp * dist;
-    this.U = [0, cp, -sp]; this.R = [1, 0, 0]; const F = [0, sp, cp]; const f = 1 / Math.tan(fov / 2), n = 1, fa = 120, V = this.VP;
+    this.U = [0, cp, -sp]; this.R = [1, 0, 0]; const F = [0, sp, cp]; /* 畫到多遠：看得到的地面最遠那條線再多一點，拉遠時上半部才不會變成一片色。近的那邊跟著往外推，遠近的精細度不變，面才不會閃 */ const up = Math.max(.2, pitch - fov / 2), fa = Math.max(120, Math.min(420, sp * dist / Math.sin(up) * Math.cos(fov / 2) * 1.12)), n = fa / 120; const f = 1 / Math.tan(fov / 2), V = this.VP;
     const c = Math.cos(roll), s = Math.sin(roll), R = this.R.map((v, i) => v * c + this.U[i] * s), U = this.U.map((v, i) => v * c - this.R[i] * s);
     const row = [[...R.map(v => v * f / asp), 0], [...U.map(v => v * f), 0], null, null]; const dt = (a) => -(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]); row[0][3] = dt(row[0]); row[1][3] = dt(row[1]);
     const A = (fa + n) / (n - fa), B = 2 * fa * n / (n - fa); row[2] = [F[0] * A, F[1] * A, F[2] * A, dt(F) * A + B]; row[3] = [-F[0], -F[1], -F[2], -dt(F)];
