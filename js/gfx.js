@@ -226,7 +226,7 @@ class Gfx {
     const sc = Math.sqrt(Math.max(q[0] * q[0] + q[4] * q[4] + q[8] * q[8], q[1] * q[1] + q[5] * q[5] + q[9] * q[9], q[2] * q[2] + q[6] * q[6] + q[10] * q[10])), R = m.r * sc * 2.1 + 1.6, w = V[3] * X + V[7] * Y + V[11] * Z + V[15] + R;
     if (w < 0 || Math.abs(V[0] * X + V[4] * Y + V[8] * Z + V[12]) > w + R * this.cx || Math.abs(V[1] * X + V[5] * Y + V[9] * Z + V[13]) > w + R * this.cy) return;
     if (m.n * 16 >= m.a.length) { const o = m.a; m.a = new Float32Array(o.length * 2); m.a.set(o); }
-    const o = m.n++ * 16, a = m.a, s = x.m; for (let i = 0; i < 12; i++) a[o + i] = s[i]; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = glow;
+    const k = m.n++, o = k * 16, a = m.a, s = x.m; if (this.cap) this.cap.push(m, k); for (let i = 0; i < 12; i++) a[o + i] = s[i]; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = glow;
   }
   dec(x, y, z, w, h, kind, par, r, g, b, a, rot = 0, d0 = 0, d1 = 0, d2 = 0, d3 = 0) {
     if (this.decN * 16 >= this.decA.length) { const o = this.decA; this.decA = new Float32Array(o.length * 2); this.decA.set(o); }

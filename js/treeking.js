@@ -45,13 +45,13 @@ const TK = (() => {
   wrap('cols', function (o) { const c = o.call(this), K = this.K; if (!K || !this.s.pads.forest) return c; if (this._tkc === c) return this._tkd; const B = TK.big(); this._tkc = c; return this._tkd = c.filter(q => !(q[2] === .85 && B.some(b => b[0] === q[0] && b[1] === q[1]))).concat([[K.x, K.z, K.R]]); });
   wrap('chopTree', function (o, t, w) {
     if (!t.king) return o.call(this, t, w); const K = this.K, D = TK.data(this), p = this.p;
-    if (w === p) { if (K.hs !== p.hits) { K.hs = p.hits; this.tkHit(); } return 0; }
+    if (w === p) { if (this.wep().arm) { if (K.hitT >= .3) this.tkHit(); } /* 會自己出手的武器（雪球、鍋蓋、釣竿、手套……）不一定算揮刀，改看隔了多久打到 */ else if (K.hs !== p.hits) { K.hs = p.hits; this.tkHit(); } return 0; }
     if (K.hitT < 1.5 && D.hp > .1 && (K.jk || 0) < TKC.jack) { K.jk = (K.jk || 0) + .0035; D.hp -= .0035; } K.shake = Math.max(K.shake, .35); this.ev('tkChip', { x: K.x, z: K.z, a: Math.atan2(w.x - K.x, w.z - K.z) }); return 2;
   });
   /* 主角的一下。用「這把武器平常一下要幾秒」算進度，所以多強都差不多一分多鐘 */
   P.tkHit = function () {
-    const K = this.K, D = TK.data(this), p = this.p, W = this.wep(), rg = p.rage > 0, gun = W.kind === 'gun', sup = gun ? p.shell === 0 : p.hits % W.every === 0, a = Math.atan2(p.x - K.x, p.z - K.z); K.hitT = 0; K.away = 0; K.cb = Math.min(60, K.cb + 1); K.shake = Math.min(1.4, Math.max(K.shake, sup ? 1.2 : .8)); K.dir = a;
-    let d = BAL.chop * this.wcd(W) / this.st.aspd / (this.frenzy > 0 ? 1.6 : 1) * (rg ? 1.35 / RAGE.rate : 1) * (sup ? 1.5 : 1) * (1 + .12 * Math.min(1, K.cb / 24)), hot = false;
+    const K = this.K, D = TK.data(this), p = this.p, W = this.wep(), rg = p.rage > 0, gun = W.kind === 'gun', gap = K.hitT > 3 ? .6 : K.hitT, sup = W.arm ? K.cb % 5 === 4 : gun ? p.shell === 0 : p.hits % W.every === 0, a = Math.atan2(p.x - K.x, p.z - K.z); K.hitT = 0; K.away = 0; K.cb = Math.min(60, K.cb + 1); K.shake = Math.min(1.4, Math.max(K.shake, sup ? 1.2 : .8)); K.dir = a;
+    let d = (W.arm ? gap * (rg ? 1.35 : 1) * 1.12 : BAL.chop * this.wcd(W) / this.st.aspd / (this.frenzy > 0 ? 1.6 : 1) * (rg ? 1.35 / RAGE.rate : 1) * (sup ? 1.5 : 1)) * (1 + .12 * Math.min(1, K.cb / 24)), hot = false;
     if (K.crk && this.tkIn()) { hot = true; K.crk.hp -= d; d *= 1.9; if (K.crk.hp <= 0) { this.tkPay(this.tkBonus(TKC.crack), 5, { x: K.x + Math.sin(K.crk.a) * 1.1, y: 1.2, z: K.z + Math.cos(K.crk.a) * 1.1, a: K.crk.a }); this.ev('tkCrack', { a: K.crk.a, x: K.x, z: K.z }); K.crk = null; K.crT = 2.5; } }
     d /= TKC.sec * 1.17; const lo = Math.max(0, 1 - D.c / TKC.min), hp = Math.min(D.hp, Math.max(D.hp - d, lo)); D.hp = hp < .001 ? 0 : hp;
     this.ev('tkHit', { x: K.x, z: K.z, a, sup, rg, hot, k: W.kind }); const pr = 1 - D.hp; if (pr > D.pd) { K.acc += TK.worth(this) * TKC.share[0] * (pr - D.pd); D.pd = pr; if (sup || ++K.hn > 2) { K.hn = 0; this.tkPay(K.acc, 1, { x: K.x + Math.sin(a) * 1.1, y: 1.3 + R(), z: K.z + Math.cos(a) * 1.1, a }); K.acc = 0; } } K.hn = K.hn || 0;

@@ -326,7 +326,7 @@ if (typeof View !== 'undefined') {
     const S = this.sim; build(this.M, this.g); this.frK = clamp((this.t - (this.crT || 0)) * 60, 0, 4); this.crT = this.t; const F = S.fighters, Q = S.recruits, W = S.workers, n = S.st.bows; this.crewIn = [F, Q, W.filter(q => q.job)]; this.crewBows = n; S.fighters = []; S.recruits = []; S.workers = W.filter(q => !q.job); S.st.bows = 0; const back = () => { S.fighters = F; S.recruits = Q; S.workers = W; S.st.bows = n; }; this.crewBack = back; try { o.call(this, w, h); } finally { back(); }
   });
   wrap(V, 'drawPets', function (o, s, t, ...a) {
-    const q = this.crewIn; if (q) { this.crewIn = null; const S = this.sim, sv = [S.fighters, S.recruits, S.workers, S.st.bows]; this.crewBack(); const vis = (x, z) => Math.abs(x - this.cam.x) < this.hw * 1.35 + 3 && z > this.cam.z - 29 && z < this.cam.z + 14; for (const f of q[0]) if (vis(f.x, f.z)) this.crewMan(f, t); q[1].forEach((r, i) => { if (vis(r.x, r.z)) this.crewRes(r, i, t); }); for (const w of q[2]) if (vis(w.x, w.z)) this.crewJob(w, t); this.crewSet(t); [S.fighters, S.recruits, S.workers, S.st.bows] = sv; }
+    const q = this.crewIn; if (q) { this.crewIn = null; const S = this.sim, sv = [S.fighters, S.recruits, S.workers, S.st.bows]; this.crewBack(); const vis = (x, z) => Math.abs(x - this.cam.x) < this.hw * 1.35 + 3 && z > this.cam.z - 29 && z < this.cam.z + 14; PERF.half('crew', this, () => { for (const f of q[0]) if (vis(f.x, f.z)) this.crewMan(f, t); q[1].forEach((r, i) => { if (vis(r.x, r.z)) this.crewRes(r, i, t); }); for (const w of q[2]) if (vis(w.x, w.z)) this.crewJob(w, t); this.crewSet(t); }); [S.fighters, S.recruits, S.workers, S.st.bows] = sv; }
     return o.call(this, s, t, ...a);
   });
   wrap(V, 'on', function (o, e, d) {

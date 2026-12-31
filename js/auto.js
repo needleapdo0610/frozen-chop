@@ -263,7 +263,7 @@ if (typeof View !== 'undefined') {
       }
     },
   });
-  AUTO.wrap(View, 'drawPets', function (o, a) { o.apply(this, a); AUTO.draw(this, a[0], a[1]); });
+  AUTO.wrap(View, 'drawPets', function (o, a) { o.apply(this, a); PERF.half('auto', this, () => AUTO.draw(this, a[0], a[1])); });
   AUTO.wrap(View, 'on', function (o, a) { const [e, d] = a; if (e === 'au') return AUTO.fx(this, d); if (e === 'hit' && d.kind === 10) return; return o.apply(this, a); });
 }
 
