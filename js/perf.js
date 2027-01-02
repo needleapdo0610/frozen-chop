@@ -79,7 +79,7 @@ const PERF = { slim: true, join: true,
   cfg() { const q = this.Q[this.mode] || this.Q.auto, c = this.mode === 'auto' && this.small ? { ...q, ...this.PHONE } : { ...q }; if (this.lite) c.sh = Math.max(c.sh, 45); return c; },
   shadow() { const s = this.cfg().ss; return this.k < .8 ? Math.min(1024, s) : s; },
   /* 這個寬高每點要畫幾個像素 */
-  dpr(w, h, sd) { this.small = Math.min(w, h) < 600; const c = this.cfg(); this.dirty = true; return Math.min(sd, c.dpr, Math.max(1, Math.sqrt(c.px / (w * h)))) * this.k; },
+  dpr(w, h, sd) { this.vh = h; this.small = Math.min(w, h) < 600; const c = this.cfg(); this.dirty = true; return Math.min(sd, c.dpr, Math.max(1, Math.sqrt(c.px / (w * h)))) * this.k; },
   set(m) { if (!this.Q[m]) return; this.mode = m; this.k = 1; this.thin(0); this.c3 = null; this.no3 = 0; this.chk = null; this.lock = this.slow = this.good = 0; this.gw = 120; try { localStorage.setItem(this.KEY, m); } catch (e) { /* 存不了就這次有效 */ } if (this.change) this.change(); },
   /* 每次螢幕更新都會問一次：這次要不要畫？0 = 不用（螢幕比 60 快一倍以上才會），7 = 規則、3D、介面都走。
      螢幕 60 → 60、90 → 90、120 → 60、144 → 72。照螢幕更新的次數數，不照毫秒，時間抖一點也不會忽快忽慢 */
@@ -225,6 +225,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
      有稜有角的邊、換顏色的邊只能沿著邊併，角落不動，所以輪廓和配色留著。
      寫成 generator：做一段就 yield，可以放進背景執行緒，也可以每格做一點點。 */
   function* slimMesh(P, N, C, I, err, flat, lock) {
+    /* 大片的地面：拉遠那份顏色要更準，不然換的時候會跳 */ const tol = lock === 2 ? .03 : SLIM_TOL;
     const nv = P.length / 3; let T = I.length / 3 | 0;
     /* 1. 一模一樣的頂點當成同一個；同位置的串在一起 */
     let cap = 1; while (cap < nv * 2) cap *= 2; const hs = new Int32Array(cap).fill(-1), same = new Int32Array(nv), rep = new Int32Array(nv), nxt = new Int32Array(nv), Q = 1e4;
@@ -279,7 +280,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
             for (let g = 0; g < nf; g++) { const R1 = rep[F1[g]], R2 = rep[F2[g]]; if (R1 === B || R2 === B || R1 === R2) continue;
               const ex = px(R1) - bx, ey = py(R1) - by, ez = pz(R1) - bz, fx = px(R2) - bx, fy = py(R2) - by, fz = pz(R2) - bz, qx = X - bx, qy = Y - by, qz = Z - bz, ee = ex * ex + ey * ey + ez * ez, ff = fx * fx + fy * fy + fz * fz, ef = ex * fx + ey * fy + ez * fz, qe = qx * ex + qy * ey + qz * ez, qf = qx * fx + qy * fy + qz * fz, D = ee * ff - ef * ef; if (D < 1e-14) continue; const y1 = (qe * ff - qf * ef) / D, y2 = (qf * ee - qe * ef) / D, mn = Math.min(y1, y2, 1 - y1 - y2); if (mn > best) { best = mn; u1 = y1; u2 = y2; j1 = F1[g]; j2 = F2[g]; } }
             u1 = Math.max(0, Math.min(1, u1)); u2 = Math.max(0, Math.min(1 - u1, u2)); const u0 = 1 - u1 - u2; let dc = 0, dn = 0; for (let k = 0; k < 3; k++) { dc += Math.abs(C[d * 3 + k] * u0 + C[j1 * 3 + k] * u1 + C[j2 * 3 + k] * u2 - C[o * 3 + k] * .5 - (C[F1[f] * 3 + k] + C[F2[f] * 3 + k]) * .25); dn += Math.abs(N[d * 3 + k] * u0 + N[j1 * 3 + k] * u1 + N[j2 * 3 + k] * u2 - N[o * 3 + k] * .5 - (N[F1[f] * 3 + k] + N[F2[f] * 3 + k]) * .25); }
-            ac = Math.max(ac, acc[A] + (dc + dn * .3) * wt); if (ac > SLIM_TOL) { bad = true; break; } } }
+            ac = Math.max(ac, acc[A] + (dc + dn * .3) * wt); if (ac > tol) { bad = true; break; } } }
         if (bad) continue; acc[B] = Math.max(acc[B], ac); to[a] = b; if (w >= 0) to[w] = wb; for (let k = 0; k < 11; k++) K[B * 11 + k] += K[A * 11 + k]; lk[A] = lk[B] = 1; for (let s = off[A]; s < off[A + 1]; s++) { const t = tri[s] * 3; for (let k = 0; k < 3; k++) { const z = rep[ix[t + k]]; if (acc[z] < ac) acc[z] = ac; } lk[rep[ix[t]]] = lk[rep[ix[t + 1]]] = lk[rep[ix[t + 2]]] = 1; } done++;
       }
       if (!done) break; yield; let m = 0; for (let t = 0; t < n; t += 3) { const a = to[ix[t]], b = to[ix[t + 1]], c = to[ix[t + 2]]; if (rep[a] === rep[b] || rep[b] === rep[c] || rep[a] === rep[c]) continue; ix[m++] = a; ix[m++] = b; ix[m++] = c; } const gone = n - m; n = m; yield; if (gone < n * .004) break;
@@ -305,22 +306,41 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
 
   /* 每個模型第一次真的出現在畫面裡之後，在背景慢慢換成省的那份：先做最佔畫面的。
      顏色和亮面都跟著頂點走，誤差不到手機上的一個點。影子另外用一份更省的，接在同一條索引後面 */
-  const SLIM_TOL = .1, SL = PERF.sl = { back: 0, job: null, nap: 0, ms: 0, n: 0, from: 0, to: 0, E: .011, S: .03, H: .03 };
-  const slimJob = function* (g, m) {
-    const d = m.g0, src = d.i, s = Math.max(1, m.sc || 1); let P = d.p, N = d.n, C = d.c; if (d.b) { const F = new Float32Array(d.b), B = new Int8Array(d.b), U = new Uint8Array(d.b), nv = F.length / 5; P = new Float32Array(nv * 3); N = new Float32Array(nv * 3); C = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { P[i * 3 + k] = F[i * 5 + k]; N[i * 3 + k] = B[i * 20 + 12 + k] / 127; C[i * 3 + k] = U[i * 20 + 16 + k] / 255; } } yield;
-    const a = yield* slimMesh(P, N, C, src, SL.E / s, false, m.ground), use = a.length < src.length * .94 ? a : src; let b = null;
-    if (m.cast && !m.shMesh) { /* 小東西誤差跟著變小；併完檢查一次，破了就少併一點，再破就用畫面上那份 */
-      for (const k of [1, .35]) { yield; b = yield* slimMesh(P, N, C, src, Math.min(SL.S / s, m.r * .05) * k, true, false); if (b.length > use.length * .9) { b = null; break; } if (b.length && (yield* slimHole(P, src, b, g.Ln || [-.45, .82, .36], .09 / s)) <= SL.H) break; b = null; SL.back++; } }
-    m.g0 = null; SL.n++; SL.from += src.length / 3; SL.to += use.length / 3; if (g.meshes.indexOf(m) < 0 || use === src && !b) return; if (m.bq) { m.ct = use.length; m.sn = b ? b.length : 0; m.qx = [Uint16Array.from(use), b ? Uint16Array.from(b) : null]; region(g, m, m.qb, Uint32Array, m.bq.eb, [m.q0, m.q1, m.q2, m.q3]); m.bq.gap = 1; return; }
-    if (m.qx) m.qx = [Uint16Array.from(use), b ? Uint16Array.from(b) : null]; if (m.rg) { m.rg.gap = 1; region(g, m, m.rb, Uint16Array, m.rg.eb, m.rq); }
-    const gl = g.gl, nb = b ? b.length : 0, T = m.it === gl.UNSIGNED_INT ? Uint32Array : Uint16Array, all = new T(use.length + nb); all.set(use); if (nb) all.set(b, use.length);
-    if (g.vx) g.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, all, gl.STATIC_DRAW); m.ct = use.length; if (nb) { m.so = use.length * T.BYTES_PER_ELEMENT; m.sn = nb; }
+  const SLIM_TOL = .1, SL = PERF.sl = { back: 0, job: null, nap: 0, ms: 0, n: 0, from: 0, to: 0, E: .011, E1: .046, FAR: 15, WT: 900, S: .03, H: .03 };
+  /* 只算，不碰畫面：畫面用的一份、影子用的一份、鏡頭拉遠時用的一份。背景執行緒也跑這一段 */
+  function* slimCalc(q) {
+    const { P, N, C, src, E, S, E1 } = q, a = yield* slimMesh(P, N, C, src, E, false, q.ground), use = a.length < src.length * .94 ? a : src; let b = null, c = null, back = 0;
+    if (q.cast) { /* 小東西誤差跟著變小；併完檢查一次，破了就少併一點，再破就用畫面上那份 */
+      for (const k of [1, .35]) { yield; b = yield* slimMesh(P, N, C, src, S * k, true, false); if (b.length > use.length * .9) { b = null; break; } if (b.length && (yield* slimHole(P, src, b, q.Ln, q.eps)) <= q.H) break; b = null; back++; } }
+    if (E1) { yield; c = yield* slimMesh(P, N, C, use, E1, false, q.ground && 2); if (!c.length || c.length > use.length * .9) c = null; }
+    return { use: use === src ? null : Uint16Array.from(use), b: b ? Uint16Array.from(b) : null, c: c ? Uint16Array.from(c) : null, back };
+  }
+  const slimAsk = (g, m) => {
+    const d = m.g0, s = Math.max(1, m.sc || 1); let P = d.p, N = d.n, C = d.c; if (d.b) { const F = new Float32Array(d.b), B = new Int8Array(d.b), U = new Uint8Array(d.b), nv = F.length / 5; P = new Float32Array(nv * 3); N = new Float32Array(nv * 3); C = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) { P[i * 3 + k] = F[i * 5 + k]; N[i * 3 + k] = B[i * 20 + 12 + k] / 127; C[i * 3 + k] = U[i * 20 + 16 + k] / 255; } }
+    return { P, N, C, src: d.i, E: SL.E / s, S: Math.min(SL.S / s, m.r * .05), E1: PERF.small && P.length < 196605 && m.r > .15 && !m.nf && !m.gw ? Math.min((m.ground ? SL.E1 * .5 : SL.E1) / Math.sqrt(s), Math.max(m.r * .06, .026)) : 0 /* 疊成一柱的肉片（nf）不換，花紋會變；水面、岩漿（gw）不換，大片的顏色會跳；地上的裂縫很細，少省一點 */, cast: m.cast && !m.shMesh, ground: !!m.ground, Ln: Array.from(g.Ln || [-.45, .82, .36]), eps: .09 / s, H: SL.H };
+  };
+  const slimDone = (g, m, o) => {
+    const n0 = m.g0.i.length / 3, src = m.g0.i, use = o.use || src, b = o.b, c = o.c; SL.back += o.back; m.g0 = null; m.wj = 0; SL.n++; SL.from += n0; SL.to += use.length / 3; if (g.meshes.indexOf(m) < 0 || !o.use && !b && !c) return;
+    if (m.bq) { m.ct = use.length; m.sn = b ? b.length : 0; m.qx = [Uint16Array.from(use), b, c]; region(g, m, m.qb, Uint32Array, m.bq.eb, [m.q0, m.q1, m.q2, m.q3]); m.bq.gap = 1; return; }
+    if (m.qx) m.qx = [Uint16Array.from(use), b, c]; if (m.rg) { m.rg.gap = 1; m.rq = m.rq.slice(0, 4); region(g, m, m.rb, Uint16Array, m.rg.eb, m.rq); }
+    const gl = g.gl, nb = b ? b.length : 0, nc = c ? c.length : 0, T = m.it === gl.UNSIGNED_INT ? Uint32Array : Uint16Array, all = new T(use.length + nb + nc); all.set(use); if (nb) all.set(b, use.length); if (nc) all.set(c, use.length + nb);
+    if (g.vx) g.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, all, gl.STATIC_DRAW); m.ct = use.length; if (nb) { m.so = use.length * T.BYTES_PER_ELEMENT; m.sn = nb; } if (nc) { m.fo = (use.length + nb) * T.BYTES_PER_ELEMENT; m.fn = nc; }
+  };
+  const slimJob = function* (g, m) { yield; const q = slimAsk(g, m); yield; const o = yield* slimCalc(q); slimDone(g, m, o); };
+  /* 有背景執行緒就交給它算，遊戲這邊只收結果；開不起來（有的網頁不准）就照舊一格算一點點 */
+  const wkOn = () => {
+    if (SL.wk !== undefined) return SL.wk; SL.wk = null; if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL || PERF.noWk) return null;
+    try {
+      const u = URL.createObjectURL(new Blob(['const SLIM_TOL=' + SLIM_TOL + ';' + slimMesh + '\n' + slimHole + '\n' + slimCalc + '\nonmessage=e=>{const q=e.data;let o=null;try{const g=slimCalc(q);let r;do r=g.next();while(!r.done);o=r.value}catch(x){}postMessage({id:q.id,o})}'], { type: 'text/javascript' })), w = new Worker(u); SL.wm = new Map(); SL.in = [];
+      const dead = () => { if (SL.wk !== w) return; SL.wk = null; for (const m of SL.wm.values()) m.wj = 0; SL.wm.clear(); SL.in.length = 0; try { w.terminate(); } catch (e) { } };
+      w.onmessage = e => { const m = SL.wm.get(e.data.id); if (!m) return; SL.wt = 0; SL.wm.delete(e.data.id); SL.in.push([m, e.data.o]); SL.nap = 0; }; w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); dead(); }; SL.dead = dead; SL.wid = 0; SL.wt = 0; SL.wk = w;
+    } catch (e) { SL.wk = null; } return SL.wk;
   };
   /* ---- 不會動的東西接成一大片（營地的地面、牆、擺設：一座約兩百塊，每塊原本都要叫顯示卡畫一次） ----
      頂點放同一個緩衝區、照南北一排一排排好；看得到的如果連在一起，就一次畫一整段。看起來、裁切、影子都跟一塊一塊畫一樣 */
   PERF.bag = G => { G.bag = PERF.join && G.gl.isContextLost && G.gl.getExtension('OES_element_index_uint') ? [] : null; };
-  const region = (g, m, base, A, eb, [q0, q1, q2, q3]) => { const gl = g.gl, put = (X, at, len) => { const T = new A(len).fill(base + X[0]); for (let i = 0; i < X.length; i++) T[i] = X[i] + base; gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, at * A.BYTES_PER_ELEMENT, T); }; if (g.vx) g.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); put(m.qx[0], q0, q1); if (q3) put(m.qx[1] || m.qx[0], q2, q3); };
-  const lay = L => { let o = 0; const P = []; for (const m of L) { const c = m.qx[0].length; P.push([o, c, 0, 0]); o += c; } L.forEach((m, i) => { if (!m.cast) return; const c = (m.qx[1] || m.qx[0]).length; P[i][2] = o; P[i][3] = c; o += c; }); return [P, o]; };
+  const region = (g, m, base, A, eb, [q0, q1, q2, q3, q4, q5]) => { const gl = g.gl, put = (X, at, len) => { const T = new A(len).fill(base + X[0]); for (let i = 0; i < X.length; i++) T[i] = X[i] + base; gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, at * A.BYTES_PER_ELEMENT, T); }; if (g.vx) g.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); put(m.qx[0], q0, q1); if (q3) put(m.qx[1] || m.qx[0], q2, q3); if (q5) put(m.qx[2] || m.qx[0], q4, q5); };
+  const lay = L => { let o = 0; const P = []; for (const m of L) { const c = m.qx[0].length; P.push([o, c, 0, 0]); o += c; } L.forEach((m, i) => { if (!m.cast) return; const c = (m.qx[1] || m.qx[0]).length; P[i][2] = o; P[i][3] = c; o += c; }); /* 鏡頭拉遠時用的那份接在最後面；有的沒有更省的，就放原本那份，才連得起來 */ let w = 0, t = 0; for (const m of L) if (m.qx[2] || !m.g0) { const c = m.qx[0].length; t += c; w += c - (m.qx[2] ? m.qx[2].length : c); } if (w > t * .05) L.forEach((m, i) => { const c = (m.qx[2] || m.qx[0]).length; P[i][4] = o; P[i][5] = c; o += c; }); return [P, o]; };
   PERF.pack = (G, own) => {
     const A = G.bag; G.bag = null; if (!A) return; for (const st of [20, 36]) { const L = A.filter(m => (m.sm ? 20 : 36) === st); if (L.length) sew(G, L, own, st); }
   };
@@ -332,7 +352,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
   };
   PERF.unpack = (G, own) => { for (const B of (G.bqs || []).filter(B => B.own === own)) { G.gl.deleteBuffer(B.vb); G.gl.deleteBuffer(B.eb); B.off = 1; G.bqs.splice(G.bqs.indexOf(B), 1); } };
   /* 模型都換成省的以後，索引中間留下的空格重排一次收掉。先在旁邊排好，再整份換過去 */
-  const tight = function* (g, B) { B.gap = 0; const gl = g.gl, [P, n] = lay(B.L), eb = gl.createBuffer(); if (g.vx) g.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, n * 4, gl.STATIC_DRAW); for (let i = 0; i < B.L.length; i++) { yield; if (B.off) { gl.deleteBuffer(eb); return; } region(g, B.L[i], B.L[i].qb, Uint32Array, eb, P[i]); } gl.deleteBuffer(B.eb); B.eb = eb; B.L.forEach((m, i) => { [m.q0, m.q1, m.q2, m.q3] = P[i]; }); for (const p of B.P) { p.eb = eb; p.Mw = p.Sw = -1; } };
+  const tight = function* (g, B) { B.gap = 0; const gl = g.gl, [P, n] = lay(B.L), eb = gl.createBuffer(); if (g.vx) g.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, n * 4, gl.STATIC_DRAW); for (let i = 0; i < B.L.length; i++) { yield; if (B.off) { gl.deleteBuffer(eb); return; } region(g, B.L[i], B.L[i].qb, Uint32Array, eb, P[i]); } gl.deleteBuffer(B.eb); B.eb = eb; B.L.forEach((m, i) => { [m.q0, m.q1, m.q2, m.q3, m.q4, m.q5] = P[i]; }); for (const p of B.P) { p.eb = eb; p.Mw = p.Sw = -1; } };
   /* 這一格看得到的一塊：交給位置、顏色、材質、燈都一樣的那一組 */
   const joinTo = (g, B, m, o, bits, li) => {
     const a = m.a, mv = m.mat || (m.ground ? SNOW_MAT : DEF_MAT); let p = null, idle = null; for (const q of B.P) { if (q.fr !== g.fr) { idle = q; continue; } if (q.li !== li || q.mat !== mv || q.ground !== m.ground) continue; let j = 0; while (j < 16 && q.a[j] === a[o + j]) j++; if (j === 16) { p = q; break; } }
@@ -340,7 +360,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     p.on[m.qi] |= bits; if (bits & 1) p.k1 = 1; if (bits & 2) p.k2 = 1;
   };
   /* 連在一起的接成一段。中間隔著一小塊畫面外的（這一格也有送來、顏色位置都一樣），一起畫過去比較省 */
-  const runs = (B, p) => { const L = B.L; for (let w = 0; w < 2; w++) { const R = p.run[w], bit = w + 1; R.length = 0; if (!(w ? p.k2 : p.k1)) continue; let st = -1, en = 0, tr = 0, hold = 0; for (let i = 0; i < L.length; i++) { const m = L[i], len = w ? m.q3 : m.q1, at = w ? m.q2 : m.q0, t = (w ? m.sn || m.ct : m.ct) / 3; if (!len) continue; if (p.on[i] & bit) { if (st < 0) { st = at; tr = 0; hold = 0; } tr += hold + t; hold = 0; en = at + len; continue; } if (st < 0) continue; let ok = m.n === 1 && hold + t < 500 && m.ground === p.ground; for (let j = 0; ok && j < 16; j++) if (m.a[j] !== p.a[j]) ok = false; if (ok) { hold += t; continue; } R.push(st, en - st, tr); st = -1; } if (st >= 0) R.push(st, en - st, tr); } };
+  const runs = (B, p, far) => { const L = B.L; far = far && L[0].q5; for (let w = 0; w < 2; w++) { const R = p.run[w], bit = w + 1; R.length = 0; if (!(w ? p.k2 : p.k1)) continue; let st = -1, en = 0, tr = 0, hold = 0; for (let i = 0; i < L.length; i++) { const m = L[i], len = w ? m.q3 : far ? m.q5 : m.q1, at = w ? m.q2 : far ? m.q4 : m.q0, t = (w ? m.sn || m.ct : far ? len : m.ct) / 3; if (!len) continue; if (p.on[i] & bit) { if (st < 0) { st = at; tr = 0; hold = 0; } tr += hold + t; hold = 0; en = at + len; continue; } if (st < 0) continue; let ok = m.n === 1 && hold + t < 500 && m.ground === p.ground; for (let j = 0; ok && j < 16; j++) if (m.a[j] !== p.a[j]) ok = false; if (ok) { hold += t; continue; } R.push(st, en - st, tr); st = -1; } if (st >= 0) R.push(st, en - st, tr); } };
   /* ---- 畫面上只有一個的東西湊成一組（砲台的底座、頭、轉盤、帽子、夥伴、招牌） ----
      每件記得自己是第幾號，位置和顏色一次送二十幾件，顯示卡一聲畫完。同一格出現兩個以上的照舊，用原本的畫法 */
   const RIG = PERF.rig = { max: 0, made: 0, bad: 0 };
@@ -358,7 +378,7 @@ void main(){ int s=int(aS+.5)*3; vec4 p=vec4(aP,1.); vP=uLP*vec4(dot(uI[s],p),do
   const rigMake = function* (g, L, nv) {
     const gl = g.gl, s20 = L[0].sm, st = s20 ? 20 : 36, S2 = s20 ? 20 : 40, U = new Uint8Array(nv * S2), F = new Float32Array(U.buffer), [P, n] = lay(L), I = new Uint16Array(n), B = []; let v = 0;
     const R = { L, st: S2, sm: s20, mat: L[0].mat || DEF_MAT, u: [new Float32Array(RIG.max * 16), new Float32Array(RIG.max * 12)], act: [[], []], v: [null, null], li: 0 };
-    for (let i = 0; i < L.length; i++) { yield; const m = L[i]; if (!m.qv) return; /* 湊到一半它突然變成一大群，手上那份丟掉了：這組不做，照舊畫，之後再湊別的 */ B.push(v); const src = new Uint8Array(m.qv), c = src.length / st; if (s20) { U.set(src, v * 20); for (let k = v; k < v + c; k++) U[k * 20 + 15] = i; } else { const Q = new Float32Array(m.qv); for (let k = 0; k < c; k++) { for (let j = 0; j < 9; j++) F[(v + k) * 10 + j] = Q[k * 9 + j]; F[(v + k) * 10 + 9] = i; } } const put = (X, at) => { for (let k = 0; k < X.length; k++) I[at + k] = X[k] + v; }; put(m.qx[0], P[i][0]); if (P[i][3]) put(m.qx[1] || m.qx[0], P[i][2]); v += c; }
+    for (let i = 0; i < L.length; i++) { yield; const m = L[i]; if (!m.qv) return; /* 湊到一半它突然變成一大群，手上那份丟掉了：這組不做，照舊畫，之後再湊別的 */ B.push(v); const src = new Uint8Array(m.qv), c = src.length / st; if (s20) { U.set(src, v * 20); for (let k = v; k < v + c; k++) U[k * 20 + 15] = i; } else { const Q = new Float32Array(m.qv); for (let k = 0; k < c; k++) { for (let j = 0; j < 9; j++) F[(v + k) * 10 + j] = Q[k * 9 + j]; F[(v + k) * 10 + 9] = i; } } const put = (X, at) => { for (let k = 0; k < X.length; k++) I[at + k] = X[k] + v; }; put(m.qx[0], P[i][0]); if (P[i][3]) put(m.qx[1] || m.qx[0], P[i][2]); if (P[i][5]) put(m.qx[2] || m.qx[0], P[i][4]); v += c; }
     yield; if (g.vx) g.vx.bindVertexArrayOES(null); R.vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.vb); gl.bufferData(gl.ARRAY_BUFFER, U, gl.STATIC_DRAW); R.eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); L.forEach((m, i) => { m.rg = R; m.ri = i; m.rq = P[i]; m.rb = B[i]; }); g.rigs.push(R); RIG.made++;
   };
   /* 組裡的都換成省的以後，索引重排一次，把空格收掉 */
@@ -368,14 +388,16 @@ void main(){ int s=int(aS+.5)*3; vec4 p=vec4(aP,1.); vP=uLP*vec4(dot(uI[s],p),do
   const rigDraw = (g, R, sh, u) => {
     const gl = g.gl, V = g.vx, w = sh ? 1 : 0, W = sh ? 12 : 16, A = R.act[w], X = R.u[w], st = PERF.stats; for (const m of A) { const fa = m.fa, bit = w + 1; let i = 0; while (!(fa[i] & bit)) i++; const o = i * 16, q = m.ri * W, a = m.a; for (let j = 0; j < W; j++) X[q + j] = a[o + j]; m.ron = g.fr * 2 + w; }
     if (V) { if (!R.v[w]) { V.bindVertexArrayOES(R.v[w] = V.createVertexArrayOES()); rigWire(g, R, sh); } else V.bindVertexArrayOES(R.v[w]); } else { g.attrs(sh ? 2 : 4); rigWire(g, R, sh); }
-    gl.uniform4fv(u.uI, X); if (!sh && u.uMat) gl.uniform4fv(u.uMat, R.mat); const on = g.fr * 2 + w, k = w * 2, end = (a, b) => { if (b > a) { gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_SHORT, a * 2); st.calls++; } };
-    /* 沒出現的跳過不畫：隔著的斷成兩段 */ let s0 = -1, e0 = 0; for (const m of R.L) { const q = m.rq, c = q[k + 1]; if (!c) continue; if (m.ron === on) { if (s0 < 0) s0 = q[k]; e0 = q[k] + c; st[sh ? 'shTris' : 'tris'] += (sh && m.sn || m.ct) / 3; } else if (s0 >= 0 && c > 0) { let z = m.ri * W, hide = c < 4500; if (hide) for (let j = 0; j < W; j++) X[z + j] = 0; if (!hide) { end(s0, e0); s0 = -1; } } } if (s0 >= 0) end(s0, e0);
+    gl.uniform4fv(u.uI, X); if (!sh && u.uMat) gl.uniform4fv(u.uMat, R.mat); const on = g.fr * 2 + w, far = !sh && g.far && R.L.every(m => m.rq[5]), k = far ? 4 : w * 2, end = (a, b) => { if (b > a) { gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_SHORT, a * 2); st.calls++; } };
+    /* 沒出現的跳過不畫：隔著的斷成兩段 */ let s0 = -1, e0 = 0; for (const m of R.L) { const q = m.rq, c = q[k + 1]; if (!c) continue; if (m.ron === on) { if (s0 < 0) s0 = q[k]; e0 = q[k] + c; st[sh ? 'shTris' : 'tris'] += (far ? c : sh && m.sn || m.ct) / 3; } else if (s0 >= 0 && c > 0) { let z = m.ri * W, hide = c < 4500; if (hide) for (let j = 0; j < W; j++) X[z + j] = 0; if (!hide) { end(s0, e0); s0 = -1; } } } if (s0 >= 0) end(s0, e0);
   };
   /* 一格做 ms 毫秒 */
   SL.step = (g, ms) => {
     if (!g || !g.gl || !g.pg || g.fr < SL.nap) return; const t0 = performance.now();
     do {
-      /* 湊組排在最前面：剛走到王那裡，東西一下子變多，越快湊好越好 */ if (SL.rj) { try { if (SL.rj.next().done) SL.rj = null; } catch (e) { RIG.stop = 1; SL.rj = null; SL.bad = String(e); } continue; } if (rigUp(g, 14)) continue; if (!SL.job) { let best = null, v = 0; for (const m of g.meshes) if (m.g0 && m.kv) { const w = m.kv * m.ct; if (w > v) { v = w; best = m; } } if (!best) { const B = (g.bqs || []).find(B => B.gap); if (B) { SL.job = tight(g, B); SL.jm = null; continue; } if (rigUp(g, 5)) continue; const R = (g.rigs || []).find(R => R.gap); if (R) rigTight(g, R); SL.nap = g.fr + 20; return; } SL.job = slimJob(g, best); SL.jm = best; }
+      /* 背景執行緒算好的，一次收一個 */ if (!SL.rj && SL.in && SL.in.length) { const [m, o] = SL.in.shift(); if (m.g0) { if (o) slimDone(g, m, o); else { m.g0 = null; m.wj = 0; } } continue; }
+      /* 湊組排在最前面：剛走到王那裡，東西一下子變多，越快湊好越好 */ if (SL.rj) { try { if (SL.rj.next().done) SL.rj = null; } catch (e) { RIG.stop = 1; SL.rj = null; SL.bad = String(e); } continue; } if (rigUp(g, 14)) continue; if (!SL.job) { let best = null, v = 0; let wj = 0; for (const m of g.meshes) if (m.g0 && m.kv) { if (m.wj) { wj++; continue; } const w = m.kv * m.ct; if (w > v) { v = w; best = m; } } if (wkOn()) { if (SL.wm.size && ++SL.wt > SL.WT) { SL.dead(); continue; } if (best && SL.wm.size < 12) { const q = slimAsk(g, best); q.id = ++SL.wid; best.wj = 1; SL.wm.set(q.id, best); try { SL.wk.postMessage(q); } catch (e) { SL.dead(); } continue; } if (wj || best) return; }
+        if (!best) { const B = (g.bqs || []).find(B => B.gap); if (B) { SL.job = tight(g, B); SL.jm = null; continue; } if (rigUp(g, 5)) continue; const R = (g.rigs || []).find(R => R.gap); if (R) rigTight(g, R); SL.nap = g.fr + 20; return; } SL.job = slimJob(g, best); SL.jm = best; }
       try { if (SL.job.next().done) SL.job = null; } catch (e) { if (SL.jm) SL.jm.g0 = null; SL.job = null; SL.bad = String(e); }
     } while (performance.now() - t0 < ms); SL.ms += performance.now() - t0;
   };
@@ -402,14 +424,15 @@ void main(){ int s=int(aS+.5)*3; vec4 p=vec4(aP,1.); vP=uLP*vec4(dot(uI[s],p),do
     gl.bindBuffer(gl.ARRAY_BUFFER, S.b); const b = sh ? 1 : 3, n = sh ? 3 : 4, w = S.w * 4; for (let i = 0; i < n; i++) { gl.enableVertexAttribArray(b + i); gl.vertexAttribPointer(b + i, 4, gl.FLOAT, false, w, m[k + 'o'] * w + i * 16); e.vertexAttribDivisorANGLE(b + i, 1); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gm.eb);
   };
+  const cam0 = G.camera; G.camera = function (x, y, z, d, ...a) { this.camD = d; return cam0.call(this, x, y, z, d, ...a); };
   const DEF_MAT = new Float32Array([0.08, 18, 0, 1]), SNOW_MAT = new Float32Array([0, 8, 1, 0]);
   const drawAll = (g, L, cnt, sh, uMat) => {
     const S = sh ? g.sS : g.sM, k = S.k, V = g.vx, e = g.inst, gl = g.gl; if (!V) g.attrs(sh ? 4 : 7);
     let lastM = null;
-    for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); if (!sh && uMat) { const mv = m.mat || (m.ground ? SNOW_MAT : DEF_MAT); if (mv !== lastM) { gl.uniform4fv(uMat, mv); lastM = mv; } } if (m.run) { const R = m.run[sh ? 1 : 0]; for (let i = 0; i < R.length; i += 3) { e.drawElementsInstancedANGLE(gl.TRIANGLES, R[i + 1], m.it, R[i] * 4, 1); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += R[i + 2]; } continue; } const gm = sh && m.shMesh || m, lo = sh && gm.sn, ct = lo || gm.ct; e.drawElementsInstancedANGLE(gl.TRIANGLES, ct, gm.it, lo ? gm.so : 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += ct / 3 * n; }
+    for (const m of L) { const n = m[cnt]; if (V) { let v = m[k + 'v']; if (!v) { v = m[k + 'v'] = V.createVertexArrayOES(); g.vs.add(m); m[k + 'w'] = -1; } V.bindVertexArrayOES(v); if (m[k + 'w'] !== S.ver) { wire(g, m, sh); m[k + 'w'] = S.ver; } } else wire(g, m, sh); if (!sh && uMat) { const mv = m.mat || (m.ground ? SNOW_MAT : DEF_MAT); if (mv !== lastM) { gl.uniform4fv(uMat, mv); lastM = mv; } } if (m.run) { const R = m.run[sh ? 1 : 0]; for (let i = 0; i < R.length; i += 3) { e.drawElementsInstancedANGLE(gl.TRIANGLES, R[i + 1], m.it, R[i] * 4, 1); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += R[i + 2]; } continue; } const gm = sh && m.shMesh || m, fn = !sh && g.far && m.fn, lo = sh && gm.sn || fn, ct = lo || gm.ct; e.drawElementsInstancedANGLE(gl.TRIANGLES, ct, gm.it, lo ? fn ? gm.fo : gm.so : 0, n); PERF.stats.calls++; PERF.stats[sh ? 'shTris' : 'tris'] += ct / 3 * n; }
   };
   G.flush = function (w, h, tex) {
-    const gl = this.gl, e = this.env, V = this.VP, LP0 = this.LP, st = PERF.stats; if (!this.pg) init(this); if (PERF.dry) { for (const m of this.meshes) m.n = 0; this.decN = 0; return; } if (this.bag) PERF.pack(this, null); this.fr++; SL.G = this; st.calls = st.tris = st.shTris = st.sh = 0;
+    const gl = this.gl, e = this.env, V = this.VP, LP0 = this.LP, st = PERF.stats; if (!this.pg) init(this); if (PERF.dry) { for (const m of this.meshes) m.n = 0; this.decN = 0; return; } if (this.bag) PERF.pack(this, null); this.fr++; SL.G = this; /* 畫面上一公尺有幾個點：鏡頭拉遠、大家都很小的時候，用更省的那份 */ { const u = (PERF.vh || h / 2) / (.5734 * (this.camD || 31)); this.far = u < (this.far ? SL.FAR + 1.5 : SL.FAR); SL.u = u; } st.calls = st.tris = st.shTris = st.sh = 0;
     /* 影子一秒畫 30 次就夠：人走一格才 5 公分，看不出來。鏡頭跳很遠或光變了就馬上重畫 */
     const now = PERF.t === null ? performance.now() : PERF.t, sl = this.sLP; let mv = 0; for (let i = 0; i < 12; i++) if (Math.abs(sl[i] - LP0[i]) > 1e-6) mv = 1; if (Math.abs(sl[12] - LP0[12]) + Math.abs(sl[13] - LP0[13]) > .06) mv = 1;
     const re = mv || now - this.shT > PERF.cfg().sh || now < this.shT; if (re) { sl.set(LP0); this.shT = now; } const P = sl;
@@ -435,7 +458,7 @@ void main(){ int s=int(aS+.5)*3; vec4 p=vec4(aP,1.); vP=uLP*vec4(dot(uI[s],p),do
       if (m.bq) { tot += k1; if (m.g0 && k1) { m.kv = k1; m.sc = 1; } continue; }
       if (m.g0 && k1) { m.kv = k1; m.sc = Math.max(m.sc || 0, (Rm - .02) / m.r); } m.k1 = k1; m.k2 = re ? k2 : 0; const rg = m.rg; if (k1 || k2) { if (k1 < 2 && k2 < 2 && !cut) { m.rs = (m.rs || 0) + 1; m.rf = this.fr; } else { m.rs = 0; if (k1 > 8 && !rg) m.qv = null; } } if (k1) { tot += k1; m.li = lit; if (rg && k1 === 1 && !cut) rg.act[0].push(m); else (cut ? A : m.ground ? D : lit ? B : C).push(m); } if (m.k2) { if (rg && m.k2 === 1) rg.act[1].push(m); else Sh.push(m); }
     }
-    for (const q of this.bqs || []) for (const p of q.P) if (p.fr === this.fr) { runs(q, p); if (p.k1) (p.ground ? D : p.li ? B : C).push(p); if (p.k2) Sh.push(p); }
+    for (const q of this.bqs || []) for (const p of q.P) if (p.fr === this.fr) { runs(q, p, this.far); if (p.k1) (p.ground ? D : p.li ? B : C).push(p); if (p.k2) Sh.push(p); }
     for (const R of this.rigs || []) { R.li = 0; const a = R.act[0], b = R.act[1]; if (a.length === 1) { const m = a.pop(); (m.li ? B : C).push(m); } for (const m of a) if (m.li) R.li = 1; if (b.length === 1) Sh.push(b.pop()); }
     st.inst = this.stats.inst = tot;
     const put = (S, bit, L) => { const k = S.k + 'o', W = S.w, T = S.a; for (const l of L) for (const m of l) { let o = m[k] * W; const a = m.a, fa = m.fa, n = m.n; for (let i = 0; i < n; i++) if (fa[i] & bit) { const q = i * 16; for (let j = 0; j < W; j++) T[o + j] = a[q + j]; o += W; } } if (!S.tot) return; gl.bindBuffer(gl.ARRAY_BUFFER, S.b); gl.bufferData(gl.ARRAY_BUFFER, T.subarray(0, S.tot * W), gl.DYNAMIC_DRAW); };

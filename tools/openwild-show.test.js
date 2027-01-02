@@ -9,7 +9,7 @@ const see = g => { const H = g.hud, A = [], T = H.T; H.w = 390; H.h = 844; H.T =
 test('牛群裡：主角附近只有一個傷害數字，其他的字不壓在身上', () => {
   const g = back(); wild(g); run(g, 90, i => ({ x: Math.sin(i / 9), z: Math.cos(i / 9) })); const S = g.sim, V = g.view; assert.ok(ev('OW').crowd(S), '沒有走進牛群');
   V.owN = { s: 0, n: 5e4, t: 0, a: .1, pop: 1, big: 0, av: 5e4, w: 0 }; const p = S.p; g.hud.P = (x, y, z) => [195 + (x - p.x) * 40, 420 - y * 30 + (z - p.z) * 30];
-  V.topY = 9; V.texts = [1, 2, 3, 4].map(i => ({ s: i + '234', x: p.x, y: 1 + i * .2, z: p.z, size: 30, t: .1, life: 1, dur: 1, c: '#fff' })).concat([{ s: '亂斬！', x: p.x, y: 1, z: p.z, size: 30, t: .1, life: 1, dur: 1, c: '#fff' }]); p.combo = 40; const n0 = V.texts.length;
+  V.topY = 9; V.texts = [1, 2, 3, 4].map(i => ({ s: i + '234', x: p.x, y: 1 + i * .2, z: p.z, size: 30, t: .1, life: 1, dur: 1, c: '#fff' })).concat([{ s: '亂斬！', x: p.x, y: 1, z: p.z, size: 30, t: .1, life: 1, dur: 1, c: '#fff' }]); p.combo = 40; p.stack.length = 0; /* 背上幾塊肉也是一個數字，不是傷害 */ const n0 = V.texts.length;
   const A = see(g), near = A.filter(q => Math.abs(q.x - 195) < 150 && Math.abs(q.y - 400) < 150), num = near.filter(q => /^[\d.,]+\D{0,2}$/.test(q.s)); assert.equal(num.length, 1, '數字有 ' + num.map(q => q.s)); assert.ok(Math.abs(num[0].x - 195) > 15, '數字壓在身上'); assert.ok(!A.some(q => /連砍/.test(q.s))); for (const q of A) assert.ok(Number.isFinite(q.x + q.y + q.z), JSON.stringify(q));
   assert.equal(V.texts.length, n0, '別人的字被拿掉了'); assert.equal(p.combo, 40);
 });
@@ -34,3 +34,9 @@ test('錯過了一開始那一下：在野外打牛的時候不跳，回到營�
   const g = back(), S = g.sim, H = g.hud, N = ev('CALM'); const o = N.news; let on = 0; N.news = (...a) => on ? o.apply(N, a) : []; try { run(g, 700); wild(g); run(g, 30); on = 1; H.modal = null; for (let i = 0; i < 1200; i++) { wild(g); run(g, 1); assert.ok(!H.modal, '在野外跳出 ' + (H.modal || {}).k); } } finally { N.news = o; }
 });
 test('全新的玩家不會看到說明視窗', () => { ev('__g.reset(freshState())'); const g = ev('__g'); for (let i = 0; i < 600; i++) { run(g, 1); assert.ok(!(g.hud.modal && /hello|conv/.test(g.hud.modal.k))); } });
+test('遠的怪換成省面的樣子：一隻平均面數壓得住，畫完把原本的網格放回去', () => {
+  const g = back('s.wl = { ...(s.wl || {}), b: 30, m: 30 }'), S = g.sim, V = g.view, OW = ev('OW'), G = ev('Gfx').prototype; ev('WILD').of(S).o = 1; wild(g, 'wild2'); run(g, 150, i => ({ x: Math.sin(i / 9), z: Math.cos(i / 9) })); S.ow.vw = { hw: 19, up: 20, dn: 12 }; run(g, 240, i => ({ x: Math.sin(i / 9), z: Math.cos(i / 9) })); V.render(1688, 780); V.render(1688, 780);
+  const m = { ...V.M }; let t = 0, n = 0; const d = G.draw; G.draw = function (q, ...a) { const k = Object.keys(V.M).find(k => V.M[k] === q); if (/^(hd(_|Far|Lo_|Leg)|wl_|owLo_)/.test(k || '')) { t += q.ct / 3; if (!/^hdLeg|F$/.test(k)) n++; } return d.call(this, q, ...a); };
+  try { V.render(1688, 780); } finally { G.draw = d; } assert.ok(n > 100, '只畫了 ' + n + ' 隻'); assert.ok(S.ow.C.some(c => c.sm), '沒有小怪'); assert.ok(t / n < 560, '一隻平均 ' + (t / n).toFixed(0) + ' 面');
+  for (const k in OW.FARS.MK) assert.equal(V.M[k], m[k], k + ' 沒有換回來');
+});

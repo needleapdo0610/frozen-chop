@@ -18,7 +18,7 @@ const PACE = {
     { id: 'spear', c: 'p', n: '長矛', i: 'w:spear@1', say: '隔著紅圈也刺得到', need: { k: 12 }, wep: 'spear' },
     { id: 'gate2', c: '2', n: '第二個入口', i: 'claws', say: '獸王也會從這裡來', need: { b: 3, t: 30 }, area: 1 },
     { id: 'pot', c: 'o', n: '大火鍋', i: 'pot', say: '一直加料，肉越賣越貴', need: { k: 18, u: 30 } },
-    { id: 'elem', c: 'G', n: '屬性', i: 'fire', say: '打倒哪種獸王就學會哪種', need: { k: 21, b: 4 } },
+    { id: 'elem', c: 'G', n: '武器屬性', i: 'elfire', say: '每把不同，剋到獸王多打三成', need: { k: 21, b: 4 } },
     { id: 'gong', c: 'n', n: '開飯鑼', i: 'gong', say: '敲一下，全員加速', need: { k: 24, c: 6 } },
     { id: 'chest', c: 'x', n: '武器寶箱', i: 'food', say: '餵牠鯛魚燒，吐出更強的武器', need: { k: 27, s: 300 } },
     { id: 'market', c: 'e', z: 'E', n: '烤肉市集', i: 'market', say: '烤肉賣給客人', need: { b: 6, h: 5 }, area: 1 },

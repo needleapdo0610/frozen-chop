@@ -23,8 +23,8 @@ for (const w of WEAPONS) test(w.name + '：野外的一群、野外的獸王、�
   }
 }));
 
-test('怪很多、一直來：掃一分鐘，畫面上平常五十隻以上，不會清光，也不會超過上限', () => seeded(() => {
-  for (const [w, st] of [['cleaver', 31], ['cyc', 31], ['spear', 121]]) { if (!WEAPONS.some(q => q.id === w)) continue; const M = []; /* 跑三次取中間那次：偶爾剛好遇到王，那一分鐘會比較空 */ for (let n = 0; n < 3; n++) { const S = mk(w, { stage: st }), bot = new Bot(S), A = []; at(S, 'wild2'); go(S, 60, bot, () => { assert.ok(S.ow.C.length <= 120, '場上太多 ' + S.ow.C.length); if (S.b.herd) A.push(S.ow.C.filter(q => q.t >= 0 && Math.abs(q.x - S.p.x) < 6.5 && q.z > S.p.z - 15 && q.z < S.p.z + 7).length); }); A.sort((a, b) => a - b); M.push(A[A.length >> 1]); assert.ok(A.filter(v => v < 12).length / A.length < .06, w + ' 太常清光'); okNum(S); } M.sort((a, b) => a - b); assert.ok(M[1] >= 50, w + ' 平常只有 ' + M.join()); }
+test('怪很多、一直來：掃一分鐘，手機直拿平常七十隻以上，不會清光，也不會超過上限', () => seeded(() => {
+  for (const [w, st] of [['cleaver', 31], ['cyc', 31], ['spear', 121]]) { if (!WEAPONS.some(q => q.id === w)) continue; const M = []; /* 跑三次取中間那次：偶爾剛好遇到王，那一分鐘會比較空 */ for (let n = 0; n < 3; n++) { const S = mk(w, { stage: st }), bot = new Bot(S), A = []; at(S, 'wild2'); go(S, 60, bot, () => { assert.ok(S.ow.C.length <= OW.C.MAX + 8, '場上太多 ' + S.ow.C.length); if (S.b.herd) A.push(S.ow.C.filter(q => q.t >= 0 && Math.abs(q.x - S.p.x) < 6.5 && q.z > S.p.z - 15 && q.z < S.p.z + 7).length); }); A.sort((a, b) => a - b); M.push(A[A.length >> 1]); assert.ok(A.filter(v => v < 12).length / A.length < .06, w + ' 太常清光'); okNum(S); } M.sort((a, b) => a - b); assert.ok(M[1] >= 70, w + ' 平常只有 ' + M.join()); }
 }));
 
 test('刷肉是主要的收入，但不會暴漲：野外是站在大門口打巨獸的 0.7 到 1.9 倍', () => {
@@ -67,6 +67,21 @@ test('在野外一直走著：不用停、不用按，每一把都自己打牛',
   for (let i = 0; i < 15 / DT; i++) { S.p.hp = 9; S.p.safe = 9; S.p.stun = 0; S.p.rage = S.p.heat = 0; /* 往最近的一頭走，到了就繞著牠轉，腳一步都不停 */ let b = null, q = 1e9; for (const r of S.ow.C) { const e = Math.hypot(r.x - S.p.x, r.z - S.p.z); if (r.hp > 0 && e < q) { q = e; b = r; } } const f = b || c, x = f.x - S.p.x, z = f.z - S.p.z, l = Math.hypot(x, z) || 1; S.step(DT, l > 1.6 ? { x: x / l, z: z / l } : { x: z / l, z: -x / l }); if (n > k) { k = n; gap = 0; } else gap += DT; m = Math.max(m, gap); }
   assert.ok(n >= 12, '走十五秒只倒 ' + n + ' 頭'); assert.ok(m < 4, '走著有 ' + m.toFixed(1) + ' 秒一頭都沒倒'); if (process.env.SAY) console.log(w.name, n, m.toFixed(1));
 })); });
+
+test('寬螢幕：左右兩邊也有牛，不會只有中間一坨；走到哪裡都一樣', () => seeded(() => {
+  const S = mk('cleaver', { stage: 60 }), bot = new Bot(S), A = [], E = [], vw = { hw: 19, up: 20, dn: 12 }; S.ow.vw = { ...vw }; at(S, 'wild2'); go(S, 40, bot, () => { const h = S.ow, p = S.p; if (!S.b.herd || h.t < 8) return; const V = h.C.filter(c => Math.abs(c.x - p.x) < vw.hw && c.z > p.z - vw.up && c.z < p.z + vw.dn); A.push(V.length); E.push(V.filter(c => Math.abs(c.x - p.x) > vw.hw / 3).length); });
+  const mid = L => L.sort((a, b) => a - b)[L.length >> 1]; assert.ok(mid(A) >= 130, '平常只有 ' + mid(A)); assert.ok(mid(E) >= 50, '兩邊只有 ' + mid(E)); okNum(S);
+}));
+
+test('在野外打王：牛圍在旁邊看，打不到也不擋路；王倒了就衝回來', () => seeded(() => {
+  const S = mk('cleaver', { stage: 38, fighters: 0 }); S.stepArmy = S.stepPets = S.stepHare = () => { }; at(S, 'wild'); go(S, 6); S.s.stage = 39; S.spawnBeast(false); const h = S.ow, B = MAP.beast; assert.ok(S.owK, '王沒有出在野外'); assert.ok(h.W.length >= 24 && h.W.length <= 64, '圍著看的 ' + h.W.length);
+  for (let t = 0; t < 9; t += DT) { S.p.hp = 9; S.p.safe = 9; S.step(DT, Z); } assert.equal(S.b.st, 'on'); assert.ok(h.W.every(c => h.C.indexOf(c) < 0), '圍著看的不能被打到'); const n = h.W.length, near = h.W.filter(c => Math.hypot(c.x - B[0], c.z - B[1]) < 7).length; assert.ok(near <= n * .1, '擠到王腳邊 ' + near); assert.ok(h.W.every(c => isFinite(c.x + c.z) && OW.dep(c) > 0), '跑到外面去了');
+  S.b.hp = S.b.max * 1e-9; S.killBeast(); for (let t = 0; t < 12 && !S.b.herd; t += DT) { S.p.hp = 9; S.p.safe = 9; S.step(DT, Z); } assert.ok(S.b.herd, '王倒了沒有換下一群'); assert.equal(h.W.length, 0); assert.ok(h.C.length >= n, '沒有衝回來'); go(S, 2); assert.ok(h.C.length > 60); okNum(S);
+}));
+
+test('在大門口打王：沒有圍觀的，跟原本一樣', () => seeded(() => {
+  const S = mk('cleaver', { stage: 38, fighters: 0 }); put(S, MAP.beast[0], MAP.beast[1] + 3); go(S, 3); S.s.stage = 39; S.spawnBeast(false); assert.ok(S.b.info.boss && !S.owK, '王不在大門口'); go(S, 5); assert.equal(S.ow.W.length, 0);
+}));
 
 test('漩渦湯鍋的大招：鍋邊沒有怪了會收鍋再丟，不會停在空地上', () => { if (!WEAPONS.some(q => q.id === 'kettle')) return;
   for (let n = 1; n <= 12; n++) seeded(() => { let k = 0; const S = mk('kettle', { fighters: 0 }, (e, d) => { if (e === 'cowDown') k += d.n; }); S.stepArmy = S.stepPets = S.stepHare = () => { }; at(S, 'wild'); for (let t = 0; t < 10; t += DT) { S.p.heat = 0; S.p.rage = S.st.rageT; S.p.hp = S.p.safe = 9; S.p.stun = 0; const a = t * 1.6; S.step(DT, Math.floor(t) % 2 ? { x: Math.sin(a), z: Math.cos(a) } : herd(S)); } assert.ok(k >= 100, '十秒只倒 ' + k); }, n * 7919);

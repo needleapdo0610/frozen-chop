@@ -1,6 +1,7 @@
 /* 砍到天荒地凍 — 七種屬性：火、冰、毒、雷、水、暗、光（auto.js 之後、dummy.js 之前載入）
    這個檔案自己把規則、畫面、介面、聲音接到現有的類別上，其他檔案不用改。介面說明在 parts/elements/INTERFACE.md。
-   要調強弱只動 ELEM.K。沒有裝屬性的武器跟以前完全一樣。 */
+   要調強弱只動 ELEM.K。每把武器的屬性是固定的，寫在 ELEM.own；玩家不用選。
+   升到罕見以後，獸王在場的時候自己轉成剋牠的那一種，王倒了就轉回來。以前換屬性的頁面、提示、按鍵都拿掉了。說明看 parts/element-auto/README.md。 */
 'use strict';
 
 const ELEM = {
@@ -17,6 +18,19 @@ const ELEM = {
     water: .105, waterT: 3.6, waterR: 3.4, waterW: .25, // 打濕這麼多秒後，下一記重擊把這段時間傷害的幾成一次潑出去；野區潑多遠、小怪吃幾成
     kMax: 1.4,               // 特效強度上限（寶箱武器）
     weakMax: .1,             // 詞條最多再加多少剋制
+    turn: 2,                 // 升到第幾階開始自己轉（0 普通 1 稀有 2 罕見 3 深淵 4 傳說）
+    up: [0, 0, 0, .05, .1],  // 每一階剋到獸王再多幾成：深淵三成五、傳說四成
+    fxk: [1, 1.05, 1.15, 1.3, 1.4], // 每一階的特效強度
+  },
+  /* 每把武器自己的屬性，固定不變：看名字和打法排的。想換只改這裡 */
+  own: {
+    gun: 'fire', pan: 'fire', sled: 'fire', stick: 'fire',   // 火藥、熱鍋、火箭、烤肉
+    bow: 'ice', staff: 'ice', fish: 'ice', ball: 'ice',      // 冰箭、霜、凍魚、雪球
+    blade: 'poison', mochi: 'poison',                        // 切過毒菇，一刀一刀疊；黏上去越久越毒
+    skate: 'bolt', kite: 'bolt',                             // 閃電手套、雷雲
+    rod: 'water', whis: 'water', kettle: 'water',            // 海釣、企鵝、漩渦
+    hammer: 'light', spear: 'light', lid: 'light',           // 光破冰甲最快；光矛；擦亮的鍋蓋
+    axe: 'dark', twin: 'dark',                               // 血越少砍越痛；從影子裡出刀，會補愛心
   },
   list: [
     { id: 'fire', c: 'f', n: '火', col: '#ff6a2b', dk: '#c23a10', rgb: [1, .42, .12], icon: 'elfire' },
@@ -37,7 +51,7 @@ const ELEM = {
   cyc: 'fibplfdlwd', tint: { water: 0x2f6fd6, ice: 0x4f6fb5, bolt: 0x8d5fb0, poison: 0x3f9a8b, light: 0xd0a23e, fire: 0xc65a6a, dark: 0x4a4f66 },
   /* 六種自動武器 */
   auto: { rok: 'fire', fro: 'ice', gat: 'poison', bal: 'bolt', hok: 'dark', las: 'light' },
-  native: null, bonus: null, adds: [], _m: null, _x: 0, _mx: [],
+  bonus: null, adds: [], _m: null, _x: 0, _mx: [],
 };
 { const K = ELEM.K, P = (v, k) => Math.round(v * 100 * (k || 1)) + '%', F = { // 一句話說明，數字跟著 K 走
   fire: k => '打中的傷害再多燒 ' + P(K.fire, k) + '，走開也在燒', ice: k => '打一陣凍住 ' + K.iceT + ' 秒：下一招變慢，你多打 ' + P(K.ice, k), poison: k => '越打越毒，最多 ' + K.stack + ' 層，傷害再多 ' + P(K.poison * K.stack, k),
@@ -76,18 +90,26 @@ Object.assign(ELEM, {
   hues: [285,44,7,253,159,7,104,253,26,244,321,32,204,33,320,10,205,97,328,14,181,136,218,126,228,11,40,34,303,253,246,248,8,32,186,28,10,278,270,125,231,243,184,16,338,17,17,224,235,224],
   /* 下一隻獸王：名字和屬性，給提示用 */
   next(S) { const st = S.s.stage, to = st + (4 - st % 5 + 5) % 5, k = to + '/' + S.s.camp; if (S._en && S._en.k === k) return S._en; const n = ELEM.nth(to, S.s.camp), i = { stageN: to, size: 1, boss: true, name: beastInfo(to).name }; if (typeof BB !== 'undefined') BB.bossInfo(i, S.s.camp); const el = ELEM.boss(n), q = i.bk; if (q && q.pre && i.name.startsWith(q.pre)) i.name = ELEM.pre[el][n >> 1 & 1] + i.name.slice(q.pre.length); return S._en = { k, name: i.name, el }; },
-  nat(S, w) { if (!ELEM.native) return null; const q = ELEM.native(S, w); return q && ELEM.by[q.el] ? q : null; },
-  pow(S, w, el) { const q = ELEM.nat(S, w), b = ELEM.more(S, el); return clamp((q && q.el === el && q.k || 1) + (b && b.fx || 0), 1, ELEM.K.kMax); },
+  /* 屬性開放了沒（打倒四隻獸王） */
+  on: S => !!(S.s.el && S.s.el.h),
+  rank: (S, w) => typeof ABL !== 'undefined' ? ABL.rank(S, w) : 0,
+  /* 這把會不會自己轉：升到罕見，或是以前就拿在手上的（舊玩家原本每把都能隨便換，所以直接就會） */
+  self(S, w) { const a = S.s.el && S.s.el.a; return !!(a && a.includes(w)) || ELEM.rank(S, w) >= ELEM.K.turn; },
+  /* 在場的獸王是什麼屬性，沒有就 null。打野怪的時候 sim.b 會暫時換成野怪，那時候用剛剛記的 */
+  king(S) { const b = S.b; if (b && !b.info.wild) S._kel = b.info.boss && b.st !== 'dead' && !(b.st === 'enter' && !(b.t > 1)) && ELEM.of(b.info) || null; return S._kel || null; },
+  /* 剋到獸王多幾成 */
+  plus: (S, w) => ELEM.K.weak + ELEM.K.up[ELEM.rank(S, w)],
+  pow(S, w, el) { const b = ELEM.more(S, el); return clamp(ELEM.K.fxk[ELEM.rank(S, w)] + (b && b.fx || 0), 1, ELEM.K.kMax); },
   /* 寶箱詞條（bonus）和其他零件（adds 裡的函式）加在一起，上限在 K */
   more(S, el) { const b = ELEM.bonus && ELEM.bonus(S, el); if (!ELEM.adds.length) return b; const o = { weak: b && b.weak || 0, fx: b && b.fx || 0 }; for (const f of ELEM.adds) { const q = f(S, el); if (q) { o.weak += q.weak || 0; o.fx += q.fx || 0; } } return o; },
-  fresh: () => ({ h: 0, w: {}, g: 7 }),
+  fresh: () => ({ h: 0, g: 8 }),
   bit: id => 1 << ELEM.list.findIndex(e => e.id === id),
   /* 舊存檔：打倒過的獸王算數 */
   old(s) { const c = s.camp || 0; let h = 0; for (let k = 0; k <= Math.min(c, 3); k++) { const N = k < c ? 12 : Math.floor((s.stage || 0) / 5), a = ELEM.nth(0, k); for (let i = 0; i < Math.min(N, 60); i++) h |= ELEM.bit(ELEM.boss(a + i)); } return { h, w: {}, g: 7 }; },
-  /* 我手上哪一把剋得到它：先看隨身的，再看其他的；都沒有就回傳可以裝的屬性 */
-  advise(S, foe) {
-    const want = ELEM.weakTo(foe); if (!want || ELEM.rel(S.elOf(), foe) > 0) return null; const own = S.weps(), mine = (S.slots ? S.slots() : (S.s.wq || []).slice(0, 3)).map(q => q && q.id || q), W = [...own].sort((a, b) => (mine.includes(b.id) ? 1 : 0) - (mine.includes(a.id) ? 1 : 0)).find(q => S.elOf(q.id) === want);
-    if (W) return { want, w: W }; return S.elHas(want) ? { want } : null;
+  /* 舊存檔換成新的規則，只做一次，原本的樣子整份留在 s.el0。已經玩到有屬性的人，手上每一把都直接會自己轉 */
+  up8(S) {
+    const s = S.s, e = s.el; if (!e || e.g === 8) return false; const had = e.h && (typeof PACE === 'undefined' || PACE.has(s, 'elem'));
+    if (had) { const w = s.wl || {}, c = s.ch && Array.isArray(s.ch.b) ? s.ch.b.slice() : []; s.el0 = { h: e.h, w: { ...e.w }, g: e.g || 0, st: (w.st || []).slice(), lv: (w.lv || []).slice(), c }; e.a = S.weps().map(q => q.id); e.nt = 1; } delete e.w; delete e.nw; e.g = 8; return true;
   },
   wrap(C, k, f) { const o = C.prototype[k]; if (typeof o !== 'function') { console.warn('elements.js 找不到 ' + C.name + '.' + k); return; } C.prototype[k] = function (...a) { return f.call(this, o, a); }; },
 });
@@ -97,11 +119,8 @@ Object.assign(Sim.prototype, {
   elHas(id) { const e = this.s.el; return !!(e && e.h & ELEM.bit(id)); },
   /* 直接送一種屬性（獸王、屬性石…），已經有了就回 false */
   elGrant(id) { const e = this.s.el || (this.s.el = ELEM.fresh()); if (!ELEM.by[id] || this.elHas(id)) return false; e.h |= ELEM.bit(id); this.ev('elNew', ELEM.by[id]); return true; },
-  elOf(w) { const W = w || this.wep().id, e = this.s.el, c = e && e.w[W], n = ELEM.nat(this, W); if (c === '-') return null; if (c) { const id = ELEM.of1(c); if (id && (this.elHas(id) || n && n.el === id)) return id; } return n ? n.el : null; },
-  setEl(w, id) {
-    const e = this.s.el || (this.s.el = ELEM.fresh()), n = ELEM.nat(this, w); if (id && !this.elHas(id) && !(n && n.el === id)) return false;
-    if (n && n.el === id || !id && !n) delete e.w[w]; else e.w[w] = id ? ELEM.by[id].c : '-'; this.ev('elSet', { w, el: id }); return true;
-  },
+  /* 這把現在真正生效的屬性：平常是自己的；會自己轉的，獸王在場就是剋牠的那種。省略 w = 手上這把 */
+  elOf(w) { if (!ELEM.on(this)) return null; const W = w || this.wep().id, k = ELEM.king(this); return k && ELEM.self(this, W) ? ELEM.weakTo(k) : ELEM.own[W] || null; },
   /* 屬性額外造成的傷害。kind 20：不算主角親手，不會再觸發一次 */
   elHurt(d, el, at, big) {
     const b = this.b; if (b.st !== 'on' || !(d > 0)) return; if (typeof DMY !== 'undefined' && DMY.busy && this.D && this.D.tg === 2) d /= DMY.sweep(this, this.wep()); const f = b.flash, p = b.punch; ELEM._x++; ELEM._e = { el, big };
@@ -110,7 +129,7 @@ Object.assign(Sim.prototype, {
   /* 主角親手打中一下：d 是這一下的傷害，回傳加成後的傷害 */
   elStrike(d) {
     const b = this.b, W = this.wep(), el = this.elOf(W.id), foe = ELEM.of(b.info), K = ELEM.K, boss = !!b.info.boss; this.elT = this.time; if (!el) return d; const k = ELEM.pow(this, W.id, el), bo = ELEM.more(this, el), q = b.e || (b.e = { burn: 0, bt: 0, tk: 0, n: 0, nt: 0, pp: 0, ch: 0, ca: 0, fr: 0, fc: 0, fz: 0, hl: 0, wt: 0, wv: 0 }), sw = BAL.chop * this.wcd(W); /* sw = 這一下算揮了幾秒，八把武器才會一樣公平 */
-    d *= ELEM.mult(el, foe, boss, 0, clamp(bo && bo.weak || 0, 0, K.weakMax)); const r = ELEM.rel(el, foe); if (r) this.elR = r;
+    d *= ELEM.mult(el, foe, boss, 0, clamp(bo && bo.weak || 0, 0, K.weakMax) + K.up[ELEM.rank(this, W.id)]); const r = ELEM.rel(el, foe); if (r) this.elR = r;
     if (el === 'fire') { q.burn += d * K.fire * k; q.bt = 3; }
     else if (el === 'poison') { q.nt += sw; while (q.nt >= K.stackT) { q.nt -= K.stackT; if (q.n < K.stack) { q.n++; this.ev('elStack', q.n); } } q.pp += d * K.poison * k * q.n; q.pt = 3; }
     else if (el === 'bolt') { q.ca += d; q.ch += sw; if (q.ch >= K.boltT) { q.zap = { d: q.ca * K.bolt * k, i: 0, t: .02 }; q.ch = q.ca = 0; } }
@@ -136,14 +155,19 @@ Object.assign(Sim.prototype, {
     if (q.tk < .5) return; q.tk = 0; if (q.bt > 0) { const v = q.bt <= .5 ? q.burn : q.burn * .5 / q.bt; q.burn -= v; q.bt -= .5; this.elHurt(v, 'fire'); if (b.st !== 'on') return; } if (q.pp > 0) { const v = q.pp * .5; q.pp -= v; this.elHurt(v, 'poison'); }
   },
 });
+/* 轉屬性那一刻：獸王來了、主角在旁邊，手上這把轉成剋牠的，發一次 elTurn。中途換一把也會轉。本來就剋牠的不用轉 */
+ELEM.turned = S => {
+  const k = ELEM.king(S); if (!k) { S._et = null; return; } const b = S.b; if (b.info.wild || b.st !== 'on' && !(b.st === 'enter' && b.t > 1) || !ELEM.on(S) || typeof DMY !== 'undefined' && S.D && S.D.on) return; const w = S.wep().id, key = S.s.stage + '/' + w; if (S._et === key || !ELEM.self(S, w) || !ELEM.near(S.p, 1)) return;
+  const was = ELEM.own[w], el = ELEM.weakTo(k), again = !!S._et; S._et = key; S.ev('elTurn', { w, el, was, same: was === el ? 1 : 0, again, foe: k });
+};
 /* 主角是不是在獸王場附近 */
 ELEM.near = (p, far) => typeof Lay !== 'undefined' && Lay.inF ? Lay.inF(p) || dist(p.x, p.z, MAP.beast[0], MAP.beast[1]) < 13 + (far || 0) : p.z < MAP.gateZ + 2 + (far || 0);
-ELEM.wrap(Sim, 'load', function (o, a) { ELEM.hookAuto(); const r = o.apply(this, a); const s = this.s; this._sp = null;
-  if (!s.el) s.el = ELEM.old(s);
-  /* 多了水屬性以前的存檔：武器和石頭都不動。已經有屬性的，直接學會水，再送 8 顆水石，並說明一次改了什麼 */
-  else if (s.el.g !== 7) { const w = ELEM.bit('water'); if (!s.el.w || typeof s.el.w !== 'object') s.el.w = {}; if (s.el.h) { s.el.h |= w; s.el.ws = 8; s.el.nw = 1; } else if (s.pc && s.pc.eh) s.pc.eh |= ELEM.old(s).h & w; s.el.g = 7; } return r; });
-ELEM.wrap(Sim, 'step', function (o, a) { const r = o.apply(this, a), e = this.s.el; if (this._sp && this._sp.length) this.elSplash(); if (e && e.ws && typeof WILD !== 'undefined' && WILD.of) { const w = WILD.of(this), i = ELEM.list.findIndex(q => q.id === 'water'); if (w && w.st && w.st.length > i) { w.st[i] += e.ws; delete e.ws; } } return r; });
-ELEM.wrap(Sim, 'migrate', function (o, a) { const e = this.s.el, r = o.apply(this, a); if (r) this.s.el = e; return r; });
+ELEM.wrap(Sim, 'load', function (o, a) { ELEM.hookAuto(); const r = o.apply(this, a); const s = this.s; this._sp = this._kel = this._et = null;
+  if (!s.el) s.el = s.kills || s.stage || s.camp ? ELEM.old(s) : ELEM.fresh();
+  /* 多了水屬性以前的存檔：石頭不動。已經有屬性的，直接學會水，再送 8 顆水石 */
+  else if (!(s.el.g >= 7)) { const w = ELEM.bit('water'); if (!s.el.w || typeof s.el.w !== 'object') s.el.w = {}; if (s.el.h) { s.el.h |= w; s.el.ws = 8; } else if (s.pc && s.pc.eh) s.pc.eh |= ELEM.old(s).h & w; s.el.g = 7; } return r; });
+ELEM.wrap(Sim, 'step', function (o, a) { const r = o.apply(this, a), e = this.s.el; if (e && e.g !== 8) ELEM.up8(this); ELEM.turned(this); if (this._sp && this._sp.length) this.elSplash(); if (e && e.ws && typeof WILD !== 'undefined' && WILD.of) { const w = WILD.of(this), i = ELEM.list.findIndex(q => q.id === 'water'); if (w && w.st && w.st.length > i) { w.st[i] += e.ws; delete e.ws; } } return r; });
+ELEM.wrap(Sim, 'migrate', function (o, a) { const e = this.s.el, q = this.s.el0, r = o.apply(this, a); if (r) { this.s.el = e; if (q) this.s.el0 = q; } return r; });
 ELEM.wrap(Sim, 'spawnBeast', function (o, a) { const ev = this.ev; this._en = null; this.ev = (e, d) => { if (e === 'beastIn' || e === 'beastNow') { ELEM.mark(this, d); this.b.name = d.name; } ev(e, d); }; try { return o.apply(this, a); } finally { this.ev = ev; } });
 ELEM.wrap(Sim, 'stepPlayer', function (o, a) { o.apply(this, a); this.elStep(a[0]); });
 ELEM.wrap(Sim, 'chip', function (o, a) { if (this.elOf() === 'light') a[0] *= 1 + ELEM.K.chip * ELEM.pow(this, this.wep().id, 'light'); return o.apply(this, a); });
@@ -187,68 +211,43 @@ if (typeof Hud !== 'undefined') {
     badge(H, c, id, x, y, r) { const e = ELEM.by[id]; if (e) H.I(c, e.icon, x, y, r * 2.1); },
     /* 「怕○」小標：正在剋就亮黃色 */
     weakTag(H, c, foe, x, y, r, on) { const w = ELEM.weakTo(foe), W = r * 2 + 25; if (!w) return 0; c.fillStyle = on ? SUN : 'rgba(255,255,255,.16)'; rr(c, x, y - r - 1, W, r * 2 + 2, r + 1); c.fill(); H.T(c, '怕', x + 7, y + .5, 13, on ? INK : '#fff', 'left', 900); ELEM.badge(H, c, w, x + W - r - 2, y, r); return W; },
-    open(H, w) { H.modal = { k: 'elem', w: w || H.sim.wep().id }; H.act('open'); },
-    set(H, w, id) { const S = H.sim, W = WEAPONS.find(q => q.id === w); if (S.setEl(w, id)) H.toast(id ? W.name + '裝上「' + ELEM.by[id].n + '」：剋' + ELEM.by[ELEM.beats[id]].n : W.name + '拿掉屬性了', id ? ELEM.by[id].icon : W.icon); else H.act('no'); },
-    /* 一列一種，點了就裝。回傳用掉的高度 */
-    picker(H, c, w, x, y, W, o = {}) {
-      const S = H.sim, cur = S.elOf(w), nat = ELEM.nat(S, w), b = S.b, foe = ELEM.of(b.info), cols = o.cols || (W > 520 ? 2 : 1), rh = o.rh || 47, cw = (W - (cols - 1) * 8) / cols;
-      ELEM.show.forEach((e, i) => {
-        const X = x + (i % cols) * (cw + 8), Y = y + Math.floor(i / cols) * rh, has = S.elHas(e.id) || nat && nat.el === e.id, on = cur === e.id, r = ELEM.rel(e.id, foe), bh = rh - 6; c.fillStyle = on ? '#fff1c2' : has ? '#fff' : '#f1eef8'; rr(c, X, Y, cw, bh, 13); c.fill(); if (on) { c.strokeStyle = SUN; c.lineWidth = 3; c.stroke(); }
-        c.globalAlpha = has ? 1 : .4; ELEM.badge(H, c, e.id, X + 23, Y + bh / 2, 15.5); c.globalAlpha = 1; H.T(c, e.n, X + 45, Y + bh * .31, 16, has ? INK : '#8a82b3', 'left', 900); H.T(c, '剋' + ELEM.by[ELEM.beats[e.id]].n, X + 65, Y + bh * .31 + .5, 13, has ? '#15877a' : '#a59dc4', 'left', 900); if (nat && nat.el === e.id) H.T(c, '原生', X + 98, Y + bh * .31 + .5, 12, '#b07a10', 'left', 900);
-        const tag = !has ? null : r > 0 ? ['剋這隻 +' + Math.round(ELEM.K.weak * (b.info.boss ? 1 : ELEM.K.beast) * 100) + '%', TEAL, '#fff'] : r < 0 ? ['同屬性 -' + Math.round(ELEM.K.resist * (b.info.boss ? 1 : ELEM.K.beast) * 100) + '%', '#e9dfe6', '#a5402f'] : null; if (tag) { H.font(c, 12, 900); const tw = c.measureText(tag[0]).width + 14; c.fillStyle = tag[1]; rr(c, X + cw - tw - (on ? 52 : 8), Y + 4, tw, 18, 9); c.fill(); H.T(c, tag[0], X + cw - tw / 2 - (on ? 52 : 8), Y + 13.5, 12, tag[2], 'center', 900); }
-        if (on) H.T(c, '裝著', X + cw - 12, Y + bh * .31, 13, '#b07a10', 'right', 900); H.fit(c, has ? e.tell(ELEM.pow(S, w, e.id)) : '打倒「' + e.n + '」屬性的獸王就拿到', X + 45, Y + bh * .73, 12.5, has ? '#5b5488' : '#a59dc4', 'left', 700, cw - 54); H.hit(X, Y, cw, bh, () => { if (!has) H.act('no'); else if (on) ELEM.set(H, w, null); else ELEM.set(H, w, e.id); }, { id: 'el' + e.id });
-      }); return Math.ceil(ELEM.N / cols) * rh;
+    /* 手上這把的小圓標：剛轉的那一下跳大再縮回來，外面一圈光 */
+    mine(H, c, id, x, y, r) { const m = H.elM || (H.elM = { id, t: -9 }); if (m.id !== id) { m.id = id; m.t = H.t; } const k = clamp((H.t - m.t) / .7, 0, 1), e = ELEM.by[id]; if (k < 1) { c.save(); c.globalAlpha = 1 - k; c.strokeStyle = e.col; c.lineWidth = 5 * (1 - k) + 1; c.beginPath(); c.arc(x, y, r * (1 + 2.4 * k), 0, 7); c.stroke(); c.restore(); } const q = 1 - k; ELEM.badge(H, c, id, x, y, r * (1 + 1.1 * q * q * Math.cos(k * 5))); },
+    /* 武器頁的一條：自己是什麼屬性、自己轉打開了沒。回傳畫完的 y */
+    strip(H, c, x, y, w, S, id) {
+      const e = ELEM.by[ELEM.own[id]]; if (!e || !ELEM.on(S)) return y; const on = ELEM.self(S, id), h = 46, v = on ? '多打 ' + Math.round(ELEM.plus(S, id) * 100) + '%' : ABL.RN[ELEM.K.turn] + '打開'; c.fillStyle = '#fff'; rr(c, x, y, w, h, 18); c.fill(); ELEM.badge(H, c, e.id, x + 27, y + h / 2, 15); H.T(c, '剋' + ELEM.by[ELEM.beats[e.id]].n, x + 48, y + h / 2 + 1, 15.5, INK, 'left', 900);
+      H.font(c, 15.5, 900); const sw = c.measureText(v).width; H.T(c, v, x + w - 12, y + h / 2 + 1, 15.5, on ? '#0f8a72' : '#7a45d0', 'right', 900); H.fit(c, '獸王來，自己轉成剋牠的', x + 92, y + h / 2 + 1, 15, on ? INK : '#6a6590', 'left', 800, w - 92 - 22 - sw); return y + h + 8;
     },
     /* 口訣圖：箭頭指向被剋的 */
     ring(H, c, cx, y, W) {
       const L = [...ELEM.cycle, ELEM.cycle[0]], m = L.length - 1, g = Math.min(37, (W - 12) / (m + 4.1)), r = Math.min(12, g * .36), x0 = cx - g * (m + 2.8) / 2; const arr = (a, b, two) => { c.strokeStyle = c.fillStyle = '#8a82b3'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(a + (two ? 5 : 0), y); c.lineTo(b - 5, y); c.stroke(); for (const [p, s] of two ? [[a, -1], [b, 1]] : [[b, 1]]) { c.beginPath(); c.moveTo(p, y); c.lineTo(p - s * 6, y - 4.5); c.lineTo(p - s * 6, y + 4.5); c.closePath(); c.fill(); } };
       L.forEach((e, i) => { ELEM.badge(H, c, e, x0 + i * g, y, r); if (i < m) arr(x0 + i * g + r + 2, x0 + (i + 1) * g - r - 2); }); const x1 = x0 + (m + 1.6) * g; ELEM.badge(H, c, 'light', x1, y, r); arr(x1 + r + 2, x1 + g * 1.25 - r - 2, 1); ELEM.badge(H, c, 'dark', x1 + g * 1.25, y, r);
     },
-    sheet(H, c, w, h) {
-      const S = H.sim, m = H.modal, wide = w >= 760 || h < 640 && w >= 540, W = Math.min(w - 20, wide ? 640 : 380), own = S.weps(), nx = !S.b.info.boss && S.s.stage % 5 >= 2 ? ELEM.next(S) : null, cols = wide ? 2 : 1, sm = h < 440, rows = Math.ceil(ELEM.N / cols), rh = clamp((h - (sm ? nx ? 222 : 194 : nx ? 268 : 240)) / rows, 34, 49), HH = (sm ? 128 : 168) + (nx ? 28 : 0) + rh * rows + 58, x = (w - W) / 2, y = Math.max(4, (h - HH) / 2); if (!own.some(q => q.id === m.w)) m.w = S.wep().id;
-      c.fillStyle = 'rgba(35,30,71,.55)'; c.fillRect(0, 0, w, h); H.hits = []; const bye = () => { H.modal = null; H.act('close'); }; H.hit(0, 0, w, h, bye); c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, x, y, W, HH, 24); c.fill(); c.stroke(); H.hit(x, y, W, HH, null);
-      H.T(c, '武器屬性', x + 18, y + 25, 21, INK, 'left', 900); H.T(c, '免費，隨時可以換', x + 112, y + 26, 13, '#5b5488', 'left', 700); c.fillStyle = '#efe7fb'; c.beginPath(); c.arc(x + W - 25, y + 25, 15, 0, 7); c.fill(); H.T(c, '×', x + W - 25, y + 25, 21, INK, 'center', 900); H.hit(x + W - 48, y, 48, 50, bye, { id: 'ex' }); let yy = y + 58;
-      const foe = (lb, nm, el) => { const X = x + 14; c.fillStyle = 'rgba(53,47,99,.92)'; rr(c, X, yy - 12, W - 28, 25, 12.5); c.fill(); H.T(c, lb, X + 11, yy + .5, 12.5, '#cfc8f5', 'left', 800); H.font(c, 14, 900); const l0 = lb.length * 12.5 + 18; if (!el) { H.T(c, nm + '：沒有屬性', X + l0, yy + .5, 14, '#fff', 'left', 900); yy += 28; return; } ELEM.badge(H, c, el, X + l0 + 8, yy, 9.5); const mx = W - 28 - l0 - 78, tw = Math.min(mx, c.measureText(nm).width); H.fit(c, nm, X + l0 + 21, yy + .5, 14, '#fff', 'left', 900, mx); ELEM.weakTag(H, c, el, X + l0 + 28 + tw, yy, 9.5, ELEM.rel(S.elOf(m.w), el) > 0); yy += 28; };
-      foe('現在這隻', S.b.info.name, ELEM.of(S.b.info)); if (nx) foe('下隻獸王', nx.name, nx.el); if (!sm) { yy += 8; ELEM.ring(H, c, x + W / 2, yy, W); yy += 32; } else yy += 4;
-      const n = own.length, g = Math.min(58, (W - 28) / n), x0 = x + W / 2 - g * n / 2; own.forEach((q, i) => { const X = x0 + i * g + g / 2, on = q.id === m.w, r = Math.min(23, g / 2 - 2), el = S.elOf(q.id); c.fillStyle = on ? SUN : '#fff'; c.strokeStyle = on ? INK : '#cfc3ea'; c.lineWidth = on ? 2.5 : 1.5; c.beginPath(); c.arc(X, yy + 6, r, 0, 7); c.fill(); c.stroke(); H.I(c, q.icon, X, yy + 6, r * 1.5); if (el) ELEM.badge(H, c, el, X + r * .68, yy + 6 + r * .66, r * .42); H.hit(X - g / 2, yy - 20, g, 52, () => { m.w = q.id; H.act('tap'); }, { id: 'ew' + q.id }); }); yy += 40;
-      yy += ELEM.picker(H, c, m.w, x + 14, yy, W - 28, { cols, rh }); const W2 = WEAPONS.find(q => q.id === m.w), hand = S.wep().id === m.w; H.btn(c, x + 18, yy + 4, W - 36, 40, hand ? '繼續砍' : '拿' + W2.name + '繼續砍', true, () => { if (!hand) S.setWep(m.w); bye(); }, { size: 17, id: 'go' });
-    },
-    /* 提示條：獸王快來了或已經來了，手上這把沒剋到，而你有辦法剋。只提醒，按了才換 */
-    tip(H, c, w, h) {
-      const S = H.sim, s = S.s, b = S.b; H.elTip = null; if (H.quiet || !s.el || !s.el.h || H.panel || H.modal || !S.p) return; const T = H.t, boss = b.info.boss, front = ELEM.near(S.p, 1);
-      if (H.supI && H.supI.t > T || H.neww) { if (H.elNew) H.elNew.t = Math.max(H.elNew.t, T); return; } /* 別的說明卡開著，先讓它 */ if (H.elNew && T - H.elNew.t > 14) H.elNew = null; if (H.elNew && !S.elOf() && !boss && b.st === 'on') { const e = H.elNew.e; ELEM.chip(H, c, w, h, [['b', e.id], ['t', '新屬性！'], ['go', '裝到' + S.wep().name]], () => { ELEM.set(H, S.wep().id, e.id); H.elNew = null; }); return; }
-      if (!front) return; const nx = boss ? b.st === 'dead' ? null : { name: b.info.name, el: ELEM.of(b.info), now: 1 } : s.stage % 5 === 3 && b.st !== 'enter' ? ELEM.next(S) : null; if (!nx || !nx.el) return; const key = s.stage - s.stage % 5 + '' + (nx.now || 0); if (H.elNo === key || nx.now && b.hp < b.max * .35) return; const a = ELEM.advise(S, nx.el); if (!a) return;
-      const L = [['t', nx.now ? '牠怕' : '下隻獸王怕'], ['b', a.want]]; if (a.w) L.push(['go', '換' + a.w.name]); else L.push(['go', S.wep().name + '裝上']); ELEM.chip(H, c, w, h, L, () => { if (a.w) { S.setWep(a.w.id); H.toast(a.w.name + '：' + ELEM.by[a.want].n + '屬性，剋得到', a.w.icon); } else ELEM.set(H, S.wep().id, a.want); }, () => { H.elNo = key; });
-    },
-    chip(H, c, w, h, L, go, no) {
-      H.font(c, 14.5, 900); let W = 14 + (no ? 24 : 6); for (const q of L) W += q[0] === 'b' ? 27 : c.measureText(q[1]).width + (q[0] === 'go' ? 30 : 6); const HT = 38; let R = H.elR; if (!R || R.W !== W || H.t > R.till) { const n = H.newsSpot(w, h, W); R = H.elR = { x: clamp(n.x, 6, w - W - 6), y: Math.min(n.y, h - 130), W, till: H.t + .5 }; } const { x, y } = R; c.fillStyle = 'rgba(44,32,82,.95)'; c.strokeStyle = SUN; c.lineWidth = 2.5; rr(c, x, y, W, HT, 19); c.fill(); c.stroke(); let X = x + 13;
-      for (const q of L) if (q[0] === 'b') { ELEM.badge(H, c, q[1], X + 11, y + HT / 2, 11); X += 27; } else { const tw = (H.font(c, 14.5, 900), c.measureText(q[1]).width); if (q[0] === 'go') { const p = 1 + Math.sin(H.t * 6) * .025; c.fillStyle = SUN; rr(c, X, y + 6 - (p - 1) * 14, tw + 22, HT - 12 + (p - 1) * 28, 13); c.fill(); H.T(c, q[1], X + 11 + tw / 2, y + HT / 2 + .5, 14.5, INK, 'center', 900); if (H.keys) { c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 2; rr(c, X + tw + 12, y - 5, 19, 19, 6); c.fill(); c.stroke(); H.T(c, 'V', X + tw + 21.5, y + 5, 13, INK, 'center', 900); } X += tw + 30; } else { H.T(c, q[1], X, y + HT / 2 + .5, 14.5, '#fff', 'left', 900); X += tw + 6; } }
-      H.hit(x - 2, y - 4, W + 4, HT + 8, go, { id: 'elgo' }); if (no) { H.T(c, '×', x + W - 15, y + HT / 2, 17, '#cfc8f5', 'center', 900); H.hit(x + W - 30, y - 4, 34, HT + 8, no, { id: 'elno' }); } H.elTip = go;
-    },
   });
   /* 血條：名字前面是牠的屬性，後面是牠怕什麼 */
   ELEM.wrap(Hud, 'top', function (o, a) {
-    const S = this.sim, b = S.b, el = ELEM.of(b.info); if (!el || b.st === 'dead' || typeof TRIM !== 'undefined' && !b.info.boss || typeof PACE !== 'undefined' && !PACE.open(S, 'elem')) return o.apply(this, a); const H = this, fit = this.fit; let one = 0, tag = null;
-    this.fit = function (c, s, x, y, size, col, al, w, max, st) { if (one || s !== b.info.name) return fit.call(H, c, s, x, y, size, col, al, w, max, st); one = 1; const r = 9.5, nx = x + r * 2 + 2, m = max - r * 2 - 2 - 50, r2 = 8.5; H.font(c, size, w); const tw = Math.min(m, c.measureText(s).width); ELEM.badge(H, c, el, x + r - 1, y, r); fit.call(H, c, s, nx, y, size, col, al, w, m, st); tag = [nx + tw + 5, y, ELEM.weakTag(H, c, el, nx + tw + 5, y, r2, ELEM.rel(S.elOf(), el) > 0), x]; };
-    try { o.apply(this, a); } finally { delete this.fit; } if (tag && S.s.el && S.s.el.h && !this.panel) this.hit(tag[3] - 6, tag[1] - 16, tag[0] + tag[2] - tag[3] + 12, 28, () => ELEM.open(this), { id: 'elbar' });
+    const S = this.sim, b = S.b, el = ELEM.of(b.info); if (!el || b.st === 'dead' || typeof TRIM !== 'undefined' && !b.info.boss || typeof PACE !== 'undefined' && !PACE.open(S, 'elem')) return o.apply(this, a); const H = this, fit = this.fit; let one = 0;
+    this.fit = function (c, s, x, y, size, col, al, w, max, st) { if (one || s !== b.info.name) return fit.call(H, c, s, x, y, size, col, al, w, max, st); one = 1; const r = 9.5, nx = x + r * 2 + 2, m = max - r * 2 - 2 - 50, r2 = 8.5; H.font(c, size, w); const tw = Math.min(m, c.measureText(s).width); ELEM.badge(H, c, el, x + r - 1, y, r); fit.call(H, c, s, nx, y, size, col, al, w, m, st); ELEM.weakTag(H, c, el, nx + tw + 5, y, r2, ELEM.rel(S.elOf(), el) > 0); };
+    try { o.apply(this, a); } finally { delete this.fit; }
   });
-  /* 右邊的武器鈕：掛上屬性小圓標，手上那把的小圓標可以按 */
-  ELEM.wrap(Hud, 'bottom', function (o, a) {
-    o.apply(this, a); const S = this.sim, [c, w, h] = a; if (S.s.el && S.s.el.h) { const cur = S.wep().id; for (const W of WEAPONS) { const q = this.hits.find(k => k.id === 'w' + W.id); if (!q) continue; const el = S.elOf(W.id), on = W.id === cur, x = q.x + q.w / 2 - (on ? 25 : 18), y = q.y + q.h / 2 + (on ? 9 : 12); if (el) ELEM.badge(this, c, el, x, y, on ? 12.5 : 9.5); else if (on) { c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 2; c.setLineDash && c.setLineDash([4, 3]); c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); c.stroke(); c.setLineDash && c.setLineDash([]); this.T(c, '+', x, y, 17, INK, 'center', 900); } if (on) this.hit(x - 22, y - 17, 34, 36, () => ELEM.open(this), { id: 'elw' }); } } ELEM.tip(this, c, w, h);
-  });
-  /* 武器畫面：選到的那把，卡片下面多一列屬性 */
-  if (Hud.prototype.wepCard) ELEM.wrap(Hud, 'wepCard', function (o, a) {
-    let y = o.apply(this, a); const S = this.sim, [c, ix, iw] = a, id = this.wsel; if (!S.weps().some(q => q.id === id)) return y; const el = S.elOf(id), e = el && ELEM.by[el], any = S.s.el && S.s.el.h || el, H = 58; c.fillStyle = '#fff'; rr(c, ix, y, iw, H, 18); c.fill(); if (e) ELEM.badge(this, c, el, ix + 31, y + H / 2, 18); else { c.strokeStyle = '#cfc3ea'; c.lineWidth = 2.5; c.beginPath(); c.arc(ix + 31, y + H / 2, 17, 0, 7); c.stroke(); this.T(c, '+', ix + 31, y + H / 2, 22, '#8a82b3', 'center', 900); }
-    this.fit(c, e ? e.n + '屬性，剋' + ELEM.by[ELEM.beats[el]].n : '還沒裝屬性', ix + 58, y + 20, 16, INK, 'left', 900, iw - 160); this.fit(c, e ? e.tell(ELEM.pow(S, id, el)) : any ? '裝上去，剋到的獸王多打 ' + Math.round(ELEM.K.weak * 100) + '%' : '打倒第一隻獸王就拿到', ix + 58, y + 41, 12.5, '#5b5488', 'left', 700, iw - 160); if (any) this.btn(c, ix + iw - 92, y + 10, 80, 37, e ? '換屬性' : '裝屬性', true, () => { this.panel = null; this.k = 0; this.act('close'); ELEM.open(this, id); }, { size: 15, id: 'elc' }); return y + H + 8;
-  });
-  ELEM.wrap(Hud, 'drawModal', function (o, a) { if (this.modal.k === 'elem') ELEM.sheet(this, ...a); else o.apply(this, a); });
-  if (typeof addEventListener === 'function' && typeof window !== 'undefined') addEventListener('keydown', e => { const g = window.__game; if (!g || e.code !== 'KeyV' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; const H = g.hud, sv = document.getElementById('sv'); if (sv && !sv.hidden) return; if (H.modal) { if (H.modal.k === 'elem') { H.modal = null; H.act('close'); } return; } if (H.panel || !g.sim.s.el || !g.sim.s.el.h) return; if (H.elTip) H.elTip(); else ELEM.open(H); });
+  /* 右邊的武器鈕（電腦）：掛上屬性小圓標。只是看的，不用按 */
+  ELEM.wrap(Hud, 'bottom', function (o, a) { o.apply(this, a); const S = this.sim, c = a[0]; if (!ELEM.on(S)) return; const cur = S.wep().id; for (const W of WEAPONS) { const q = this.hits.find(k => k.id === 'w' + W.id); if (!q) continue; const el = S.elOf(W.id), on = W.id === cur, x = q.x + q.w / 2 - (on ? 25 : 18), y = q.y + q.h / 2 + (on ? 9 : 12); if (el) on ? ELEM.mine(this, c, el, x, y, 12.5) : ELEM.badge(this, c, el, x, y, 9.5); } });
+  /* 武器畫面：選到的那把，卡片下面多一條屬性 */
+  if (Hud.prototype.wepCard) ELEM.wrap(Hud, 'wepCard', function (o, a) { const y = o.apply(this, a), [c, ix, iw] = a, id = this.wsel; return this.sim.weps().some(q => q.id === id) ? ELEM.strip(this, c, ix, y, iw, this.sim, id) : y; });
 }
 
 /* ================= 畫面：每種屬性的動作都不一樣，武器本來的階級顏色留著 ================= */
 if (typeof View !== 'undefined') {
   const css = c => '#' + c.map(v => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join(''), lt = (c, k) => c.map(v => v + (1 - v) * k), T6 = Math.PI * 2;
   Object.assign(ELEM, {
+    /* 轉屬性：兩道光從腳邊繞著人往上轉，收到武器上亮一下，頭上跳「轉成○」。大約一秒，不停格、不擋路。本來就剋牠的只亮一下 */
+    swirl(V, d, p) {
+      const e = ELEM.by[d.el], far = d.again ? .75 : 1, say = d.same ? '正好剋牠！' : '轉成' + e.n + '，剋牠！', col = d.el === 'light' ? '#ffe98a' : ELEM.ink(d.el); if (!d.again || V.t - (V.elTT || -9) > 2.5) { V.elTT = V.t; V.text(p.x, 3.7, p.z, say, col, d.same ? 24 : 30, 1.35); }
+      if (typeof FLO === 'undefined' || typeof PEN === 'undefined' || !PEN.on) { for (let i = 0; i < 12; i++) { const a = i / 12 * T6; V.part({ x: p.x, y: 1, z: p.z, vx: Math.cos(a) * 3, vy: 1.4 + R() * 2, vz: Math.sin(a) * 3, ...ELEM.mote(d.el), life: .6 }); } return; }
+      const P = PEN.pal('el' + d.el, [0xffffff, lt(e.rgb, .12), e.rgb.map(q => q * .66)]); PEN.B = 9; FLO.ring(p.x, p.z, 2.9 * far, P, { T: .45 }); FLO.pool(p.x, p.z, 2.6 * far, P, .7, .6);
+      if (!d.same) for (const s of [0, 1]) PEN.add(.72, (k, q) => { const h = Math.min(1, k / .62), h0 = clamp((k - .3) / .7, 0, 1), Q = []; for (let i = 0; i <= 14; i++) { const u = lerp(h0, h, i / 14), a = s * 3.1416 + u * 7.4, r = lerp(1.75, .35, u * u) * far; Q.push([p.x + Math.sin(a) * r, .15 + u * 2.5, p.z + Math.cos(a) * r]); } const al = k < .7 ? 1 : 1 - (k - .7) / .3, sh = u => Math.pow(Math.sin(clamp(u, .02, .98) * 3.1416), .8); PEN.ribbon(3, Q, u => .62 * sh(u), q.s, 0, P, { kind: 11, a: al * .5, x0: .2, bias: 1.4 }); PEN.ribbon(3, Q, u => .27 * sh(u), q.s + 3, 0, P, { kind: 11, a: al, x0: 1, bias: 1.8 }); });
+      FLO.glow(p.x, 1.9, p.z + .4, (d.same ? 1.3 : 2.3) * far, P, { T: .3, d: d.same ? 0 : .34, l: 4 }); FLO.sparks(p.x, 1.9, p.z + .4, d.same ? 5 : 11, P, { v: 7, up: 7, w: .1, T: .55, d: d.same ? 0 : .34 }); PEN.B = 0;
+    },
     /* 打中的那一下 */
     impact(V, el, x, y, z, big, rot) {
       const e = ELEM.by[el], c = e.rgb, n = big ? 2 : 1, B = (k, f) => { for (let i = 0; i < k; i++) V.part({ x, y, z: z + .55, ...f(i / k * T6 + R()) }); };
@@ -303,8 +302,8 @@ if (typeof View !== 'undefined') {
     if (e === 'elSplash') { /* 一圈水往上噴、往外推，地上留一圈水波 */ const z = d.z, B = d.w ? [d.x, d.z] : MAP.beast, s = d.w ? 1.05 : 3.1 * S.b.size; (V.elSp || (V.elSp = [])).push({ x: B[0], z: B[1] + (d.w ? 0 : .5), t, s, h: d.w ? .95 : 1.35 + .35 * S.b.size, n: d.w ? 8 : 16, r: R() * 6 }); if (V.elSp.length > 4) V.elSp.shift(); V.cam.shake = Math.max(V.cam.shake, .12); if (!d.w) return; }
     if (e === 'elStack') { if (d % 4 === 0) V.text(MAP.beast[0] + 1.6, 3.8, MAP.beast[1] + 2.6 * S.b.size, d >= ELEM.K.stack ? '毒滿 ' + d + ' 層！' : '毒 ' + d + ' 層', ELEM.by.poison.col, d >= ELEM.K.stack ? 27 : 21, 1); return; }
     if (e === 'elDrain') { V.text(p.x, 3, p.z, '吸血，愛心 +1', '#d5b3ff', 23, 1); for (let i = 0; i < 9; i++) { const a = i * .7; V.part({ x: p.x + Math.cos(a) * 1.7, y: 1.4 + Math.sin(a) * 1.2, z: p.z - .8, vx: -Math.cos(a) * 3, vy: -Math.sin(a) * 2, vz: 1.4, k: 10, s: .4, c: [.6, .3, .95], life: .5, grow: -.4 }); } return; }
-    if (e === 'elSet') { if (d.el) for (let i = 0; i < 12; i++) { const a = i / 12 * T6; V.part({ x: p.x, y: 1, z: p.z, vx: Math.cos(a) * 3, vy: 1.4 + R() * 2, vz: Math.sin(a) * 3, ...ELEM.mote(d.el), life: .6 }); } V.wepT = t; return; }
-    if (e === 'elNew') { V.ringT = { x: p.x, z: p.z, t, c: d.rgb }; for (let i = 0; i < 26; i++) { const a = i / 26 * T6; V.part({ x: p.x, y: 1.1, z: p.z, vx: Math.cos(a) * 4.5, vy: 3 + R() * 4, vz: Math.sin(a) * 4.5, ...ELEM.mote(d.id), life: 1 }); } return; }
+    if (e === 'elTurn') { ELEM.swirl(V, d, p); V.wepT = t; return; }
+    if (e === 'elNew') return;
     return o.apply(this, a);
   });
   ELEM.wrap(View, 'drawPets', function (o, a) { const r = o.apply(this, a); ELEM.crown(this); return r; });
@@ -325,8 +324,8 @@ if (typeof Sound !== 'undefined') ELEM.wrap(Sound, 'play', function (o, a) {
     case 'elFreeze': if (this.ok('elf', .3)) { [2093, 2637, 3136].forEach((f, i) => T(f, f * .98, .22, .08, 'triangle', i * .04)); N(5200, 1400, .3, .22, .8); } return;
     case 'elSplash': if (this.ok('elq', .12)) { N(2600, 500, .34, .3, .7, 'lowpass'); N(5200, 2200, .22, .12, .9); T(300, 820, .1, .12, 'sine', .03); T(420, 1100, .08, .08, 'sine', .11); } return; case 'elWet': return;
     case 'elDrain': if (this.ok('eld', .3)) { T(196, 392, .24, .2, 'triangle'); T(587, 784, .16, .1, 'sine', .12); } return;
-    case 'elSet': if (this.ok('elt', .05)) { N(3800, 5200, .07, .14, 2); if (d.el) T({ fire: 392, ice: 988, poison: 330, bolt: 784, dark: 196, light: 1175, water: 440 }[d.el] || 523, { fire: 587, ice: 1319, poison: 262, bolt: 1568, dark: 147, light: 1760, water: 740 }[d.el] || 784, .16, .18, 'triangle', .04); } return;
-    case 'elNew': if (this.ok('eln', .5)) [392, 523, 659, 988, 1319].forEach((f, i) => T(f, f, .24, .17, 'triangle', i * .08)); return;
+    case 'elTurn': if (this.ok('elt', .05)) { N(2400, 5200, .1, .34, 1.4); T({ fire: 392, ice: 988, poison: 330, bolt: 784, dark: 196, light: 1175, water: 440 }[d.el] || 523, { fire: 587, ice: 1319, poison: 262, bolt: 1568, dark: 147, light: 1760, water: 740 }[d.el] || 784, .17, .26, 'triangle', .1); T(1568, 2093, .09, .22, 'sine', .3); } return;
+    case 'elNew': return;
     case 'elStack': if (d === ELEM.K.stack && this.ok('elk', .5)) [220, 277, 330].forEach((f, i) => T(f, f * .7, .16, .12, 'triangle', i * .06)); return;
   }
   return o.apply(this, a);
@@ -336,36 +335,30 @@ if (typeof Sound !== 'undefined') ELEM.wrap(Sound, 'play', function (o, a) {
 if (typeof Game !== 'undefined') ELEM.wrap(Game, 'on', function (o, a) {
   const [e, d] = a; o.apply(this, a); if (!this.view) return; const H = this.hud, S = this.sim;
   if (e === 'beastIn' && d.boss && d.el && H.title && (typeof PACE === 'undefined' || PACE.open(S, 'elem'))) { const far = S.b.t < 0; if (!far) H.title.a = d.name; H.title.b = (far ? d.name + '　' : '') + ELEM.by[d.el].n + '屬性，怕' + ELEM.by[ELEM.weakTo(d.el)].n + '　' + d.bars + ' 條血' + (far ? '，跟著紅箭頭走' : ''); }
-  if (e === 'elNew') { H.toast('拿到「' + d.n + '」屬性！剋' + ELEM.by[ELEM.beats[d.id]].n + '，可以裝在武器上', d.icon); H.elNew = { e: d, t: H.t + 1.5 }; if (typeof NAV !== 'undefined' && NAV.news) NAV.news(S, 'book/elem', d.id); if (this.dirty) this.dirty(); }
-  if (e === 'elSet' && this.dirty) this.dirty();
+  if (e === 'elNew') { if (typeof NAV !== 'undefined' && NAV.news) NAV.news(S, 'book/elem', d.id); if (this.dirty) this.dirty(); } void H;
 });
 
 /* ================= 選單：圖鑑的「屬性」頁、我的數值、收集進度（沒有 menu.js 就什麼都不做） ================= */
 (globalThis.NAVQ = globalThis.NAVQ || []).push(M => {
-  const has = S => S.s.el ? ELEM.list.filter(e => S.elHas(e.id)).length : 0, boss = (S, i) => i.el !== undefined ? i.el : i.bk && i.bk.key ? ELEM.boss(+i.bk.key.slice(1)) : null;
+  const boss = (S, i) => i.el !== undefined ? i.el : i.bk && i.bk.key ? ELEM.boss(+i.bk.key.slice(1)) : null;
   M.add({
-    group: 'book', id: 'elem', name: '屬性', icon: 'elfire', req: S => has(S) > 0 || !!ELEM.nat(S, S.wep().id), say: '哪種屬性剋哪種獸王',
+    group: 'book', id: 'elem', name: '屬性', icon: 'elfire', req: S => ELEM.on(S), say: '哪把武器剋哪種獸王',
     draw(H, c, x, y, w, S) {
       const b = S.b.info, nx = !b.boss ? ELEM.next(S) : null, foe = b.boss ? { t: '現在這隻', n: b.name, el: ELEM.of(b) } : nx ? { t: '下隻獸王', n: nx.name, el: nx.el } : null;
       c.fillStyle = '#fff'; rr(c, x, y, w, 58, 16); c.fill(); ELEM.ring(H, c, x + w / 2, y + 21, Math.min(w, 380)); H.fit(c, '箭頭指的是被剋的那個。剋到獸王多打 ' + Math.round(ELEM.K.weak * 100) + '%，同屬性少打 ' + Math.round(ELEM.K.resist * 100) + '%', x + w / 2, y + 45, 12.5, '#5b5488', 'center', 700, w - 20); y += 66;
-      if (foe && foe.el) { const q = ELEM.weakTo(foe.el), got = S.elHas(q); c.fillStyle = 'rgba(53,47,99,.94)'; rr(c, x, y, w, 50, 16); c.fill(); ELEM.badge(H, c, foe.el, x + 25, y + 25, 14); H.fit(c, foe.t + '：' + foe.n, x + 47, y + 17, 15, '#fff', 'left', 900, w - 160); H.fit(c, '怕' + ELEM.by[q].n + (got ? '，' + (S.elOf() === q ? '手上這把剋得到' : '你有，記得裝上') : '，還沒拿到'), x + 47, y + 36, 12.5, '#cfc8f5', 'left', 700, w - 160); if (has(S)) H.btn(c, x + w - 100, y + 7, 88, 35, '換屬性', true, () => { H.panel = null; H.k = 0; H.act('close'); ELEM.open(H); }, { size: 15, id: 'elbk' }); y += 58; }
-      const cell = (e, X, Y, W) => { const ok = S.elHas(e.id); c.fillStyle = ok ? '#fff' : '#f1eef8'; rr(c, X, Y, W, 60, 16); c.fill(); c.globalAlpha = ok ? 1 : .4; ELEM.badge(H, c, e.id, X + 30, Y + 30, 19); c.globalAlpha = 1; H.fit(c, e.n + '　剋' + ELEM.by[ELEM.beats[e.id]].n + '，怕' + ELEM.by[ELEM.weakTo(e.id)].n, X + 58, Y + 20, 16, ok ? INK : '#8a82b3', 'left', 900, W - 126); H.fit(c, ok ? e.tell(1) : '打倒「' + e.n + '」屬性的獸王就拿到', X + 58, Y + 42, 12.5, ok ? '#5b5488' : '#a59dc4', 'left', 700, W - 68); H.fit(c, ok ? '有了' : '還沒', X + W - 14, Y + 20, 13, ok ? '#15877a' : '#a59dc4', 'right', 900, 50); };
+      const own = S.weps(), by = id => WEAPONS.filter(q => ELEM.own[q.id] === id), mine = S.wep();
+      if (foe && foe.el) { const q = ELEM.weakTo(foe.el), W = own.filter(k => ELEM.self(S, k.id) || ELEM.own[k.id] === q), me = W.includes(mine); c.fillStyle = 'rgba(53,47,99,.94)'; rr(c, x, y, w, 50, 16); c.fill(); ELEM.badge(H, c, foe.el, x + 25, y + 25, 14); H.fit(c, foe.t + '：' + foe.n, x + 47, y + 17, 15, '#fff', 'left', 900, w - 62); H.fit(c, '怕' + ELEM.by[q].n + '，' + (me ? '手上的' + mine.name + '剋得到牠' : W.length ? '帶' + W[0].name + '最痛' : '還沒有剋牠的武器'), x + 47, y + 36, 13, me ? '#ffe28a' : '#cfc8f5', 'left', 800, w - 62); y += 58; }
+      { const t = ELEM.self(S, mine.id); c.fillStyle = '#fff1c2'; rr(c, x, y, w, 50, 16); c.fill(); H.I(c, mine.icon, x + 27, y + 25, 36); H.fit(c, t ? mine.name + '會自己轉' : mine.name + '升到' + ABL.RN[ELEM.K.turn] + '就會自己轉', x + 52, y + 17, 15, INK, 'left', 900, w - 64); H.fit(c, '獸王一來，武器自己變成剋牠的屬性', x + 52, y + 36, 13, '#5b5488', 'left', 800, w - 64); y += 58; }
+      /* 一種屬性一格：剋誰、特效、哪幾把武器天生就是它 */
+      const cell = (e, X, Y, W) => { c.fillStyle = '#fff'; rr(c, X, Y, W, 60, 16); c.fill(); ELEM.badge(H, c, e.id, X + 30, Y + 30, 19); const L = by(e.id).filter(q => own.includes(q)), n = L.length; H.fit(c, e.n + '　剋' + ELEM.by[ELEM.beats[e.id]].n, X + 58, Y + 20, 16, INK, 'left', 900, W - 74 - n * 30); H.fit(c, e.tell(1), X + 58, Y + 42, 12.5, '#5b5488', 'left', 700, W - 68); L.forEach((q, i) => H.I(c, q.icon, X + W - 22 - (n - 1 - i) * 29, Y + 19, 26)); };
       return M.grid(H, c, x, y, w, ELEM.show, 67, cell);
     },
   });
-  M.source({ id: 'elem', name: '武器屬性', icon: 'elfire', go: ['book/elem'], lv: S => S.elOf() ? 1 : 0, off: S => { const e = S.s.el, n = ELEM.native; S.s.el = ELEM.fresh(); ELEM.native = null; return () => { S.s.el = e; ELEM.native = n; }; } });
-  M.stat({ id: 'elem', name: '剋到獸王', icon: 'elfire', part: '打巨獸', say: '手上這把打到怕它的獸王，傷害乘多少', val: S => { const el = S.elOf(), b = el && ELEM.more(S, el); return el ? 1 + ELEM.K.weak + Math.min(ELEM.K.weakMax, b && b.weak || 0) : 1; }, show: v => '×' + v.toFixed(2) });
+  M.source({ id: 'elem', name: '武器屬性', icon: 'elfire', go: ['book/elem'], lv: S => S.elOf() ? 1 : 0, off: S => { const e = S.s.el; S.s.el = ELEM.fresh(); return () => { S.s.el = e; }; } });
+  M.stat({ id: 'elem', name: '剋到獸王', icon: 'elfire', part: '打巨獸', say: '手上這把打到怕它的獸王，傷害乘多少', val: S => { const el = S.elOf(), b = el && ELEM.more(S, el); return el ? 1 + ELEM.plus(S, S.wep().id) + Math.min(ELEM.K.weakMax, b && b.weak || 0) : 1; }, show: v => '×' + v.toFixed(2) });
   M.bossLine((S, i) => { const el = boss(S, i); return el ? { icon: ELEM.by[el].icon, t: ELEM.by[el].n + '屬性，怕' + ELEM.by[ELEM.weakTo(el)].n } : null; });
-  M.collect({ id: 'elem', name: '武器屬性', icon: 'elfire', n: has, of: () => ELEM.N, go: ['book/elem'] });
 });
 
-/* ================= 多了水屬性：舊玩家看一次說明 ================= */
-if (typeof Game !== 'undefined' && typeof Hud !== 'undefined') {
-  ELEM.wrap(Game, 'step', function (o, a) { const r = o.apply(this, a), S = this.sim, H = this.hud, e = S && S.s.el; if (e && e.nw && H && !H.modal && H.panel === null && !S.s.conv && (H.calm === undefined || H.calm) && !(S.b.info.boss && S.b.st !== 'dead') && !(S.wld && S.wld.on)) { delete e.nw; H.modal = { k: 'elwater' }; if (this.dirty) this.dirty(); } return r; });
-  ELEM.wrap(Hud, 'drawModal', function (o, a) {
-    if (this.modal.k !== 'elwater') return o.apply(this, a); const [c, w, h] = a, H = this, sm = h < 440, W = Math.min(w - 24, 370), HH = sm ? 262 : 300, x = (w - W) / 2, y = Math.max(4, (h - HH) / 2), bye = () => { H.modal = null; H.act('close'); };
-    c.fillStyle = 'rgba(35,30,71,.55)'; c.fillRect(0, 0, w, h); H.hits = []; H.hit(0, 0, w, h, null); c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, x, y, W, HH, 24); c.fill(); c.stroke(); ELEM.badge(H, c, 'water', x + W / 2 - 78, y + 36, 21); H.T(c, '多了水屬性', x + W / 2 + 20, y + 37, 24, INK, 'center', 900); let Y = y + 80; ELEM.ring(H, c, x + W / 2, Y, W - 8); Y += 32;
-    for (const [i, t] of ['雷剋水，水剋火。', '雷現在剋水，不再剋火了，打火改用水。', '你已經學會水，再送你 8 顆水屬性石。', '你的武器和石頭都沒有變。'].entries()) H.fit(c, t, x + W / 2, Y + i * 23, i ? 14.5 : 16, i ? '#5b5488' : INK, 'center', i ? 800 : 900, W - 28);
-    const bw = (W - 40) / 2, by = y + HH - 56; H.btn(c, x + 15, by, bw, 42, '知道了', true, bye, { size: 16, id: 'ewok', col: '#e7dff8', sh: '#c9bfe6', tc: INK }); H.btn(c, x + 25 + bw, by, bw, 42, '換屬性', true, () => { ELEM.open(H); }, { size: 16, id: 'ewgo' });
-  });
-}
+/* ================= 舊玩家第一次打開：「變了這些」那個視窗多一行 ================= */
+if (typeof Game !== 'undefined') ELEM.late = () => { if (ELEM._nt || typeof CALM === 'undefined' || !CALM.news) return; ELEM._nt = 1; const n = CALM.news; CALM.news = (S, H) => { const L = n(S, H), e = S.s.el; /* 視窗按掉了才算看過。calm.js 在同一格裡就會再問一次，所以在這裡看 */ if (e && e.nt && H && H._elS && H.modal !== H._elS) { delete e.nt; H._elS = null; } if (e && e.nt) { const q = L.find(q => /^武器只吃鯛魚燒/.test(q[1])); /* 列已經很多了，併在武器那一列，小手機才按得到下面的鈕 */ if (q) { q[1] = '屬性不用換，獸王來自己轉'; q[2] = '武器只吃鯛魚燒，碎晶和屬性石都換好了'; } else L.push(['elfire', '屬性不用再換了', '獸王一來，武器自己轉成剋牠的']); } return L; }; };
+if (typeof Game !== 'undefined') ELEM.wrap(Game, 'step', function (o, a) { ELEM.late(); const r = o.apply(this, a), H = this.hud, m = H && H.modal; if (m && m.k === 'hello' && m.L && m.L.some(q => /^屬性不用/.test(q[1]))) H._elS = m; return r; });

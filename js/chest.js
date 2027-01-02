@@ -379,11 +379,10 @@ CHEST.near = S => { if (!CHEST.open(S)) return; const p = S.p, q = CHEST.spot(S)
 wrap(Sim, 'cols', function (o, a) { const L = o.apply(this, a); if (!CHEST.open(this)) return L; if (this.chC && this.chC.L === L) return this.chC.o; const q = CHEST.spot(this); this.chC = { L, o: [...L, [q[0], q[1], .75]] }; return this.chC.o; });
 
 /* ---------- 屬性：elements.js 有載入才接，先後順序都可以 ---------- */
-CHEST.elOf = o => typeof ELEM !== 'undefined' && o && o.el ? ELEM.list[o.el - 1] || null : null;
+CHEST.elOf = o => typeof ELEM !== 'undefined' && o ? ELEM.by[ELEM.own[WEAPONS[o.w].id]] || null : null; // 每把武器的屬性是固定的。o.el 是以前抽到的，留著不用
 CHEST.hookEl = () => {
-  if (typeof ELEM === 'undefined' || ELEM.chest) return; ELEM.chest = 1; const K = [1, 1.05, 1.15, 1.3, 1.4], none = { weak: 0, fx: 0 };
-  const get = (S, id) => { const C = CHEST.of(S), k = 'e' + id; if (!(k in C.mod)) { const o = CHEST.onOf(S, WEAPONS.findIndex(q => q.id === id)), e = CHEST.elOf(o); C.mod[k] = e ? { el: e.id, k: K[o.r] } : null; } return C.mod[k]; };
-  ELEM.native = (S, id) => get(S, id || S.wep().id); ELEM.bonus = S => { const m = CHEST.cur(S); return m && m.eb || none; };
+  if (typeof ELEM === 'undefined' || ELEM.chest) return; ELEM.chest = 1; const none = { weak: 0, fx: 0 };
+  ELEM.bonus = S => { const m = CHEST.cur(S); return m && m.eb || none; };
 };
 try { CHEST.hookEl(); } catch (e) {} // elements.js 排在後面的話，第一張畫面會再接一次
 

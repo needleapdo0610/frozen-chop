@@ -194,7 +194,7 @@ const WILD = (() => {
   wrap('act', function (o) { if (this.wld && this.wld.on) return false; if (this.wld && this.wld.near && WILD.open(this) && !this.fs.near) return this.wildGo(); return o.call(this); });
   wrap('goal', function (o) { const W = this.wld; if (!W || !W.on) return o.call(this); const p = this.p; if (W.st !== 'fight') return { x: p.x, z: p.z, txt: W.st === 'clear' ? '清光了，下一群要來了' : '小怪快出來了', k: 'w' }; let b = null, bd = 1e9, n = 0; for (const c of W.C) { if (c.k !== 'gold') n++; const d = Math.hypot(c.x - p.x, c.z - p.z) - (c.k === 'gold' ? 20 : 0); if (d < bd) { bd = d; b = c; } } const far = b && Math.hypot(b.x - p.x, b.z - p.z) > 5.5; return { x: far ? b.x : p.x, z: far ? b.z : p.z, txt: b && b.k === 'gold' ? '金麻糬！快追' : WILD.KIND[W.tip].tip, k: 'w' }; });
   /* 屬性石的效果接在 ELEM.adds（跟寶箱潛能加在一起，上限由屬性零件擋）：剋到時最多多 5%，特效最多強兩成 */
-  WILD.hookEl = () => { if (!WILD.hasEl() || WILD.elOn || !ELEM.adds) return; WILD.elOn = 1; const O = {}; ELEM.list.forEach((q, i) => { O[q.id] = { i, weak: 0, fx: 0 }; }); ELEM.adds.push((S, el) => { const w = S.s.wl, q = O[el], l = q && w && w.lv && w.lv[q.i] || 0; if (!l) return null; q.weak = .005 * l; q.fx = .02 * l; return q; }); };
+  WILD.hookEl = () => { if (!WILD.hasEl() || WILD.elOn || !ELEM.adds) return; WILD.elOn = 1; const O = {}; ELEM.list.forEach((q, i) => { O[q.id] = { i, weak: 0, fx: 0 }; }); ELEM.adds.push((S, el) => { const w = S.s.wl, q = O[el], l = q && w && w.lv ? Math.max(0, ...w.lv) : 0; if (!l) return null; q.weak = .005 * l; q.fx = .02 * l; return q; }); };
   WILD.hookEl();
   if (typeof QUESTS !== 'undefined') QUESTS.wild = { t: n => `野外清掉 ${n} 隻`, icon: 'wild', n: 40, g: .05, req: s => s.wl && s.wl.b > 0 };
 }
@@ -392,7 +392,7 @@ if (typeof Game !== 'undefined') {
   const say = (g, e, d, S, H, W) => { 
     if (e === 'wildOpen') { H.toast((WILD.away ? '野外來了新的小怪，走出大門就是' : '村子裡來了雪橇，可以去野外了'), 'wild'); const q = WILD.place(); S.guide = { at: [q[0], q[1] + 1.9], txt: (WILD.away ? '走出大門，去野外看看' : '搭雪橇去野外看看'), t: S.time + 60 }; if (g.dirty) g.dirty(); }
     if (e === 'wildUp' && d.nw) H.toast('學會' + ELEM.list[d.i].n + '屬性了，武器可以換上', ELEM.list[d.i].icon); if (e === 'wildIn') { V0(g); H.wq = H.toasts.slice(0, 2).map(q => [q.s, q.icon, q.col]); H.toasts = []; H.modal = null; } if (e === 'wildWave' && d.L % 5 === 0) H.wildSay('麻糬團長來了', 'wm_boss', '#ff8a76'); if (e === 'wildWave' && WILD.slim(H) && !(W.tips = W.tips || {})[d.tip]) { W.tips[d.tip] = 1; H.toast(WILD.KIND[d.tip].tip, 'wm_' + d.tip); } if (e === 'wildSpec') H.wildSay(d.all ? '標本集滿了！' : '新標本 ' + WILD.KIND[d.k].n, 'wm_' + d.k, '#ffc4e6'); if (e === 'wildGold') H.wildSay('金麻糬出現了', 'wm_gold', SUN);
-    if (e === 'wildPrize') H.toast('第一次打到第 ' + d.L + ' 層：' + d.t, 'wild'); if (e === 'wildClear' && d.nw && g.dirty && d.L % 5 === 0) g.dirty(); if (e === 'wildSpec' && d.all) H.toast('這座營地的標本集滿了：鯛魚燒 30 條', 'wild');
+    if (e === 'wildPrize' && !WILD.away) H.toast('第一次打到第 ' + d.L + ' 層：' + d.t, 'wild'); if (e === 'wildClear' && d.nw && g.dirty && d.L % 5 === 0) g.dirty(); if (e === 'wildSpec' && d.all) H.toast('這座營地的標本集滿了：鯛魚燒 30 條', 'wild');
     if (e === 'wildBoss') H.toast('獸王來了，在門口等你', 'crown'); if (e === 'wildLet') H.toast('隊員去擋獸王了', 'recruit');
     if (e === 'wildOut') { V0(g); for (const q of H.wq || []) H.toast(...q); H.wq = []; if (d.kills && d.where !== 'boss') H.modal = { k: 'wildR', d }; if (d.where === 'boss') H.toast('回到前線，獸王馬上進場', 'crown'); if (g.dirty) g.dirty(); }
   };

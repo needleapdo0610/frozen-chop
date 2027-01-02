@@ -15,7 +15,7 @@ const ABL = {
     bow: { n: ['拉弓更快', 5, 18, '+#%'], u: ['箭雨更快來', 13, 10, '射 # 箭'], a: ['箭雨範圍更大，整片都下', 15, 50, '+#%'], b: ['王身上插滿箭，一起炸開', 14, 8, '# 支'] },
   },
   /* 升階、拿到新武器那一刻說的那一行：打開了什麼、做什麼 */
-  news(id, r, short) { if (!this.has(id)) return ''; const D = this.A[id], q = (k, t) => t + (short ? '強化 ' : '：' + D[k][0].replace(/^大招/, '') + ' ') + this.show(id, k, r); return r < 1 ? q('n', '普攻') : r === 1 ? q('u', '打開大招') : r === 2 ? '打開二選一：打一群或打王' + (short ? '' : '，隨時能換') : '專屬強化變強：普攻 ' + this.show(id, 'n', r) + '，大招 ' + this.show(id, 'u', r); },
+  news(id, r, short, turn) { if (!this.has(id)) return ''; const D = this.A[id], q = (k, t) => t + (short ? '強化 ' : '：' + D[k][0].replace(/^大招/, '') + ' ') + this.show(id, k, r); return r < 1 ? q('n', '普攻') : r === 1 ? q('u', '打開大招') : r === 2 ? '打開二選一' + (turn ? '，獸王來還會自己轉屬性' : '：打一群或打王' + (short ? '' : '，隨時能換')) : '專屬強化變強：普攻 ' + this.show(id, 'n', r) + '，大招 ' + this.show(id, 'u', r); },
   has(id) { return this.on && !!this.A[id]; },
   /* 這把現在第幾階（0 普通 … 4 傳說）。跟武器頁寫的是同一個數字；沒有新寶箱的時候照武器等級 */
   rank(S, id) { if (this.force !== undefined) return this.force; const T = typeof TRIM !== 'undefined' && TRIM.wst; if (T) { const q = TRIM.wst(S, id); return clamp(q && q.r || 0, 0, 4); } return clamp(S.wtier(id) - 1, 0, 4); },

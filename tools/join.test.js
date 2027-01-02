@@ -1,6 +1,8 @@
 // node --test tools/join.test.js（或 GAME=遊戲資料夾 node --test 這支）：接成一大片、湊成一組以後，畫的東西要跟原本一樣，次數要在上限內
 const test = require('node:test'), A = require('node:assert'), path = require('path'), D = path.resolve(process.env.GAME || path.join(__dirname, '..'));
 const { ev } = require(D + '/tools/headless.js')(D), g = ev('__g'), PF = ev('PERF'), Mt = ev('Math');
+/* 一格做多少是看時間的：這裡改看自己用掉的運算時間，同一台機器同時在忙別的，結果也一樣 */
+ev('performance').now = () => process.cpuUsage().user / 1e3;
 /* 記得每個緩衝區放了什麼的假顯示卡 */
 const G0 = g.gfx, o = G0.gl, live = new Map(); let id = 0; const cur = {};
 const by = d => typeof d === 'number' ? new Uint8Array(d) : new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0));
@@ -41,4 +43,22 @@ test('溢光那張圖：深度先要 24 位的，裝置不給才換回 16 位', 
   const T = { DEPTH_STENCIL: 34041, DEPTH_STENCIL_ATTACHMENT: 33306, DEPTH_COMPONENT16: 33189, DEPTH_ATTACHMENT: 36096, FRAMEBUFFER_COMPLETE: 36053 };
   for (const ok of [true, false]) { const st = [], at = new Map(); const gl = new Proxy({}, { get: (t, k) => k in T ? T[k] : k === 'renderbufferStorage' ? (a, f) => st.push(f) : k === 'framebufferRenderbuffer' ? (a, p, b, r) => { r ? at.set(p, r) : at.delete(p); } : k === 'checkFramebufferStatus' ? () => !ok && at.has(33306) ? 36061 : 36053 : /^[A-Z_0-9]+$/.test(k) ? 1 : () => ({}) });
     const G = { gl, pBExt: 1, bloomOn: true }; ev('Gfx').prototype.bloomInit.call(G, 64, 64); A.deepEqual(st, ok ? [34041] : [34041, 33189]); A.deepEqual([...at.keys()], ok ? [33306] : [36096]); A.ok(G._sfbo.r); }
+});
+/* 鏡頭拉遠時用的那份（第五包） */
+const settle = n => { const SL = PF.sl; for (let i = 0; i < n; i++) { draw(); SL.nap = 0; SL.step(SL.G, 60); } };
+test('橫拿打王：鏡頭拉遠才換省的那份，直拿和電腦照舊；疊成一柱的肉片不換', () => {
+  PF.join = true; go('ship'); fight(844, 390); const G = g.gfx; draw(); A.ok(G.far, '橫拿沒有換'); const L = G.meshes.filter(m => m.fn); A.ok(L.length > 20, '只有 ' + L.length + ' 種'); let a = 0, b = 0; for (const m of L) { A.ok(m.fn < m.ct && m.fn % 3 === 0); a += m.ct; b += m.fn; } console.log('# ' + L.length + ' 種，平均剩 ' + (b / a * 100 | 0) + '%');
+  for (const m of L) { if (!live.get(m.eb) || !live.get(m.vb)) continue; const T = m.it === 5125 ? Uint32Array : Uint16Array, I = idx(live.get(m.eb), T), s = T.BYTES_PER_ELEMENT, nv = live.get(m.vb).length / (m.sm ? 20 : 36); A.equal(I.length, m.fo / s + m.fn, '長度不對'); for (let i = m.fo / s; i < I.length; i++) A.ok(I[i] < nv, '指到別的地方'); }
+  for (const k of ['sliceS', 'nsSliceS']) { const m = g.view.M[k]; if (m) { A.ok(m.nf, k); A.ok(!m.fn, k); } }
+  hud.w = 390; hud.h = 844; PF.vh = 844; for (let i = 0; i < 200; i++) step({ x: 0, z: 0 }); draw(); A.ok(!G.far, '直拿不該換'); PF.vh = 800; draw(); A.ok(!G.far, '電腦不該換');
+});
+test('接起來的那片和湊成一組的：拉遠用的那份三角形、號碼都對', () => {
+  let k = 0, r = 0; for (const B of g.gfx.bqs) { const vb = live.get(B.vb), I = idx(live.get(B.eb), Uint32Array); for (const m of B.L) { if (!m.q5) continue; const X = m.qx[2] || m.qx[0]; A.equal(m.q5, X.length); const t = Math.min(...m.qx[0]), base = m.qb; A.ok(t >= 0); for (let i = 0; i < X.length; i++) A.equal(I[m.q4 + i], X[i] + base); k++; } A.ok(vb); }
+  for (const R of g.gfx.rigs) { const vb = live.get(R.vb), I = idx(live.get(R.eb), Uint16Array), src = R.sm ? 20 : 36, cmp = R.sm ? 15 : 36; for (const m of R.L) if (m.rq[5] && m.qv) { const X = m.qx[2] || m.qx[0]; A.equal(tri(vb, R.st, I, m.rq[4], X.length, cmp).join('|'), tri(new Uint8Array(m.qv), src, X, 0, X.length, cmp).join('|')); r++; } } console.log('# 那片 ' + k + ' 塊，組裡 ' + r + ' 件'); A.ok(k > 20 && r > 10);
+});
+/* 假的背景執行緒：把真的會送過去的那段程式跑起來 */
+const bg = how => { const SL = PF.sl, Q = []; let src = ''; class B { constructor(p) { src = p[0]; } } class W { constructor() { if (how === 'throw') throw Error('不准'); this.out = []; const me = this; if (how === 'ok') this.run = new Function('postMessage', 'let onmessage;' + src + ';return onmessage')(d => Q.push(() => me.onmessage({ data: d }))); } postMessage(q) { if (how === 'error') { Q.push(() => this.onerror({ preventDefault() { } })); return; } if (how === 'ok') this.run({ data: JSON.parse(JSON.stringify(q), (k, v) => v) && q }); } terminate() { this.dead = 1; } } const W0 = ev('globalThis'); W0.Worker = W; W0.Blob = B; if (!W0.URL) W0.URL = {}; W0.URL.createObjectURL = () => 'blob:x'; if (!W0.URL.revokeObjectURL) W0.URL.revokeObjectURL = () => { }; SL.wk = undefined; return Q; };
+const slims = how => { const Q = bg(how), SL = PF.sl; SL.rj = SL.job = null; go('spa'); draw(); go('volc'); hud.w = 844; hud.h = 390; const M = ev('MAP'); S.p.x = S.p.px = M.beast[0]; S.p.z = S.p.pz = M.beast[1] + 7; const n0 = SL.n; for (let i = 0; i < 500 && (i < 30 || g.gfx.meshes.some(m => m.g0 && m.kv)); i++) { SL.WT = how === 'hang' ? 60 : 900; if (i < 20) draw(); SL.nap = 0; SL.step(SL.G, 20); while (Q.length) Q.shift()(); } return { n: SL.n - n0, wk: SL.wk, left: g.gfx.meshes.filter(m => m.g0 && m.kv).length, own: camp().own.map(m => m.g0 ? null : [m.ct, m.sn | 0, m.qx ? m.qx.map(x => x ? Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64') : '') : 0, m.r]) }; };
+test('交給背景算，結果跟自己算的一模一樣；背景開不起來、壞掉、不回話，都會自己算完', () => {
+  const me = slims('throw'), ok = slims('ok'); A.ok(!me.wk); A.ok(ok.wk && ok.n > 20, '沒有用到背景 ' + ok.n); A.ok(me.n > 30 && me.left === 0 && ok.left === 0, me.n + ' ' + me.left + ' ' + ok.left); const same = (r, how) => { let n = 0, bad = 0; r.own.forEach((a, i) => { const b = me.own[i]; if (!a || !b || a[3] !== b[3]) return; /* 每次蓋的營地有一兩塊不同，只比同一塊 */ n++; if (JSON.stringify(a) !== JSON.stringify(b)) bad++; }); console.log('# ' + how + '：比了 ' + n + ' 塊'); A.ok(n > 20 && !bad, how + ' ' + n + ' 塊裡有 ' + bad + ' 塊不一樣'); }; same(ok, '背景算的'); for (const how of ['error', 'hang']) { const r = slims(how); A.ok(!r.wk, how + ' 沒有放棄'); A.equal(r.left, 0, how + ' 沒算完'); same(r, how); } PF.sl.wk = null;
 });
