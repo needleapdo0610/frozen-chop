@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* PR2: substep count, no slow-motion, hitstop, collider grid equals brute force, cols() rebuild count */
 const test = require('node:test'), assert = require('node:assert');
 const X = require('./bot.js');

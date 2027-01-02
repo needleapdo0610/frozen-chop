@@ -1,4 +1,5 @@
 // 走路也攻擊：每把武器走著都要打得到王、打得到小怪、打得到稻草人，而且從自己的射程就開打。新武器加進來會自動測到
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, UPS, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), WILD = V('WILD'), DMY = V('DMY'), AH = globalThis.AH;
 require('vm').runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true"); // 野外自己的測試在 openwild.test.js

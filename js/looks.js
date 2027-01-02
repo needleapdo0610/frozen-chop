@@ -270,7 +270,7 @@ function glowHook(h, g, m, x, r, gg, b, gl) {
   wrap(View, 'street', function (o, vis, s, t) {
     if (!L.on.shop) return o.call(this, vis, s, t); const G = this.g, M = this.M, V = this, od = G.hook;
     /* 原本的櫃台：第三階起換成新的，所以不畫舊的；第二階保留舊櫃台 */
-    Gfx.hook(G, shopHook, V, M); try { o.call(this, vis, s, t); } finally { G.hook = od; }
+    Gfx.hook(G, shopHook, V, M); Gfx.only(G, [M.shopB, M.shopT, M.shopG]); try { o.call(this, vis, s, t); } finally { G.hook = od; }
     SHOPS.forEach((d, i) => { if (s.shop[i].o && vis(d.x, d.z, 6)) drawShop(this, i, t); });
   });
 
@@ -318,7 +318,7 @@ function glowHook(h, g, m, x, r, gg, b, gl) {
   wrap(View, 'render', function (o, w, h) {
     L.seen(this); const back = SWAP(this), G = this.g, V = this, M = this.M, od = G.hook, tw = new Map(), hd = new Map(); for (const k in V._lk || {}) { const p = V._lk[k]; if (p.g && p.e && /^(store|table|dog|totH)\d/.test(k)) tw.set(p.g, p.e); }
     if (L.on.store) { const f = L.hide(V, 'store'); if (f) hd.set(M.store, f); } if (L.on.table) { const f = L.hide(V, 'table'); if (f) hd.set(M.table, f); } if (L.on.totem) { const f = L.hide(V, 'totem'); if (f) for (let j = 0; j < 3; j++) hd.set(M['tot' + j], f); }
-    if (tw.size || hd.size) Gfx.hook(G, glowHook, V, tw, hd);
+    if (tw.size || hd.size) { Gfx.hook(G, glowHook, V, tw, hd); Gfx.only(G, [...tw.keys(), ...hd.keys()]); }
     try { return o.call(this, w, h); } finally { G.hook = od; back(); if (this._lkH) { this._lkH[0].n = this._lkH[1]; this._lkH = null; } }
   });
 
@@ -523,7 +523,7 @@ function glowHook(h, g, m, x, r, gg, b, gl) {
         if (q.w) { const lf = nw++ % 2 === 0, bk = lf ? -1 : 1, p = L.part(V, (lf ? 'owlV' : 'owlW') + ok, (lf ? L.def.owlV : L.def.owlW)[ok]); put(V, p); if (ok === 4) { x.push().ry(.5 * bk).move(.1, -.12, -.25 * bk).scale(.72); put(V, p); x.pop(); } return; }
         const hm = V._lkK && HOME[q.id], p = hm ? hm[q.k] ? L.part(V, q.id + hm[q.k], L.def[q.id][hm[q.k]]) : null : q.p, mo = V._lkK ? null : q.mo; x.push().scale(q.b * (mo ? mo.sx : 1), q.b * (mo ? mo.sy : 1), q.b * (mo ? mo.sx : 1)); if (p) put(V, p); else Gfx.next(h, g, m, x, r, gg, b, gl); x.pop();
       } finally { G.hook = h; } };
-    Gfx.hook(G, hook); try { o.call(this, s, t, ...rest); } finally { G.hook = od; }
+    Gfx.hook(G, hook); Gfx.only(G, mm.keys()); try { o.call(this, s, t, ...rest); } finally { G.hook = od; }
     const q = S.pets.seal, z = mm.get(M.petSeal); if (q && z && z.k === 4) for (let i = 0; i < 5; i++) { const a = t * 1.1 + i * 1.257; X.reset().move(q.x + Math.sin(a) * 1.9, 1.5 + Math.sin(t * 2 + i) * .15, q.z + Math.cos(a) * 1.9); G.draw(L.part(V, 'sealO', L.def.sealO).g, X, ...[[.5, .95, .9], [.75, .62, 1], [1, .65, .85]][i % 3], .6); }
   };
   /* 設施：原本的照畫，多的蓋在後面和上面。主角走到後面時，多的那部分變網點半透明 */

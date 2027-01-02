@@ -23,7 +23,7 @@ const DMY = (() => {
   const live = D => { const w = 5, a = D.t - w; let q = 0; for (let i = D.H.length - 1; i >= 0 && D.H[i][0] > a; i--) q += D.H[i][1]; return q / Math.min(w, Math.max(1, D.t)); };
   const swap = (S, w) => { const D = S.D; D.prev = w; clear(D); setup(S); };
   const take = (S, id) => { const D = S.D, W = WEAPONS.find(q => q.id === id), cur = S.wep().id; if (cur === id) return false; if (S.weps().some(q => q.id === id)) { D.try = null; if (S.s.wep === id || S.wep().id === id) { back(S); } else S.setWep(id); if (D.prev !== cur) swap(S, cur); } else { D.try = id; back(S, W); swap(S, cur); } return true; };
-  const boost = S => { const D = S.D, p = S.p, W = S.wep(); if (!D.on || p.rage > 0) return false; p.heat = S.wneed2(W); p.rage = S.st.rageT; D.taint = D.t; S.count = nil; try { S.ev('rage', { name: W.rage, w: W }); } finally { delete S.count; } return true; };
+  const boost = S => { const D = S.D, p = S.p, W = S.wep(); if (!D.on || p.rage > 0) return false; p.heat = S.wneed2(W); p.rage = S.st.rageT; D.taint = D.t; S.count = nil; try { S.ev('rage', { name: W.rage, w: W }); } finally { undo(S, 'count'); } return true; };
   const aim = (S, i) => { const D = S.D; if (D.tg === i) return false; D.tg = i; D.prev = null; clear(D); setup(S); D.hz = []; D.hzT = 1.6; D.pop = 1; return true; };
   const spot = i => { const a = (i - (N - 1) / 2) * .8; return [at[0] + Math.sin(a) * 1.12, at[1] + Math.cos(a) * .95 - .35]; };
   /* 一下能掃到幾個：跟砍樹同一條規則 */
@@ -37,7 +37,7 @@ const DMY = (() => {
 {
   const P = Sim.prototype, hurt0 = P.hurt, count0 = P.count, wrap = (k, f) => { const o = P[k]; if (typeof o !== 'function') { console.warn('稻草人：找不到 Sim.' + k); return; } P[k] = function (...a) { return f.call(this, o, ...a); }; };
   wrap('load', function (o, ...a) { this.D = null; const r = o.apply(this, a); this.D = DMY.fresh(); DMY.place(this); return r; });
-  wrap('cols', function (o) { const c = o.call(this), q = DMY.place(this); if (c === this._dk && this._dq === q) return this._dc; this._dk = c; this._dq = q; return this._dc = c.concat([[q[0], q[1], DMY.RAD]]); });
+  wrap('cols', function (o) { const c = o.call(this), q = DMY.place(this); if (c === this._dk && this._dq && this._dq[0] === q[0] && this._dq[1] === q[1]) return this._dc; /* 比的是位置。以前比的是「是不是同一份」，可是每次問都給新的一份，整張碰撞名單就每一格重做 */ this._dk = c; this._dq = q; return this._dc = c.concat([[q[0], q[1], DMY.RAD]]); });
   wrap('wep', function (o) { const D = this.D; return D && D.on && D.try ? WEAPONS.find(q => q.id === D.try) : o.call(this); });
   wrap('setWep', function (o, id) { const D = this.D; if (!D || !D.on) return o.call(this, id); if (D.try) { DMY.take(this, id); return true; } const c = this.wep().id, r = o.call(this, id); if (r) { D.prev = c; DMY.clear(D); DMY.setup(this); } return r; });
   wrap('stepPlayer', function (o, dt, inp) {
@@ -53,7 +53,7 @@ const DMY = (() => {
       L.forEach((i, j) => { const m = many ? DMY.spot(i) : null; b.hp = b.max * big; b.acc = 0; hurt0.call(self, v, x, z, kind, many ? { hx: m[0], hz: m[1], sup: sup && j === 0 } : far); const g = b.max * big - b.hp; b.hp = b.max; sum += g; D.mx = Math.max(D.mx, g); D.n++; if (many) DMY.kick(D.mini[i], self, m[0], m[1], sup ? 11 : 6); });
       D.tot += sum; D.idle = 0; D.H.push([D.t, sum]); if (D.H.length > 900) D.H.splice(0, 300); const pw = ({ heavy: 1.5, twin: .55, gun: .8, thrust: .8 }[W2.kind] || 1) * (sup ? 2.6 : 1) * (rg ? .8 : 1); if (!many) DMY.kick(D, self, q[0], q[1], 4.2 * pw); if (sup || rg) D.sv += (R() < .5 ? -1 : 1) * (sup ? 15 : 7) * (many ? 0 : 1); if (sup && (rg || W2.kind === 'heavy')) D.sq = 1; D.pop = Math.min(1, D.pop + .5);
       self.ev('dmyHit', { sup, rg, k: W2.kind, x: q[0], z: q[1], n: Math.min(D.straw, sup ? 4 : 1) }); D.straw = Math.max(0, D.straw - (sup ? 4 : 1)); };
-    try { o.call(this, dt, inp); } finally { for (const k of ['armor', 'breakBars', 'killBeast', 'dropSlice', 'layers', 'count', 'hurt']) delete this[k]; this.b = b0; this.hazards = sv[0]; D.fr = this.frostT; this.frostT = sv[1]; MAP.beast = B; DMY.busy = false; }
+    try { o.call(this, dt, inp); } finally { for (const k of ['armor', 'breakBars', 'killBeast', 'dropSlice', 'layers', 'count', 'hurt']) undo(this, k); this.b = b0; this.hazards = sv[0]; D.fr = this.frostT; this.frostT = sv[1]; MAP.beast = B; DMY.busy = false; }
     /* 碼表：停手超過 1.5 秒就暫停，去按按鈕不會把數字拖低 */
     D.idle += dt; if (D.n && D.idle < 1.5) D.t += dt; if (D.t >= 10 && D.idle === dt) { let s10 = 0; for (let i = D.H.length - 1; i >= 0 && D.H[i][0] > D.t - 10; i--) s10 += D.H[i][1]; s10 /= 10; if (D.t - D.taint > 10 + this.st.rageT) { const g = DMY.TG[D.tg].id, id = this.wep().id, s = DMY.save(this)[g], u = D.ses[g] || (D.ses[g] = {}); D.rec = Math.max(D.rec || 0, s10); u[id] = D.rec; if (D.rec > (s[id] || 0)) s[id] = Math.round(D.rec); } }
     if (D.tg === 1) { D.hzT -= dt; if (D.hzT <= 0) { D.hzT = 3.4; D.hz.push({ x: p.x + p.vx * .25, z: p.z + p.vz * .25, r: 1.5, t: 0, T: 1.15 }); D.slam = 1.15; this.ev('dmyWarn'); } }

@@ -1,5 +1,6 @@
 // 每一個會蓋住遊戲的視窗，手機直橫、iPad 直橫、電腦都打開一次，真的去按，證明回得去玩。node --test tools/exit.test.js
 'use strict';
+require('./dice.js');
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'); const D = process.env.GAME || path.join(__dirname, '..');
 const { ev, camp } = require('./headless.js')(D), g = ev('__g'), H = g.hud, CHEST = ev('CHEST'), NAV = ev('NAV');
 const any = () => new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 40 : k === 'length' ? 0 : k === Symbol.iterator ? function* () { } : any(), apply: () => any(), set: () => true }), C = any();
@@ -43,4 +44,12 @@ test('叉叉整顆在卡片裡：離上邊和右邊一樣遠，不碰到第一�
     const P = H.hits.filter(a => a.fn === null && a.w > 250 && a.h > 180 && a.x <= cx && a.x + a.w >= cx && a.y <= cy).pop(); assert.ok(P, at + ' 找不到卡片'); const up = cy - k - P.y, rt = P.x + P.w - cx - k; assert.ok(near(up, rt) && up >= 9, at + ' 上 ' + up + ' 右 ' + rt); assert.equal(q.w, 52); assert.ok(cx + k <= z[0] - r, at + ' 被缺口擋到');
     if (pg === 'main') { const c = H.hits.filter(a => /^rw\d/.test(a.id || '')).sort((a, b) => a.y - b.y)[0]; assert.ok(c.y + 4 - 7 >= cy + k + 1, at + ' 碰到武器的牌子'); }
   } } finally { H.safe = s0; clear(); }
+});
+test('寶箱開著的通知：營地的消息等關掉再講；要馬上講的不蓋到上面那條、標題和叉叉', () => {
+  const s0 = H.safe, hitR = (a, b) => a[0] < b[0] + b[2] - .5 && b[0] < a[0] + a[2] - .5 && a[1] < b[1] + b[3] - .5 && b[1] < a[1] + a[3] - .5; try { for (const z of SIZES) for (const r of z[0] > z[1] && z[1] < 520 ? [0, 59] : [0]) for (const pg of ['main', 'sum', 'w']) {
+    size = z; clear(); H.cal = null; H.safe = { t: 0, b: r ? 21 : 0, l: r, r }; raw().f = 30; CHEST.show(H, 'chest', pg === 'w' ? RD.list(S)[0] : undefined); if (pg === 'sum') { RD.go(H, 12); H.rd.run && RD.finish(H); } go(1); const at = z[2] + ' ' + r + ' ' + pg, tick = n => { for (let i = 0; i < n; i++) { H.update(.1); H.draw(C, size[0], size[1], 1); } }; H.toasts = []; H.cal = null; /* 從這裡起營地停住，只走畫面：別的消息不會插隊 */
+    H.toast('三個隊員合成一個，力氣一樣大', 'pot'); assert.equal(H.toasts.length, 0, at + ' 營地的消息跳出來了'); H.toast('背包滿了，肉先放在地上等你', 'meat'); assert.equal(H.toasts.length, 1, at + ' 要緊的沒有馬上講'); tick(3); const n = H.ntR; assert.ok(n, at); assert.ok(n[0] >= r && n[0] + n[2] <= z[0] - 4 && n[1] >= 0, at + ' 跑出畫面 ' + n);
+    const x = H.hits.find(a => a.id === (pg === 'w' ? 'rx' : 'rbye')); assert.ok(!hitR(n, [x.x + 8, x.y + 8, 36, 36]), at + ' 蓋到叉叉 ' + n); if (pg === 'main') { const b = H.hits.find(a => a.fn === null && a.h === 50); assert.ok(b && !hitR(n, [b.x, b.y, b.w, b.h]), at + ' 蓋到上面那條 ' + n); const c = H.hits.filter(a => /^rw\d/.test(a.id || '')); assert.ok(c.every(q => !hitR(n, [q.x, q.y, q.w, q.h])), at + ' 蓋到武器 ' + n); }
+    assert.ok(H.cal.q.some(q => /三個隊員/.test(q.a[0])), at + ' 沒有排隊，會漏掉'); CHEST.hide(H); const say = []; for (let i = 0; i < 60; i++) { tick(1); const t = (H.toasts[0] || {}).s; if (t && say[say.length - 1] !== t) say.push(t); if (/三個隊員/.test(t)) break; } assert.match(say[say.length - 1] || '', /三個隊員/, at + ' 關掉以後沒有講，講了 ' + say + '；還在排 ' + H.cal.q.map(q => q.a[0]) + '；視窗 ' + (H.modal && H.modal.k));
+  } } finally { H.safe = s0; H.cal = null; clear(); }
 });

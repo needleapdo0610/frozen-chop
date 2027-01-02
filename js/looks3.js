@@ -73,5 +73,5 @@ if (typeof LOOKS !== 'undefined' && LOOKS.part) {
   };
   /* 下一階的模型先做好放著，一次一塊，變身那一格才不會頓 */
   const ahead = V => { if (V.t < (V.lk3N || 2)) return; V.lk3N = V.t + .7; const S = V.sim, P = V._lk || {}; for (const id of IDS) { if (!L.on[id] || !S.s.pads[PAD[id]]) continue; const k = L.stage(S, id); for (const j of k === 0 ? [1] : k === 1 ? [1, 2, 3] : [2, 3]) if (D[id][j] && !P['f_3' + id + j]) { piece(V, id, j); return; } } };
-  const r0 = View.prototype.render; View.prototype.render = function (w, h) { ahead(this); const G = this.g, od = G.hook; Gfx.hook(G, draw, this); try { return r0.call(this, w, h); } finally { G.hook = od; } };
+  const r0 = View.prototype.render; View.prototype.render = function (w, h) { ahead(this); const G = this.g, od = G.hook; Gfx.hook(G, draw, this); { const M = this.M; Gfx.only(G, [M.pond, M.grill, M.butler]); } try { return r0.call(this, w, h); } finally { G.hook = od; } };
 }

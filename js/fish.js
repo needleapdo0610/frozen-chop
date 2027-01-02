@@ -46,14 +46,16 @@ const FISHY = (() => {
   const atW = (S, t) => { const T = theme(), k = T ? SKY.weather(T, { time: t, camp: S.s.camp }) : null; if (!T) { let q = ((t % WT) + WT) % WT; return WX[Math.min(3, Math.floor(q / 150))]; } const id = SAME[k]; return id ? WX.find(q => q.id === id) : { id: k, n: OTH[k] || '微風', icon: 'wx' + (OTH[k] ? k : 'sun') }; };
   const slot = () => theme() ? SKY.SLOT : 150, atN = (S, t) => { const T = theme(); if (!T) return atW(S, t).id === 'aur'; const h = SKY.hour(T, { time: t, camp: S.s.camp }); return h > NIGHT[0] && h < NIGHT[1]; };
   /* 接下來幾段天氣：[{ id, n, icon, at 幾秒後開始, end 幾秒後結束 }]，連續一樣的算同一段 */
-  let pk = '', pl = null; const plan = S => {
-    const s = S.s, d = slot(), k0 = Math.floor(s.time / d), key = [k0, d, land(), s.camp].join(); if (key !== pk) { pk = key; pl = []; for (let i = 0; i < 40; i++) { const w = atW(S, (k0 + i) * d + 1), l = pl[pl.length - 1]; if (l && l.w.id === w.id) l.b = k0 + i + 1; else pl.push({ w, a: k0 + i, b: k0 + i + 1 }); } }
-    return pl.map(q => ({ id: q.w.id, n: q.w.n, icon: q.w.icon, at: Math.max(0, q.a * d - s.time), end: q.b * d - s.time }));
+  let p0 = NaN, p1, p2, p3, pl = null; const mk = S => {
+    const s = S.s, d = slot(), k0 = Math.floor(s.time / d), la = land(); if (k0 !== p0 || d !== p1 || la !== p2 || s.camp !== p3) { p0 = k0; p1 = d; p2 = la; p3 = s.camp; pl = []; for (let i = 0; i < 40; i++) { const w = atW(S, (k0 + i) * d + 1), l = pl[pl.length - 1]; if (l && l.w.id === w.id) l.b = k0 + i + 1; else pl.push({ w, a: k0 + i, b: k0 + i + 1 }); } } return d;
+  };
+  const plan = S => {
+    const d = mk(S), s = S.s; return pl.map(q => ({ id: q.w.id, n: q.w.n, icon: q.w.icon, at: Math.max(0, q.a * d - s.time), end: q.b * d - s.time }));
   };
   const wx = S => { const q = plan(S)[0]; return { ...q, left: q.end }; };
   /* 晚上：on=現在就是、t=還有幾秒結束或開始；一直沒有就是 null */
-  let nk = '', nv = null; const night = S => { const s = S.s, k = Math.floor(s.time / 2), key = [k, land(), !!theme(), s.camp].join(); if (key !== nk) { nk = key; const on = atN(S, k * 2); nv = null; for (let i = 2; i <= 1200; i += 2) if (atN(S, k * 2 + i) !== on) { nv = { on, t: i }; break; } if (!nv && on) nv = { on, t: 1200 }; } return nv; };
-  const active = (S, id) => { if (id !== 'aur') return plan(S)[0].id === id; const q = night(S); return !!q && q.on; };
+  let n0 = NaN, n1, n2, n3, nv = null; const night = S => { const s = S.s, k = Math.floor(s.time / 2), la = land(), tm = !!theme(); if (k !== n0 || la !== n1 || tm !== n2 || s.camp !== n3) { n0 = k; n1 = la; n2 = tm; n3 = s.camp; const on = atN(S, k * 2); nv = null; for (let i = 2; i <= 1200; i += 2) if (atN(S, k * 2 + i) !== on) { nv = { on, t: i }; break; } if (!nv && on) nv = { on, t: 1200 }; } return nv; };
+  const active = (S, id) => { if (id !== 'aur') { mk(S); return pl[0].w.id === id; } const q = night(S); return !!q && q.on; };
   /* 離某種天氣還有幾秒：0=現在就是，-1=這座營地最近都不會有 */
   const wxIn = (S, id) => { if (active(S, id)) return 0; if (id === 'aur') { const q = night(S); return q ? q.t : -1; } const q = plan(S).find(v => v.id === id); return q ? q.at : -1; };
   /* 現在的天氣，晚上再加一個極光 */

@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* 破甲鎚：王身上的殼。敲光那一刻才 ×1.5、跟王自己的冰甲同一刻破、不會疊加、牛群和稻草人沒有 */
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), DT = 1 / 60;
 const make = (stage = 44) => { const s = freshState(); for (const p of PADS) if (!p.fac) s.pads[p.id] = 1; Object.assign(s, { stage, kills: 60, wep: 'hammer', fighters: 0, camp: 1 }); s.set.auto = false; s.own = {}; for (const k of WEAPONS) s.own[k.id] = 1; Object.assign(s.up, { dmg: 15, aspd: 4 }); s.arm = { old: 1 };

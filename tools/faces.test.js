@@ -1,5 +1,6 @@
 // 永久檢查：所有模型都不能有「翻面」和「疊面」。DIR=遊戲資料夾 node --test faces.test.js（不用瀏覽器、不用顯示卡，幾秒鐘）
 // 主線決定留著的寫在 faces.known.json（名字：原因），修好就拿掉；多出新的就會擋下來。node faces.test.js list 印出全部
+require('./dice.js');
 const fs = require('fs'), vm = require('vm'), path = require('path'), { flips, overlaps, inside } = require('./faces.js');
 const D = process.env.DIR || path.join(__dirname, '..'), files = [...fs.readFileSync(D + '/index.html', 'utf8').matchAll(/<script src="js\/([\w-]+)\.js"/g)].map(m => m[1]).filter(f => f !== 'main');
 const any = () => new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : k === 'width' || k === 'height' ? 40 : any(), apply: () => any(), set: () => true });

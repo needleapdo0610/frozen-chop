@@ -30,8 +30,21 @@ const Lay = {
   sd(q, x, z) { const dx = x - q.x, dz = z - q.z; if (q.s === 'oval') { const a = q.w / 2, b = q.h / 2, u = dx / a, v = dz / b, k0 = Math.sqrt(u * u + v * v), m = u / a, n = v / b, k1 = Math.sqrt(m * m + n * n); return k1 < 1e-6 ? -Math.min(a, b) : k0 * (k0 - 1) / k1; } const r = q.r || 0, a = (dx < 0 ? -dx : dx) - q.w / 2 + r, b = (dz < 0 ? -dz : dz) - q.h / 2 + r; return a > 0 && b > 0 ? Math.sqrt(a * a + b * b) - r : (a > b ? a : b) - r; },
   /* 離一條路的邊多遠 */
   sl(l, x, z) { let d = 1e9; const p = l.p; for (let i = 0; i < p.length - 1; i++) { const ax = p[i][0], az = p[i][1], ux = p[i + 1][0] - ax, uz = p[i + 1][1] - az, X = x - ax, Z = z - az; let t = (X * ux + Z * uz) / (ux * ux + uz * uz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const m = X - ux * t, n = Z - uz * t, q = m * m + n * n; if (q < d) d = q; } return Math.sqrt(d) - l.w / 2; },
-  cell(x, z) { let b = 'camp', d = 1e9; const C = this.now.cells; for (const k in C) { const q = this.sd(C[k], x, z); if (q < d) { d = q; b = k; } } return b; },
-  region(x, z) { return this.RG[this.kind(this.cell(x, z))]; },
+  /* 哪一塊地離這裡最近，一格要問上千次。地圖切成兩步見方的小格，每一小格先記好「站在這裡面，最近的只可能是哪幾塊」；問的時候只量那幾塊，大多只剩一塊，不用量。答案跟每一塊都量一樣 */
+  ix: null,
+  index(C) {
+    const K = Object.keys(C), Q = K.map(k => C[k]); let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of Q) { a = Math.min(a, q.x - q.w / 2); b = Math.max(b, q.x + q.w / 2); c = Math.min(c, q.z - q.h / 2); d = Math.max(d, q.z + q.h / 2); } a = Math.floor(a) - 30; c = Math.floor(c) - 30; const nx = Math.ceil((b + 30 - a) / 2), nz = Math.ceil((d + 30 - c) / 2);
+    return this.ix = { C, K, Q, a, c, nx, nz, T: new Int16Array(nx * nz).fill(-1), S: [], M: new Map(), rg: K.map(k => this.RG[this.kind(k)]), dep: null, keep: null };
+  },
+  /* 這一小格的候選：量中間那一點，比最近的遠超過「走到角落最多能差多少」的就不可能 */
+  cand(I, i, j) { const x = I.a + i * 2 + 1, z = I.c + j * 2 + 1, D = I.Q.map(q => this.sd(q, x, z)), m = Math.min(...D), L = []; D.forEach((v, n) => { if (v - m <= 5) L.push(n); }); const k = L.join(); let s = I.M.get(k); if (s === undefined) { s = I.S.length; I.S.push(L); I.M.set(k, s); } return I.T[j * I.nx + i] = s; },
+  cellI(x, z) {
+    const C = this.now.cells, I = this.ix && this.ix.C === C ? this.ix : this.index(C), i = Math.floor((x - I.a) / 2), j = Math.floor((z - I.c) / 2), Q = I.Q; let b = 0, d = 1e9;
+    if (!(i >= 0 && j >= 0 && i < I.nx && j < I.nz)) { for (let n = 0; n < Q.length; n++) { const q = this.sd(Q[n], x, z); if (q < d) { d = q; b = n; } } return b; }
+    let s = I.T[j * I.nx + i]; if (s < 0) s = this.cand(I, i, j); const L = I.S[s]; if (L.length === 1) return L[0]; for (let n = 0; n < L.length; n++) { const q = this.sd(Q[L[n]], x, z); if (q < d) { d = q; b = L[n]; } } return b;
+  },
+  cell(x, z) { const i = this.cellI(x, z); return this.ix.K[i]; },
+  region(x, z) { const i = this.cellI(x, z); return this.ix.rg[i]; },
   /* 站在現在這場仗的戰場裡 */
   inF(o) { return this.cell(o.x, o.z) === this.arena; }, arena: 'field',
   fd(x, z) { return this.sd(this.now.cells[this.arena], x, z); },
@@ -81,7 +94,7 @@ const Lay = {
   /* 這一場仗換到第幾個入口打：巨獸、集合點、兔子和危險圈都跟著換過去 */
   gate(i) { const g = MAP.gates[i] || MAP.gates[0]; this.arena = g.cell; Object.assign(MAP, { cata: g.cata, tower: g.tower, towerRy: g.towerRy, beast: g.beast, beastIn: g.beastIn, muster: g.muster, hare: g.hare, hareW: g.hareW, auto: this.autoAt(g.beast), gi: MAP.gates.indexOf(g) }); return g; },
   use(L) {
-    if (this.now === L) return L; if (!L.at) this.fill(L); this.now = L; this.ver++; const C = L.cells, F = C.field, A = L.at; for (const k in A) MAP[k] = A[k]; MAP.trees = L.trees; MAP.fac = { ...L.fac }; ['camp', 'forest', 'market', 'street'].forEach((k, i) => { if (L.fac.cart && L.fac.cart[i]) MAP.fac['cart_' + k] = L.fac.cart[i]; }); MAP.rail = L.rail; Object.assign(MAP, L.lane); MAP.own = L; MAP.gates = this.gatesOf(L); MAP.yard = this.yardOf(L); MAP.auto = this.autoAt(MAP.beast); { const g = MAP.gates[0]; Object.assign(MAP, { tower: g.tower, towerRy: g.towerRy }); } this.arena = 'field'; MAP.walk = Math.max(1, (L.walk || 1) * 1.12); MAP.pace = Math.min(MAP.walk > 2.95 ? 2.15 : 1.95, Math.pow(MAP.walk, .85)); this.lift(L);
+    if (this.now === L) return L; if (!L.at) this.fill(L); this.now = L; this.ix = null; this.ver++; const C = L.cells, F = C.field, A = L.at; for (const k in A) MAP[k] = A[k]; MAP.trees = L.trees; MAP.fac = { ...L.fac }; ['camp', 'forest', 'market', 'street'].forEach((k, i) => { if (L.fac.cart && L.fac.cart[i]) MAP.fac['cart_' + k] = L.fac.cart[i]; }); MAP.rail = L.rail; Object.assign(MAP, L.lane); MAP.own = L; MAP.gates = this.gatesOf(L); MAP.yard = this.yardOf(L); MAP.auto = this.autoAt(MAP.beast); { const g = MAP.gates[0]; Object.assign(MAP, { tower: g.tower, towerRy: g.towerRy }); } this.arena = 'field'; MAP.walk = Math.max(1, (L.walk || 1) * 1.12); MAP.pace = Math.min(MAP.walk > 2.95 ? 2.15 : 1.95, Math.pow(MAP.walk, .85)); this.lift(L);
     for (const p of PADS) if (L.pads[p.id]) p.at = p.id === 'tower' ? MAP.gates[0].towerPad : L.pads[p.id]; POT.at = L.pads.pot; TOTEM.at = L.pads.totem; MENUP.at = L.pads.menu; SHOPS.forEach((d, i) => { d.x = L.shops[i][0]; d.z = L.shops[i][1]; d.in = L.shops[i][2]; d.out = L.shops[i][3]; });
     /* 舊的直線邊界：還有人讀的話給個大概 */
     const G = L.links.find(l => l.b === 'field' || l.a === 'field').p, K = C.camp; Object.assign(MAP, { gateZ: F.z + F.h / 2, fieldX: F.w / 2 - .6, fieldZ: F.z - F.h / 2 + .6, campX: K.w / 2, campZ: K.z + K.h / 2, southZ: C.street.z - C.street.h / 2, stX0: C.street.x - C.street.w / 2, stX1: C.street.x + C.street.w / 2, stZ1: C.street.z + C.street.h / 2, shopZ: L.shops[0][1], lotX: C.forest.x - C.forest.w / 2, lotZ0: C.forest.z - C.forest.h / 2, lotZ1: C.forest.z + C.forest.h / 2, mktX: C.market.x + C.market.w / 2, mktZ0: C.market.z - C.market.h / 2, mktZ1: C.market.z + C.market.h / 2 }); void G; return L;
@@ -96,7 +109,8 @@ Object.assign(Lay, {
   /* 真正算高度（慢），平常查表 */
   y0(L, x, z) { let yb = 0, db = 1e9; for (const k in L.cells) { const d = this.sd(L.cells[k], x, z); if (d < db) { db = d; yb = L.cells[k].y || 0; } } for (const R of this.ramp(L)) { const [s, d] = this.along(R, x, z), e = d - R.l.w / 2; if (s < R.a || s > R.b || e > .25 && e > db) continue; if (e > .25 && db < 0) continue; const t = (s - R.a) / (R.b - R.a), y = R.ya + (R.yb - R.ya) * (R.l.k === 'stairs' ? t : t * t * (3 - 2 * t)) + (R.l.k === 'bridge' ? Math.sin(t * Math.PI) * .45 : 0); if (e < .25 || e < db) { yb = y; db = Math.min(db, e); if (e < .25) break; } } return yb; },
   lift(L) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const k in L.cells) { const q = L.cells[k]; a = Math.min(a, q.x - q.w / 2); b = Math.max(b, q.x + q.w / 2); c = Math.min(c, q.z - q.h / 2); d = Math.max(d, q.z + q.h / 2); } const near0 = Object.values(L.cells); a -= 24; c -= 28; b += 24; d += 26; const st = .5, nx = Math.ceil((b - a) / st) + 1, nz = Math.ceil((d - c) / st) + 1, H = new Float32Array(nx * nz), flat = !Object.values(L.cells).some(q => q.y); if (!flat) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = a + i * st, z = c + j * st; let near = false; for (const q of near0) if (this.sd(q, x, z) < 1) { near = true; break; } if (!near) for (const l of L.links) if (this.sl(l, x, z) < 1) { near = true; break; } if (near) H[j * nx + i] = this.y0(L, x, z); } this.g = { a, c, nx, nz, st, H, flat }; },
-  y(x, z) { const g = this.g; if (!g || g.flat) return 0; const u = Math.max(0, Math.min(g.nx - 1.001, (x - g.a) / g.st)), v = Math.max(0, Math.min(g.nz - 1.001, (z - g.c) / g.st)), i = u | 0, j = v | 0, s = u - i, t = v - j, k = j * g.nx + i, H = g.H; return (H[k] * (1 - s) + H[k + 1] * s) * (1 - t) + (H[k + g.nx] * (1 - s) + H[k + g.nx + 1] * s) * t; },
+  far: Infinity, /* 這條線外面是舊的野區，地是平的 */
+  y(x, z) { const g = this.g; if (!g || g.flat || z > this.far) return 0; const u = Math.max(0, Math.min(g.nx - 1.001, (x - g.a) / g.st)), v = Math.max(0, Math.min(g.nz - 1.001, (z - g.c) / g.st)), i = u | 0, j = v | 0, s = u - i, t = v - j, k = j * g.nx + i, H = g.H; return (H[k] * (1 - s) + H[k + 1] * s) * (1 - t) + (H[k + g.nx] * (1 - s) + H[k + g.nx + 1] * s) * t; },
   /* 腳下的地：冰會滑、深雪走不快、溫泉會回血。zones=[{k,s,x,z,w,h}] */
   SURF: { none: { v: 1, grip: 1, heal: 0 }, ice: { v: 1.12, grip: .16, heal: 0 }, deep: { v: .66, grip: 1, heal: 0 }, road: { v: 1.18, grip: 1, heal: 0 }, warm: { v: .9, grip: 1, heal: 6 }, wind: { v: 1.25, grip: .8, heal: 0 } },
   /* 打王的時候照原本的手感走，離開戰場才跑得快 */

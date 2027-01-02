@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* PR7: global voice cap in js/sound.js. Minimal fake AudioContext: records sources, gain automation and disconnects. */
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 

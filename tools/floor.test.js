@@ -1,4 +1,5 @@
 // 野外的層數：紀錄很高的人也爬得上去；打完王、回營地、重開都接著打；難度不看傷害的數字。node --test tools/floor.test.js
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, OW = V('OW'), Lay = V('Lay'), WILD = V('WILD'), MAP = V('MAP'); if (V("typeof NEST !== 'undefined'")) V('NEST').off = true;
 const DT = 1 / 30, J = q => JSON.parse(JSON.stringify(q));

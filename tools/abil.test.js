@@ -1,4 +1,5 @@
 // 每把武器自己的強化：階級、二選一、舊進度、五把都打得到、總傷害差不多、特效和聲音放得出來
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), ABL = V('ABL'), WILD = V('WILD'), DT = 1 / 60, Z = { x: 0, z: 0 }, ids = Object.keys(ABL.A);
 vm.runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true; if (typeof NEST !== 'undefined') NEST.off = true"); // 有大野外、新開局的時候，這裡照原本的地圖量

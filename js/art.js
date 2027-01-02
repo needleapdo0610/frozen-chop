@@ -12,7 +12,7 @@ const ART = {
   isCalm() {
     if (typeof LAUNCH !== 'undefined' && LAUNCH && LAUNCH.calm) return true;
     try {
-      if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+      /* 系統設定問一次就好，拿到的這個自己會跟著變；以前每打一下就重新問一次 */ if (this._mq === undefined) this._mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null; if (this._mq && this._mq.matches) return true;
     } catch (e) { /* headless */ }
     return false;
   },

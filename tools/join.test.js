@@ -1,4 +1,5 @@
 // node --test tools/join.test.js（或 GAME=遊戲資料夾 node --test 這支）：接成一大片、湊成一組以後，畫的東西要跟原本一樣，次數要在上限內
+require('./dice.js');
 const test = require('node:test'), A = require('node:assert'), path = require('path'), D = path.resolve(process.env.GAME || path.join(__dirname, '..'));
 const { ev } = require(D + '/tools/headless.js')(D), g = ev('__g'), PF = ev('PERF'), Mt = ev('Math');
 /* 一格做多少是看時間的：這裡改看自己用掉的運算時間，同一台機器同時在忙別的，結果也一樣 */

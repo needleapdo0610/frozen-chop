@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* 長矛：打王串肉片、最多六片；大招越串越多，最後整串射出去；倒下的小怪串在矛上，不會同時又飛走 */
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), WILD = V('WILD'), DT = 1 / 60;
 require('vm').runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true"); // 野外自己的測試在 openwild.test.js

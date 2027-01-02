@@ -517,15 +517,13 @@ const CampRun = {
     if (typeof zoneName === 'function') { const z0 = zoneName; try { zoneName = st => Lay.now && Lay.now.id !== 'dawn' ? CampRun.areaName(st) : z0(st); } catch (e) { /* data.js 還是 const 就用原本的區名 */ } }
     /* 纜車的鋼索拉直線，不跟著地面起伏（畫的時候加 1000 表示已經是真正的高度） */
     if (typeof FAC_CAR !== 'undefined' && FAC_CAR.pt) { const o = FAC_CAR.pt; FAC_CAR.pt = function (A, B, k) { const q = o.apply(this, arguments); q[1] += lerp(Lay.y(A.x, A.z), Lay.y(B.x, B.z), k) + (CampRun.drawing ? 1000 : -Lay.y(q[0], q[2])); return q; }; }
-    const g = Gfx.prototype, d0 = g.draw, c0 = g.dec, p0 = g.project, l0 = g.light, f0 = g.flush, k0 = g.camera; g.dec0 = c0;
-    g.draw = function (m, x, r, gg, b, gl) { const h = Lay.g; if (m.abs || !h || h.flat) return d0.call(this, m, x, r, gg, b, gl); const q = x.m, y = q[7], cv = CampRun.drawing && this.vw.live && this.vw.live.cv; if (cv && m === cv.m) { const c = cv.c[Math.abs(Math.round(q[3] * 3.1) * 7 + Math.round(q[11] * 2.3) * 13) % cv.c.length], k = r / cv.b[0]; r = c[0] * k; gg = c[1] * k; b = c[2] * k; } q[7] = y > 500 ? y - 1000 : y + Lay.y(q[3], q[11]); d0.call(this, m, x, r, gg, b, gl); q[7] = y; };
-    g.dec = function (x, y, z, ...a) { return c0.call(this, x, y + Lay.y(x, z), z, ...a); };
+    const g = Gfx.prototype, p0 = g.project, l0 = g.light, f0 = g.flush, k0 = g.camera; Gfx.land = Lay;
     g.project = function (x, y, z) { return p0.call(this, x, y + Lay.y(x, z), z); };
     g.camera = function (x, y, z, ...a) { this._ty = y; return k0.call(this, x, y, z, ...a); };
     g.light = function (tx, tz, hw, hh) { l0.call(this, tx, tz, hw, hh); const L = this.Ln, P = this.LP, ty = Math.round((this._ty || 0) * 8) / 8, rl = Math.hypot(L[2], L[0]), u1 = (L[2] * L[2] + L[0] * L[0]) / rl; P[13] -= u1 * ty / hh; P[14] += L[1] * ty / 34; };
     g.flush = function (w, h, tex) { const V = this.vw; if (V && V.live) { const c = V.cam, pl = this.pl, G = V.live.lamps.filter(q => q[3]).sort((a, b) => Math.hypot(a[0] - c.x, a[2] - c.z) - Math.hypot(b[0] - c.x, b[2] - c.z)); for (let i = 0; i < 3; i++) pl[i * 4 + 1] += Lay.y(pl[i * 4], pl[i * 4 + 2]); for (let i = 3; i < 5; i++) if (pl[i * 4] === (i === 3 ? -6.6 : 6.6) && G[i - 3]) { pl[i * 4] = G[i - 3][0]; pl[i * 4 + 1] = G[i - 3][1] - .6; pl[i * 4 + 2] = G[i - 3][2]; } else pl[i * 4 + 1] += Lay.y(pl[i * 4], pl[i * 4 + 2]); PERF.half('live', V, () => V.live.draw(V)); this.env.fogP = [c.z - 22, .05, 500, .01]; } return f0.call(this, w, h, tex); };
     const v = View.prototype, r0 = v.render, u0 = v.update; v.update = function (dt) { const n = this.cam.y || 0; u0.call(this, dt); const p = this.look || this.sim.p; this.cam.y = n + (Lay.y(p.x, p.z) - n) * (1 - Math.exp(-dt * 6)); const T = this.live && this.live.T; if (T && T.id !== 'dawn' && T.env) { const E = this.env; for (const k of ['sun', 'amb', 'sky', 'fog']) E[k] = T.env[k].slice(); E.tree = hex(T.leaf); E.snow = [1, 1, 1]; E.night = T.hours ? .8 : .35; } };
-    v.render = function (w, h) { this.g.vw = this; CampRun.sync(this); CampRun.drawing = true; const z = this.zoom; this.zoom = z * 1.08; r0.call(this, w, h); this.zoom = z; CampRun.drawing = false; };
+    v.render = function (w, h) { this.g.vw = this; CampRun.sync(this); CampRun.drawing = true; this.g.cv = this.live && this.live.cv || null; const z = this.zoom; this.zoom = z * 1.08; r0.call(this, w, h); this.zoom = z; CampRun.drawing = false; this.g.cv = null; };
   },
 };
 CampRun.install();

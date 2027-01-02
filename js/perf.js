@@ -212,7 +212,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
     const buf = new ArrayBuffer(n * 20), F = new Float32Array(buf), B = new Int8Array(buf), U = new Uint8Array(buf), P = g.p, N = g.n, C = g.c; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
     for (let i = 0, k = 0, o = 0, b = 0; i < n; i++, k += 3, o += 5, b += 20) { const x = P[k], y = P[k + 1], z = P[k + 2]; F[o] = x; F[o + 1] = y; F[o + 2] = z; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; B[b + 12] = Math.round(N[k] * 127); B[b + 13] = Math.round(N[k + 1] * 127); B[b + 14] = Math.round(N[k + 2] * 127); U[b + 16] = Math.round(C[k] * 255); U[b + 17] = Math.round(C[k + 1] * 255); U[b + 18] = Math.round(C[k + 2] * 255); }
     const big = n > 65535, bag = this.bag && !big ? this.bag : null, vb = bag ? null : gl.createBuffer(), eb = bag ? null : gl.createBuffer(); if (!bag) { if (this.vx) this.vx.bindVertexArrayOES(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(g.i) : new Uint16Array(g.i), gl.STATIC_DRAW); }
-    const m = { vb, eb, ct: g.i.length, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, a: new Float32Array(16 * 8), n: 0, off: 0, cast: opt.cast !== false, ground: !!opt.ground, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, sm: 1 }; if (m.r < .5) m.cast = false; if (m.r > 3) m.bx = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; this.meshes.push(m); if (PERF.slim && m.ct >= 144) m.g0 = { b: buf, i: big ? new Uint32Array(g.i) : new Uint16Array(g.i) }; if (bag) { m.qv = buf; m.qx = [m.g0 ? m.g0.i : new Uint16Array(g.i), null]; bag.push(m); } else keep(this, m, g, 20, buf); return m;
+    const m = Object.assign(new Mesh(), { vb, eb, ct: g.i.length, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, a: new Float32Array(16 * 8), n: 0, off: 0, cast: opt.cast !== false, ground: !!opt.ground, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, sm: 1 }); if (m.r < .5) m.cast = false; if (m.r > 3) m.bx = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; this.meshes.push(m); if (PERF.slim && m.ct >= 144) m.g0 = { b: buf, i: big ? new Uint32Array(g.i) : new Uint16Array(g.i) }; if (bag) { m.qv = buf; m.qx = [m.g0 ? m.g0.i : new Uint16Array(g.i), null]; bag.push(m); } else keep(this, m, g, 20, buf); return m;
   };
   /* 留一份頂點在手上，之後才能跟別的接在一起。st 是一個頂點幾個位元組 */
   const keep = (G, m, g, st, buf) => {
@@ -356,7 +356,7 @@ try { if (localStorage.getItem(PERF.SHOW) && typeof document !== 'undefined' && 
   /* 這一格看得到的一塊：交給位置、顏色、材質、燈都一樣的那一組 */
   const joinTo = (g, B, m, o, bits, li) => {
     const a = m.a, mv = m.mat || (m.ground ? SNOW_MAT : DEF_MAT); let p = null, idle = null; for (const q of B.P) { if (q.fr !== g.fr) { idle = q; continue; } if (q.li !== li || q.mat !== mv || q.ground !== m.ground) continue; let j = 0; while (j < 16 && q.a[j] === a[o + j]) j++; if (j === 16) { p = q; break; } }
-    if (!p) { p = idle; if (!p) B.P.push(p = { vb: B.vb, eb: B.eb, it: g.gl.UNSIGNED_INT, sm: B.st === 20 ? 1 : 0, a: new Float32Array(16), fa: new Uint8Array([3]), n: 1, on: new Uint8Array(B.L.length), run: [[], []], ct: 0 }); p.fr = g.fr; for (let j = 0; j < 16; j++) p.a[j] = a[o + j]; p.li = li; p.mat = mv; p.ground = m.ground; p.k1 = p.k2 = 0; p.on.fill(0); }
+    if (!p) { p = idle; if (!p) B.P.push(p = Object.assign(new Mesh(), { vb: B.vb, eb: B.eb, it: g.gl.UNSIGNED_INT, sm: B.st === 20 ? 1 : 0, a: new Float32Array(16), fa: new Uint8Array([3]), n: 1, on: new Uint8Array(B.L.length), run: [[], []], ct: 0 })); p.fr = g.fr; for (let j = 0; j < 16; j++) p.a[j] = a[o + j]; p.li = li; p.mat = mv; p.ground = m.ground; p.k1 = p.k2 = 0; p.on.fill(0); }
     p.on[m.qi] |= bits; if (bits & 1) p.k1 = 1; if (bits & 2) p.k2 = 1;
   };
   /* 連在一起的接成一段。中間隔著一小塊畫面外的（這一格也有送來、顏色位置都一樣），一起畫過去比較省 */
@@ -401,13 +401,21 @@ void main(){ int s=int(aS+.5)*3; vec4 p=vec4(aP,1.); vP=uLP*vec4(dot(uI[s],p),do
       try { if (SL.job.next().done) SL.job = null; } catch (e) { if (SL.jm) SL.jm.g0 = null; SL.job = null; SL.bad = String(e); }
     } while (performance.now() - t0 < ms); SL.ms += performance.now() - t0;
   };
+  const room = n => n < 2 ? 2 : Math.ceil(n * 1.25) + 2;
   const up2 = (n) => { let c = 1; while (c < n) c *= 2; return c; };
   /* 實例放在固定的位置，數量變多才重排；這樣每個 mesh 的接線（VAO）接一次就好 */
   class Slots {
     constructor(G, k) { this.G = G; this.k = k; this.b = G.gl.createBuffer(); this.a = new Float32Array(0); this.tot = 0; this.ver = 0; this.max = 1024; }
     /* 某個 mesh 的數量變多：把它搬到最後面，別的不動，只重接它一個。空洞太多才整批重排一次 */
     fit(L, cnt) {
-      const k = this.k, fr = this.G.fr; let grow = 0; for (const m of L) { const n = m[cnt]; m[k + 'u'] = fr; if (n > (m[k + 'c'] || 0)) { m[k + 'c'] = up2(Math.max(2, Math.ceil(n * 1.25))); m[k + 'o'] = this.tot; m[k + 'w'] = -1; this.tot += m[k + 'c']; grow = 1; } } if (!grow) return;
+      const k = this.k, fr = this.G.fr; let grow = 0;
+      /* 每一格送的是從頭到「最後一個位置」，很久沒畫的、以前很多現在很少的還佔著位置，就一直跟著送（野外九百個送了四千個的份）。一秒看一次最近兩秒最多用到幾個，空的太多就收緊 */
+      if ((fr >> 6) !== this.pk) {
+        this.pk = fr >> 6; const A = this.G.bqs ? this.G.meshes.concat(...this.G.bqs.map(B => B.P)) : this.G.meshes, need = m => room(Math.max(m[k + 'h'] || 0, m[k + 'g'] || 0)); let u = 0; for (const m of A) if (m[k + 'c'] && (m[k + 'h'] || m[k + 'g'])) u += Math.min(m[k + 'c'], need(m));
+        if (this.tot > 256 && this.tot > u * 1.4) { let o = 0; for (const m of A) { if (!m[k + 'c']) continue; if (!(m[k + 'h'] || m[k + 'g'])) { m[k + 'c'] = 0; continue; } m[k + 'c'] = Math.min(m[k + 'c'], need(m)); m[k + 'o'] = o; o += m[k + 'c']; } this.tot = o; this.max = Math.max(1024, o * 2); this.ver++; }
+        for (const m of A) if (m[k + 'c']) { m[k + 'g'] = m[k + 'h']; m[k + 'h'] = 0; }
+      }
+      for (const m of L) { const n = m[cnt]; m[k + 'u'] = fr; if (n > (m[k + 'h'] || 0)) m[k + 'h'] = n; if (n > (m[k + 'c'] || 0)) { m[k + 'c'] = room(n); m[k + 'o'] = this.tot; m[k + 'w'] = -1; this.tot += m[k + 'c']; grow = 1; } } if (!grow) return;
       if (this.tot > this.max) { let o = 0; for (const m of this.G.bqs ? this.G.meshes.concat(...this.G.bqs.map(B => B.P)) : this.G.meshes) { if (!m[k + 'c']) continue; if (fr - m[k + 'u'] > 900) { m[k + 'c'] = 0; continue; } m[k + 'o'] = o; o += m[k + 'c']; } this.tot = o; this.max = Math.max(1024, o * 2); this.ver++; } if (this.a.length < this.tot * this.w) this.a = new Float32Array(Math.ceil(this.tot * 1.5) * this.w);
     }
   }
@@ -442,18 +450,19 @@ void main(){ int s=int(aS+.5)*3; vec4 p=vec4(aP,1.); vP=uLP*vec4(dot(uI[s],p),do
     for (let i = 0; i < 5; i++) { const x = pl[i * 4], y = pl[i * 4 + 1], z = pl[i * 4 + 2], r = pl[i * 4 + 3]; if (r <= .11 || pc[i * 3] + pc[i * 3 + 1] + pc[i * 3 + 2] < .002) continue; let out = false; for (let q = 0; q < 20; q += 5) if (F[q] * x + F[q + 1] * y + F[q + 2] * z + F[q + 3] < -r * F[q + 4]) out = true; if (out) continue; for (let k = 0; k < 4; k++) U.pl[nl * 4 + k] = pl[i * 4 + k]; for (let k = 0; k < 3; k++) U.pc[nl * 3 + k] = pc[i * 3 + k]; nl++; }
     for (let i = nl; i < 5; i++) { U.pl[i * 4] = U.pl[i * 4 + 1] = U.pl[i * 4 + 2] = 1e4; U.pl[i * 4 + 3] = .1; U.pc[i * 3] = U.pc[i * 3 + 1] = U.pc[i * 3 + 2] = 0; }
     /* 一個一個看：畫面裡看得到嗎？影子會落進畫面嗎？整個在霧裡的也不用畫 */
-    const fz = e.fogP[0] - 1 / e.fogP[1], fx = e.fogP[2] + 1 / e.fogP[3], Ln = this.Ln, ly = Math.max(.2, Ln[1]), gy = (this._ty || 0) - 5, A = this.LA || (this.LA = []), B = this.LB || (this.LB = []), C = this.LC || (this.LC = []), D = this.LD || (this.LD = []), Sh = this.LS || (this.LS = []); A.length = B.length = C.length = D.length = Sh.length = 0; let tot = 0;
+    const fz = e.fogP[0] - 1 / e.fogP[1], fx = e.fogP[2] + 1 / e.fogP[3], Ln = this.Ln, ly = Math.max(.2, Ln[1]), gy = (this._ty || 0) - 5, A = this.LA || (this.LA = []), B = this.LB || (this.LB = []), C = this.LC || (this.LC = []), D = this.LD || (this.LD = []), Sh = this.LS || (this.LS = []); A.length = B.length = C.length = D.length = Sh.length = 0; let tot = 0; const hx = Math.sqrt(P[0] * P[0] + P[4] * P[4] + P[8] * P[8]), hy = Math.sqrt(P[1] * P[1] + P[5] * P[5] + P[9] * P[9]);
     for (const m of this.meshes) {
       const n = m.n; if (!n) continue; if (m.fa === undefined || m.fa.length < n) m.fa = new Uint8Array(up2(n)); const a = m.a, fa = m.fa, b = m.bx; /* 大塊的用盒子量，比用球準 */ let Rm = 0, k1 = 0, k2 = 0, cut = 0, lit = 0;
+      const mx = m.cx, my = m.cy, mz = m.cz, mr = m.r, cs = re && m.cast ? 1 : 0, b0 = b ? b[0] : 0, b1 = b ? b[1] : 0, b2 = b ? b[2] : 0;
       for (let i = 0; i < n; i++) {
-        const o = i * 16, x = a[o] * m.cx + a[o + 1] * m.cy + a[o + 2] * m.cz + a[o + 3], y = a[o + 4] * m.cx + a[o + 5] * m.cy + a[o + 6] * m.cz + a[o + 7], z = a[o + 8] * m.cx + a[o + 9] * m.cy + a[o + 10] * m.cz + a[o + 11];
-        const R = m.r * Math.sqrt(Math.max(a[o] * a[o] + a[o + 4] * a[o + 4] + a[o + 8] * a[o + 8], a[o + 1] * a[o + 1] + a[o + 5] * a[o + 5] + a[o + 9] * a[o + 9], a[o + 2] * a[o + 2] + a[o + 6] * a[o + 6] + a[o + 10] * a[o + 10])) + .02;
-        let v = 1, s = m.cast ? 1 : 0; const t = Math.max(0, (y - gy) / ly), X = x - Ln[0] * t, Y = y - Ln[1] * t, Z = z - Ln[2] * t;
-        for (let q = 0; q < 20; q += 5) { const d = F[q] * x + F[q + 1] * y + F[q + 2] * z + F[q + 3], lim = b ? -.02 - Math.abs(F[q] * a[o] + F[q + 1] * a[o + 4] + F[q + 2] * a[o + 8]) * b[0] - Math.abs(F[q] * a[o + 1] + F[q + 1] * a[o + 5] + F[q + 2] * a[o + 9]) * b[1] - Math.abs(F[q] * a[o + 2] + F[q + 1] * a[o + 6] + F[q + 2] * a[o + 10]) * b[2] : -R * F[q + 4]; if (d < lim) { v = 0; if (s && F[q] * X + F[q + 1] * Y + F[q + 2] * Z + F[q + 3] < lim) s = 0; } }
+        const o = i * 16, a0 = a[o], a1 = a[o + 1], a2 = a[o + 2], a4 = a[o + 4], a5 = a[o + 5], a6 = a[o + 6], a8 = a[o + 8], a9 = a[o + 9], aa = a[o + 10], x = a0 * mx + a1 * my + a2 * mz + a[o + 3], y = a4 * mx + a5 * my + a6 * mz + a[o + 7], z = a8 * mx + a9 * my + aa * mz + a[o + 11];
+        const l0 = a0 * a0 + a4 * a4 + a8 * a8, l1 = a1 * a1 + a5 * a5 + a9 * a9, l2 = a2 * a2 + a6 * a6 + aa * aa, R = mr * Math.sqrt(l0 > l1 ? l0 > l2 ? l0 : l2 : l1 > l2 ? l1 : l2) + .02;
+        let v = 1, s = cs, X = 0, Y = 0, Z = 0; if (s) { const t = y > gy ? (y - gy) / ly : 0; X = x - Ln[0] * t; Y = y - Ln[1] * t; Z = z - Ln[2] * t; }
+        for (let q = 0; q < 20; q += 5) { const f0 = F[q], f1 = F[q + 1], f2 = F[q + 2], f3 = F[q + 3], lim = b ? -.02 - Math.abs(f0 * a0 + f1 * a4 + f2 * a8) * b0 - Math.abs(f0 * a1 + f1 * a5 + f2 * a9) * b1 - Math.abs(f0 * a2 + f1 * a6 + f2 * aa) * b2 : -R * F[q + 4]; if (f0 * x + f1 * y + f2 * z + f3 < lim) { v = 0; if (!s) break; if (f0 * X + f1 * Y + f2 * Z + f3 < lim) { s = 0; break; } } }
         if (z + R < fz || Math.abs(x) - R > fx) { v = 0; if (Z + R < fz) s = 0; }
         if (v) { k1++; if (R > Rm) Rm = R; if (a[o + 15] < 0) cut = 1; if (!lit && nl) for (let q = 0; q < nl; q++) { const dx = U.pl[q * 4] - x, dy = U.pl[q * 4 + 1] - y, dz = U.pl[q * 4 + 2] - z, r = U.pl[q * 4 + 3] + R; if (dx * dx + dy * dy + dz * dz < r * r) { lit = 1; break; } } }
-        if (s && re) { if (Math.abs(P[0] * x + P[4] * y + P[8] * z + P[12]) > 1 + R * Math.hypot(P[0], P[4], P[8]) || Math.abs(P[1] * x + P[5] * y + P[9] * z + P[13]) > 1 + R * Math.hypot(P[1], P[5], P[9])) s = 0; else k2++; }
-        fa[i] = v | s << 1; if (m.bq && fa[i]) joinTo(this, m.bq, m, o, re ? fa[i] : v, v ? lit : 0);
+        /* 影子這一格不重畫的話，上面關於影子的都不用算 */ if (s) { if (Math.abs(P[0] * x + P[4] * y + P[8] * z + P[12]) > 1 + R * hx || Math.abs(P[1] * x + P[5] * y + P[9] * z + P[13]) > 1 + R * hy) s = 0; else k2++; }
+        fa[i] = v | s << 1; if (m.bq && fa[i]) joinTo(this, m.bq, m, o, fa[i], v ? lit : 0);
       }
       if (m.bq) { tot += k1; if (m.g0 && k1) { m.kv = k1; m.sc = 1; } continue; }
       if (m.g0 && k1) { m.kv = k1; m.sc = Math.max(m.sc || 0, (Rm - .02) / m.r); } m.k1 = k1; m.k2 = re ? k2 : 0; const rg = m.rg; if (k1 || k2) { if (k1 < 2 && k2 < 2 && !cut) { m.rs = (m.rs || 0) + 1; m.rf = this.fr; } else { m.rs = 0; if (k1 > 8 && !rg) m.qv = null; } } if (k1) { tot += k1; m.li = lit; if (rg && k1 === 1 && !cut) rg.act[0].push(m); else (cut ? A : m.ground ? D : lit ? B : C).push(m); } if (m.k2) { if (rg && m.k2 === 1) rg.act[1].push(m); else Sh.push(m); }

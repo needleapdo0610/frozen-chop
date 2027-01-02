@@ -43,7 +43,7 @@ const CR = (() => {
     return best;
   };
   const place = S => {
-    const M = MAP, k = [M.anvil, M.fire, M.beast, Object.keys(S.s.pads).length, S.s.shop.reduce((a, q) => a + q.o, 0)].join(); if (S._crK === k) return S._crP; S._crK = k;
+    const M = MAP, a0 = M.anvil, f0 = M.fire, b0 = M.beast; let n0 = 0, o0 = 0; for (const k in S.s.pads) n0++; for (const q of S.s.shop) o0 += +q.o; { const k = S._crK; if (k && k[0] === a0[0] && k[1] === a0[1] && k[2] === f0[0] && k[3] === f0[1] && k[4] === b0[0] && k[5] === b0[1] && k[6] === n0 && k[7] === o0) return S._crP; } S._crK = [a0[0], a0[1], f0[0], f0[1], b0[0], b0[1], n0, o0]; /* 每一格問好幾次：直接比數字，不拼字串 */
     const U = [], at = (x, z, r, reg, R) => { let q = free(S, x, z, r, reg, U, R) || free(S, x, z, r, reg, U, 9); if (!q) { const p = { x, z }; if (L()) Lay.confine(p, S.s.pads, r + .2); q = [p.x, p.z]; } U.push([q[0], q[1], r]); return q; }, o = {}, b = M.beast, m = M.muster || [0, M.gateZ - 1.9];
     if (CR.zone) U.push(...CR.zone.block(S)); const tz = Math.min(b[1] + 12.5, L() ? 1e9 : M.gateZ - 1.4);
     U.push([m[0], m[1], 1.9]); o.grind = at(M.anvil[0] + .3, M.anvil[1] - 1.6, .4, 1, 3); o.hone = [[o.grind[0] - .78, o.grind[1] + .05], [o.grind[0] + .78, o.grind[1] - .1]]; U.push([...o.hone[0], .4], [...o.hone[1], .4]);

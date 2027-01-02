@@ -52,7 +52,7 @@ const TRIM = (() => {
 if (typeof Sim !== 'undefined') {
   const o = Sim.prototype.padList, GONE = { pot: 1, totem: 1, menu: 1 };
   /* 已經開始付的先留著，再來照價錢從便宜的排；併進「村莊」「隊伍」的那幾塊不再出現在地上 */
-  Sim.prototype.padAll = o; Sim.prototype.padList = function () { if (TRIM.off) return o.call(this); const s = this.s, L = this.padAll().filter(d => !GONE[d.id] && d.step !== 'l'); if (L.length <= TRIM.PADN) return L; const f = d => (/^land/.test(d.id) ? -1 : s.paid[d.id] > 0 ? 0 : 1), rk = d => d.fac ? 1 : 0; return L.sort((a, b) => f(a) - f(b) || rk(a) - rk(b) || a.cost - b.cost).slice(0, TRIM.PADN); };
+  Sim.prototype.padAll = o; Sim.prototype.padList = function () { if (TRIM.off) return o.call(this); const s = this.s; let L; this.padLean = 1; try { L = this.padAll(); } finally { this.padLean = 0; } L = L.filter(d => !GONE[d.id] && d.step !== 'l'); if (L.length <= TRIM.PADN) return L; const f = d => (/^land/.test(d.id) ? -1 : s.paid[d.id] > 0 ? 0 : 1), rk = d => d.fac ? 1 : 0; return L.sort((a, b) => f(a) - f(b) || rk(a) - rk(b) || a.cost - b.cost).slice(0, TRIM.PADN); };
   TRIM.PADN = 3;
 }
 

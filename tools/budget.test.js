@@ -1,4 +1,5 @@
 // 經濟第二輪：node --test tools/budget.test.js（要先接 trim 和 economy/round2）
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('node:vm'); const { Bot, Sim } = require('./bot.js'); const G = k => vm.runInThisContext(k), J = o => JSON.parse(JSON.stringify(o));
 const T = G('TRIM'), old = () => { const s = J(new Sim().save()); for (const k of ['store', 'furnace', 'anvil', 'table', 'miner', 'stall', 'forest', 'jack', 'smith', 'courier', 'hauler', 'street', 'cashier', 'porter', 'gun', 'stoker', 'tower']) s.pads[k] = 1; s.up = { dmg: 900, adm: 740, price: 205, val: 350, bag: 25 }; s.stage = 214; s.camp = 4; s.kills = 900; s.time = s.ec = 14400; s.shop = s.shop.map(q => ({ ...q, o: 1, h: 1, l: 120 })); s.coin = 4e6; s.meat = 5e7; s.wood = 5e5; s.rate = { c: 378000, m: 1.69e6, w: 73000 }; s.perk = { pdmg: 11, pval: 11, pcoin: 7 }; delete s.e3; return s; };
 test('舊進度：錢、肉、木頭、等級、店都不動，只有每秒收入換成新的，而且只換一次', () => {

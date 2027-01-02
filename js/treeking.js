@@ -33,8 +33,8 @@ const TK = (() => {
   const worth = S => TKC.k * TKC.sec / 60 * (TKC.logs[0] + TKC.logs[1] * Math.min(S.s.stage, TKC.logs[2])) * S.logVal();
   const put = S => { // 每次讀檔、遷營：把樹排好
     const q = site(), D = data(S), K = S.K = { x: q[0], z: q[1], st: D.cd > 0 ? 'cd' : 'up', t: 9, ph: Math.min(3, Math.floor((1 - D.hp) * 4)), hitT: 9, away: 0, cb: 0, crk: null, crT: 3, nutT: 5, stT: 7, nut: [], hz: [], sq: [], L: [], acc: 0, shake: 0, dir: 0, say: null, sayT: 2, got: 0, gotT: 0, hs: -1, hint: 60, near: false, R: 1.35 };
-    let t = S.trees.find(r => r.x === q[0] && r.z === q[1]); if (!t) { t = { x: q[0], z: q[1], i: S.trees.length, t: 9, shake: 0, dir: 0 }; S.trees.push(t); }
-    for (const r of S.trees) if (r.big && r !== t) { r.big = false; r.hp = r.max = 4; } t.big = true; t.king = 1; t.hp = t.max = 1e9; t.st = K.st === 'up' ? 'up' : 'off'; K.tree = t; S._tkc = null;
+    let t = S.trees.find(r => r.x === q[0] && r.z === q[1]); if (!t) { t = { x: q[0], z: q[1], i: S.trees.length, big: false, st: 'up', t: 9, hp: 0, max: 0, shake: 0, dir: 0, by: null, king: 0, wild: 0 }; S.trees.push(t); }
+    for (const r of S.trees) if (r.big && r !== t) { r.big = false; r.hp = r.max = 4; } t.big = true; t.king = 1; t.hp = t.max = 1e9; t.st = K.st === 'up' ? 'up' : 'off'; K.tree = t; S._tkc = null; S.trees.xz = null;
   };
   return { KINDS, SAY, big, site, data, kind, worth, put };
 })();

@@ -1,5 +1,6 @@
 // 舊玩家第一次打開：管家等視窗看完才買，花了多少說真的數字；獸骨換成永久加成也說清楚。node --test tools/oldopen.test.js
 'use strict';
+require('./dice.js');
 const { test } = require('node:test'), assert = require('node:assert'), path = require('path');
 const { ev } = require('./headless.js')(path.join(__dirname, '..')); const g = ev('__g'), PADS = ev('PADS'), sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 const old = (o = {}) => { const s = JSON.parse(JSON.stringify(ev('freshState()'))); for (const p of PADS) if (!p.fac && p.id !== 'gate2') s.pads[p.id] = 1; for (const k of ['dmg', 'spd', 'price', 'bag', 'val']) s.up[k] = 20; Object.assign(s, { kills: 200, stage: 81, best: 81, time: 9000, coin: 5e6, meat: 5e6, wood: 3e5, bone: 900, camp: 1, ...o }); s.set = { ...s.set, auto: true }; delete s.seen.tm; delete s.seen.tmb; delete s.conv; return s; };

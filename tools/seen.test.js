@@ -1,5 +1,6 @@
 // 站到哪裡都看得到主角；菜刀只在打王時放千層切，而且真的比較會打王；通知不會跑出 undefined。node --test tools/seen.test.js
 'use strict';
+require('./dice.js');
 const { test } = require('node:test'), assert = require('node:assert'), path = require('path');
 const { ev, V, camp } = require('./headless.js')(path.join(__dirname, '..')); const g = ev('__g'), CW = ev('CampWorld');
 const IDS = Object.keys(ev('LAYOUTS')).filter(i => ev('LAYOUTS')[i].gates), land = () => { for (const k in V) { const v = V[k]; if (v && Array.isArray(v.items) && v.duck) return v; } };

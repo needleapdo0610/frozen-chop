@@ -108,7 +108,7 @@ const ARENA = (() => {
     G.flush = function (...a) { q.mode = 'free'; drawMeat(V, items, q); me(V, q); A.fd.put(G, q.gc); const back = light(V, q, G); try { return f0.apply(this, a); } finally { back(); } };
     S.items = []; if (e > .4) S.flyers = fly.filter(f => !(f.kind === 'meat' && Array.isArray(f.b) && inside(f.b[0], f.b[2], 1)));
     Gfx.hook(G, hook, q); void B;
-    try { return o.call(this, w, h); } finally { G.hook = od; q.run = false; q.mode = 'free'; q.an = q.keep = null; unbag(q, p); S.items = items; S.flyers = fly; if (hf) G.flush = f0; else delete G.flush; if (hd) G.dec = d0; else delete G.dec; }
+    try { return o.call(this, w, h); } finally { G.hook = od; q.run = false; q.mode = 'free'; q.an = q.keep = null; unbag(q, p); S.items = items; S.flyers = fly; if (hf) G.flush = f0; else undo(G, 'flush'); if (hd) G.dec = d0; else undo(G, 'dec'); }
   }; }
 
   /* ================= 字 ================= 電腦也跟手機一樣：傷害合成一個大數字，喊話一次一句，閒聊的泡泡先不出現 */

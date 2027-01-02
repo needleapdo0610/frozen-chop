@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* 平底鍋：蛋一顆一顆疊、最多八顆；紅圈剛好停住就拍回去；站太久要用四顆蛋擋；大招把王翻面，最後一定轉正 */
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), WILD = V('WILD'), DT = 1 / 60;
 const make = (stage = 44) => { const s = freshState(); for (const p of PADS) if (!p.fac) s.pads[p.id] = 1; Object.assign(s, { stage, kills: 60, wep: 'pan', fighters: 0, camp: 1 }); s.set.auto = false; s.own = {}; for (const k of WEAPONS) s.own[k.id] = 1; Object.assign(s.up, { dmg: 15, aspd: 4 }); s.arm = { old: 1 };

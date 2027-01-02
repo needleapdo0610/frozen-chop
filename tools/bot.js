@@ -1,4 +1,5 @@
 // 機器人照著遊戲的指引箭頭玩，快轉量節奏
+require('./dice.js');
 const fs=require('fs'),vm=require('vm');const D=require('path').join(__dirname,'..','js')+'/';
 /* 給零件的接線程式看：'elements','arms','chest','wild','unlock','quests','fish','butler'].map(f 都照 index.html 載入了 */
 const src=[...fs.readFileSync(D+'../index.html','utf8').matchAll(/<script src="js\/(\w+)\.js"/g)].map(m=>m[1]).filter(f=>f!=='main'&&fs.existsSync(D+f+'.js')).map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n;');

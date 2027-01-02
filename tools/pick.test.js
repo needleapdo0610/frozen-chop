@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* 升階獎勵任何時候都能選；一次買好幾級：不會多花、不會超過上限、連按不會按到別項 */
 const { test } = require('node:test'), assert = require('assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.join(__dirname, '..'), html = fs.readFileSync(path.join(D, 'index.html'), 'utf8'), names = [...html.matchAll(/<script src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => !['main', 'cloud', 'keep'].includes(f));

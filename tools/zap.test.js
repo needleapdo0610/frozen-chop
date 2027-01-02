@@ -1,4 +1,5 @@
 // 閃電手套的連鎖：電真的一隻跳一隻、跳得比手長、總傷害和沒有連鎖時差不多、關得掉
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), ZAP = V('ZAP'), ARM = V('ARM'), WILD = V('WILD'), DT = 1 / 60, Z = { x: 0, z: 0 };
 require('vm').runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true; if (typeof NEST !== 'undefined') NEST.off = true"); // 有大野外、新開局的時候，這裡照原本的地圖量

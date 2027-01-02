@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 

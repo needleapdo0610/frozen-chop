@@ -1,4 +1,5 @@
 // 練習場的卡片不能再消失：站在稻草人旁邊，三種目標、大招充滿、換武器都要按得到；手機和電腦兩種寬度
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.join(__dirname, '..'), files = [...fs.readFileSync(D + '/index.html', 'utf8').matchAll(/src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => f !== 'main');
 const any = () => new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 40 : any(), apply: () => any(), set: () => true });

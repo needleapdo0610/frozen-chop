@@ -1,6 +1,8 @@
 /* 砍到天荒地凍 — 小型 WebGL 繪圖引擎
    立即模式：每一格呼叫 draw(mesh, M, r,g,b,glow)，引擎把同一個 mesh 的實例一次畫完。 */
 'use strict';
+/* 量距離，一格問四千多次。瀏覽器內建的 Math.hypot 為了放得下天文數字，每次都先排一張表、找最大的、再除回去，比自己開根號慢十倍，還會丟垃圾。遊戲裡的距離都在一千以內，不需要 */
+{ const h0 = Math.hypot, f = function (a, b, c, d) { switch (arguments.length) { case 2: return Math.sqrt(a * a + b * b); case 3: return Math.sqrt(a * a + b * b + c * c); } return h0.apply(Math, arguments); }; try { Math.hypot = f; } catch (e) { /* Math 被鎖住就用原本的，只是慢一點 */ } }
 
 /* ---------- 4x3 仿射矩陣堆疊（列向量存成 3 列 x 4） ---------- */
 class Xf {
@@ -175,8 +177,14 @@ void main(){ float r=length(vQ),a=0.,add=vD.x; vec3 c=vCol.rgb;
  else if(vK>13.5){ float an=atan(vQ.y,vQ.x); float st=.55+.45*cos(an*5.); a=1.-smoothstep(st*.75,st*.95,r); }
  a*=vCol.a; if(a<.004) discard; gl_FragColor=vec4(c*a,a*(1.-add)); }`;
 
+/* 一個模型。欄位一次排齊，七百個模型長得一樣，一格讀幾萬次才快；有的欄位是 perf.js 在用 */
+class Mesh {
+  constructor() { this.vb = this.eb = this.a = null; this.fa = this.bx = this.mat = undefined; this.ct = this.it = this.n = this.off = this.r = this.cx = this.cy = this.cz = 0; this.cast = this.ground = false; this.abs = this.hk = this.sm = this.gw = this.nf = this.bob = 0;
+    this.g0 = this.qv = this.qx = this.shMesh = this.run = this.on = this.fr = this.wlk = this.bq = this.rg = this.rq = this.rb = this.Mv = this.Sv = this.arL = this.arN = this.qb = this.qi = undefined; this.q0 = this.q1 = this.q2 = this.q3 = this.q4 = this.q5 = this.kv = this.k1 = this.k2 = this.rs = this.rf = this.ri = this.ron = this.li = this.so = this.sn = this.fo = this.fn = this.wj = undefined; this.sc = undefined; this.Mu = this.Mc = this.Mo = this.Mw = this.Mh = this.Mg = this.Su = this.Sc = this.So = this.Sw = this.Sh = this.Sg = undefined; }
+}
 class Gfx {
   constructor(gl) {
+    this.LP = this.Ln = this.R = this.U = this.VP = this._bfboA = this._bfboB = this._bh = this._bw = this._crown = this._sfbo = this._ty = this.bag = this.bloomOn = this.bqs = this.brk = this.cap = this.cur = this.cv = this.cx = this.cy = this.db = this.decA = this.decN = this.decs = this.env = this.eta = this.eye = this.far = this.fishk = this.fr = this.fridge = this.fxOn = this.gl = this.goalT = this.honeA = this.hook = this.hp = this.ib = this.ice = this.inst = this.kb = this.kx = this.l = this.meshes = this.mir = this.pBBlur = this.pBComp = this.pBExt = this.pD = this.pI = this.pM = this.pR = this.pS = this.pages = this.pc = this.pg = this.pl = this.pudding = this.qb = this.rigs = this.sLP = this.sM = this.sS = this.sea = this.sf = this.shT = this.sim = this.soft = this.sp = this.sr = this.ss = this.stats = this.t0 = this.vs = this.vw = this.vx = this.vy = this.wb = undefined; /* 欄位先排好，理由寫在 sim.js */
     this.gl = gl; this.inst = gl.getExtension('ANGLE_instanced_arrays'); if (!this.inst) throw new Error('no instancing');
     gl.getExtension('OES_element_index_uint');
     this.meshes = []; this.decs = []; this.decN = 0; this.decA = new Float32Array(16 * 2048);
@@ -193,10 +201,12 @@ class Gfx {
     /* 要暫時改畫法（巨獸皇冠、打擊震動、武器縮放……）就串在 hook 上，不再每幀換掉、刪掉 draw：draw 一直留在原型上，營地起伏、會動的造型這些包在原型上的也照樣接得到 */
     Object.defineProperty(this, 'draw', { value: Gfx.pass, writable: true, configurable: true });
   }
-  static pass(m, x, r, g, b, glow) { const h = this.hook; return h ? h.fn(h, this, m, x, r, g, b, glow) : Gfx.prototype.draw.call(this, m, x, r, g, b, glow); }
+  static pass(m, x, r, g, b, glow) { const h = this.hook; return h && (m.hk || !h.sel) ? h.fn(h, this, m, x, r, g, b, glow) : Gfx.prototype.draw.call(this, m, x, r, g, b, glow); }
   /* 接一個 hook，回傳原本的那個；畫完把 G.hook 設回原本的那個，巢狀幾層都不會互相蓋掉 */
-  static hook(g, fn, a, b, c, d, e) { const h = { fn, prev: g.hook, a, b, c, d, e }; g.hook = h; return h.prev; }
-  static next(h, g, m, x, r, gg, b, gl) { const p = h.prev; return p ? p.fn(p, g, m, x, r, gg, b, gl) : Gfx.prototype.draw.call(g, m, x, r, gg, b, gl); }
+  static hook(g, fn, a, b, c, d, e) { const h = { fn, prev: g.hook, a, b, c, d, e, sel: false }; g.hook = h; return h.prev; }
+  /* 只改某幾個模型的 hook：把那幾個模型記起來，其他的（一格一千多個）直接畫，不用一層一層問「是不是你」 */
+  static only(g, L) { const h = g.hook; h.sel = !h.prev || h.prev.sel; for (const m of L) if (m) m.hk = 1; }
+  static next(h, g, m, x, r, gg, b, gl) { const p = h.prev; return p && (m.hk || !p.sel) ? p.fn(p, g, m, x, r, gg, b, gl) : Gfx.prototype.draw.call(g, m, x, r, gg, b, gl); }
   prog(v, f, at) {
     const gl = this.gl, p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
@@ -216,21 +226,32 @@ class Gfx {
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { a[i * 9 + k] = g.p[i * 3 + k]; a[i * 9 + 3 + k] = g.n[i * 3 + k]; a[i * 9 + 6 + k] = g.c[i * 3 + k]; }
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW);
     const big = n > 65535, eb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(g.i) : new Uint16Array(g.i), gl.STATIC_DRAW);
-    const m = { vb, eb, ct: g.i.length, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, a: new Float32Array(16 * 8), n: 0, off: 0, cast: opt.cast !== false, ground: !!opt.ground, r: 0, cx: 0, cy: 0, cz: 0 };
+    const m = Object.assign(new Mesh(), { vb, eb, ct: g.i.length, it: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, a: new Float32Array(16 * 8), n: 0, off: 0, cast: opt.cast !== false, ground: !!opt.ground, r: 0, cx: 0, cy: 0, cz: 0 });
     { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = g.p[i * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } m.cx = (lo[0] + hi[0]) / 2; m.cy = (lo[1] + hi[1]) / 2; m.cz = (lo[2] + hi[2]) / 2; m.r = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; }
     if (m.r < .5) m.cast = false; /* 帽子、肉片這麼小的影子看不出來，手機少畫一輪 */ this.meshes.push(m); return m;
   }
   /* 不在畫面裡（連影子也照不進來）的東西就不送去畫 */
   draw(m, x, r = 1, g = 1, b = 1, glow = 0) {
-    const q = x.m, V = this.VP, X = q[0] * m.cx + q[1] * m.cy + q[2] * m.cz + q[3], Y = q[4] * m.cx + q[5] * m.cy + q[6] * m.cz + q[7], Z = q[8] * m.cx + q[9] * m.cy + q[10] * m.cz + q[11];
+    /* 平靜模式（launch.js）：刀光和火花變淡變小 */ const so = this.soft; if (so) { if (so.has(m)) { r = r * .3 + .518; g = g * .3 + .532; b = b * .3 + .63; glow *= .15; } else if (glow > .3) glow = .3; }
+    const q = x.m, V = this.VP, LH = Gfx.land; let yy = q[7];
+    if (LH !== null && !m.abs) { const h = LH.g; if (h && !h.flat) { /* 墊到地面的高度；加 1000 表示已經是真正的高度 */ const cv = this.cv; if (cv && m === cv.m) { const c = cv.c[Math.abs(Math.round(q[3] * 3.1) * 7 + Math.round(q[11] * 2.3) * 13) % cv.c.length], k = r / cv.b[0]; r = c[0] * k; g = c[1] * k; b = c[2] * k; } yy = Math.fround(yy > 500 ? yy - 1000 : yy + LH.y(q[3], q[11])); } }
+    const X = q[0] * m.cx + q[1] * m.cy + q[2] * m.cz + q[3], Y = q[4] * m.cx + q[5] * m.cy + q[6] * m.cz + yy, Z = q[8] * m.cx + q[9] * m.cy + q[10] * m.cz + q[11];
     const sc = Math.sqrt(Math.max(q[0] * q[0] + q[4] * q[4] + q[8] * q[8], q[1] * q[1] + q[5] * q[5] + q[9] * q[9], q[2] * q[2] + q[6] * q[6] + q[10] * q[10])), R = m.r * sc * 2.1 + 1.6, w = V[3] * X + V[7] * Y + V[11] * Z + V[15] + R;
     if (w < 0 || Math.abs(V[0] * X + V[4] * Y + V[8] * Z + V[12]) > w + R * this.cx || Math.abs(V[1] * X + V[5] * Y + V[9] * Z + V[13]) > w + R * this.cy) return;
     if (m.n * 16 >= m.a.length) { const o = m.a; m.a = new Float32Array(o.length * 2); m.a.set(o); }
-    const k = m.n++, o = k * 16, a = m.a, s = x.m; if (this.cap) this.cap.push(m, k); for (let i = 0; i < 12; i++) a[o + i] = s[i]; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = glow;
+    const k = m.n++, o = k * 16, a = m.a, s = x.m; if (this.cap) this.cap.push(m, k); for (let i = 0; i < 12; i++) a[o + i] = s[i]; a[o + 7] = yy; a[o + 12] = r; a[o + 13] = g; a[o + 14] = b; a[o + 15] = glow;
   }
   dec(x, y, z, w, h, kind, par, r, g, b, a, rot = 0, d0 = 0, d1 = 0, d2 = 0, d3 = 0) {
+    if (kind === 14 && this.soft) { const s = Math.min(1, 1.6 / Math.max(.01, w)); w *= s; h *= s; r = r * .3 + .518; g = g * .3 + .532; b = b * .3 + .63; a *= .35; d0 = 0; } const LH = Gfx.land; this.dec0(x, LH !== null ? y + LH.y(x, z) : y, z, w, h, kind, par, r, g, b, a, rot, d0, d1, d2, d3);
+  }
+  dec0(x, y, z, w, h, kind, par, r, g, b, a, rot = 0, d0 = 0, d1 = 0, d2 = 0, d3 = 0) {
     if (this.decN * 16 >= this.decA.length) { const o = this.decA; this.decA = new Float32Array(o.length * 2); this.decA.set(o); }
     const o = this.decN++ * 16, A = this.decA; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = rot; A[o + 4] = w; A[o + 5] = h; A[o + 6] = kind; A[o + 7] = par; A[o + 8] = r; A[o + 9] = g; A[o + 10] = b; A[o + 11] = a; A[o + 12] = d0; A[o + 13] = d1; A[o + 14] = d2; A[o + 15] = d3;
+  }
+  /* 一把粒子直接寫進貼圖清單，不用一顆一顆把十三個數字傳進去 */
+  sprites(L) {
+    const n = L.length, LH = Gfx.land, so = this.soft; if (this.dec !== Gfx.prototype.dec) { /* 有人（打王的場地）暫時接手了貼圖：一顆一顆交給它 */ for (const q of L) { const k = q.t / q.life; this.dec(q.x, q.y, q.z, q.s, q.s, q.k, 0, q.c[0], q.c[1], q.c[2], q.a * (k > .5 ? (1 - k) * 2 : 1), q.rot, q.add); } return; } while ((this.decN + n) * 16 > this.decA.length) { const o = this.decA; this.decA = new Float32Array(o.length * 2); this.decA.set(o); } const A = this.decA;
+    for (let i = 0; i < n; i++) { const q = L[i], k = q.t / q.life, c = q.c; if (so && q.k === 14) { this.dec(q.x, q.y, q.z, q.s, q.s, q.k, 0, c[0], c[1], c[2], q.a * (k > .5 ? (1 - k) * 2 : 1), q.rot, q.add); continue; } const o = this.decN++ * 16, x = q.x, z = q.z; A[o] = x; A[o + 1] = LH !== null ? q.y + LH.y(x, z) : q.y; A[o + 2] = z; A[o + 3] = q.rot === undefined ? 0 : q.rot; A[o + 4] = A[o + 5] = q.s; A[o + 6] = q.k; A[o + 7] = 0; A[o + 8] = c[0]; A[o + 9] = c[1]; A[o + 10] = c[2]; A[o + 11] = q.a * (k > .5 ? (1 - k) * 2 : 1); A[o + 12] = q.add === undefined ? 0 : q.add; A[o + 13] = A[o + 14] = A[o + 15] = 0; }
   }
   camera(tx, ty, tz, dist, pitch, fov, asp, roll = 0) {
     const cp = Math.cos(pitch), sp = Math.sin(pitch), e = this.eye; e[0] = tx; e[1] = ty + sp * dist; e[2] = tz + cp * dist;
@@ -353,3 +374,4 @@ class Gfx {
   }
 
 }
+Gfx.land = null; /* 地形（Lay）：camps.js 接上以後，畫什麼都會墊到地面的高度 */

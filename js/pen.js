@@ -24,14 +24,23 @@ const PEN = {
   flat(l, x, z, w, h, kind, seed, life, pal, o = {}) { const c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), q = this.q, y = o.y || .05; for (let i = 0; i < 4; i++) { const a = this.UV[i * 2] * w, b = this.UV[i * 2 + 1] * h; q[i * 3] = x + a * c + b * s; q[i * 3 + 1] = y; q[i * 3 + 2] = z + a * s - b * c; } this.quad(l, q, this.UV, kind, seed, life, pal, o.a ?? 1, o.add || 0, 0, o.x0 || 0, o.x1 || 0); },
   /* 一條筆觸：pts=[[x,y,z],…]，w(u)=寬度 */
   ribbon(l, pts, w, seed, life, pal, o = {}) {
-    const fk = 1 + ((this.far || 1) - 1) * .8, n = pts.length, E = this.E, q = this.q, uv = this.uv || (this.uv = new Float32Array(8)); if (n < 2) return; let pl, pr, pu = 0; const kind = o.kind ?? 0, wf = typeof w === 'function' ? w : () => w;
+    const n = pts.length; if (n < 2) return; const fk = o.flat ? 1 : 1 + ((this.far || 1) - 1) * .8, E = this.E, E0 = E[0], E1 = E[1], E2 = E[2], kind = o.kind ?? 0, fw = typeof w === 'function', flat = !!o.flat, add = o.add || 0, x0 = o.x0 || 0, x1 = o.x1 || 0, h1 = this.h1, F = this.F, Q = this.L[l];
+    let a = o.a ?? 1, bias = o.bias || 0; if (a <= .004) return; if (l > 2) bias += this.cb; else if (!l) a *= this.gk; if (a <= .004) return;
+    /* 直接寫進要送出去的那一排數字；前一點的左右兩個角接著用，不用算兩次，也不用丟掉一堆小陣列 */
+    while ((Q.n + n) * 4 * F > Q.a.length) { const z = Q.a; Q.a = new Float32Array(z.length * 2); Q.a.set(z); } const A = Q.a; let lx = 0, ly = 0, lz = 0, rx = 0, ry = 0, rz = 0, pu = 0;
     for (let i = 0; i < n; i++) {
-      const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let sx, sy, sz;
-      if (o.flat) { sx = b[2] - a[2]; sy = 0; sz = -(b[0] - a[0]); } else { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], ex = E[0] - p[0], ey = E[1] - p[1], ez = E[2] - p[2]; sx = dy * ez - dz * ey; sy = dz * ex - dx * ez; sz = dx * ey - dy * ex; }
-      const m = Math.hypot(sx, sy, sz) || 1, u = i / (n - 1), W = wf(u, i) * (o.flat ? 1 : fk) / m, L = [p[0] - sx * W, p[1] - sy * W, p[2] - sz * W], R_ = [p[0] + sx * W, p[1] + sy * W, p[2] + sz * W];
-      if (i) { q.set(pl, 0); q.set(pr, 3); q.set(L, 6); q.set(R_, 9); uv[0] = pu; uv[1] = -1; uv[2] = pu; uv[3] = 1; uv[4] = u; uv[5] = -1; uv[6] = u; uv[7] = 1; this.quad(l, q, uv, kind, seed, life, pal, o.a ?? 1, o.add || 0, o.bias || 0, o.x0 || 0, o.x1 || 0); } pl = L; pr = R_; pu = u;
+      const p = pts[i], c = pts[i > 0 ? i - 1 : 0], b = pts[i < n - 1 ? i + 1 : n - 1], px = p[0], py = p[1], pz = p[2], dx = b[0] - c[0], dz = b[2] - c[2]; let sx, sy, sz;
+      if (flat) { sx = dz; sy = 0; sz = -dx; } else { const dy = b[1] - c[1], ex = E0 - px, ey = E1 - py, ez = E2 - pz; sx = dy * ez - dz * ey; sy = dz * ex - dx * ez; sz = dx * ey - dy * ex; }
+      const m = Math.sqrt(sx * sx + sy * sy + sz * sz) || 1, u = i / (n - 1), W = (fw ? w(u, i) : w) * fk / m;
+      const Lx = Math.fround(px - sx * W), Lz = Math.fround(pz - sz * W), Rx = Math.fround(px + sx * W), Rz = Math.fround(pz + sz * W), Ly = Math.fround(py - sy * W) + (h1 !== null ? h1 : this.y(Lx, Lz)), Ry = Math.fround(py + sy * W) + (h1 !== null ? h1 : this.y(Rx, Rz));
+      if (i) {
+        if (this.n >= this.MAXQ) return; this.n++; let k = Q.n++ * 4 * F;
+        A[k] = lx; A[k + 1] = ly; A[k + 2] = lz; A[k + 3] = pu; A[k + 4] = -1; A[k + 14] = rx; A[k + 15] = ry; A[k + 16] = rz; A[k + 17] = pu; A[k + 18] = 1; A[k + 28] = Lx; A[k + 29] = Ly; A[k + 30] = Lz; A[k + 31] = u; A[k + 32] = -1; A[k + 42] = Rx; A[k + 43] = Ry; A[k + 44] = Rz; A[k + 45] = u; A[k + 46] = 1;
+        for (let j = 0; j < 4; j++, k += 14) { A[k + 5] = kind; A[k + 6] = seed; A[k + 7] = life; A[k + 8] = pal; A[k + 9] = a; A[k + 10] = add; A[k + 11] = bias; A[k + 12] = x0; A[k + 13] = x1; }
+      } lx = Lx; ly = Ly; lz = Lz; rx = Rx; ry = Ry; rz = Rz; pu = u;
     }
   },
+
   h: (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); },
   /* 活一下下的特效：f(k, e) 每格畫一次，k=0→1 */
   add(T, f, o = {}) { if (!this.on) return; if (this.fx.length > 110) this.fx.shift(); this.fx.push({ t: -(o.d || 0), T, f, s: R() * 100, b: this.B, ...o }); },

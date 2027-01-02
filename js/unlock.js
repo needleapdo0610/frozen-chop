@@ -102,7 +102,7 @@ PACE.by = Object.fromEntries(PACE.LIST.map(q => [q.id, q]));
   for (const u of UPS) if (u.tab === 7) { const o = u.req; u.req = s => has(s, 'pet') && (!o || o(s)); }
   wrap('supList', function (o) { return has(this.s, 'supply') ? o.call(this) : []; });
   wrap('stepQuest', function (o) { if (has(this.s, 'quest')) o.call(this); });
-  wrap('stepButler', function (o, dt) { if (has(this.s, 'work')) return o.call(this, dt); const f = this.invest; this.invest = () => false; try { o.call(this, dt); } finally { delete this.invest; } void f; });
+  wrap('stepButler', function (o, dt) { if (has(this.s, 'work')) return o.call(this, dt); const f = this.invest; this.invest = () => false; try { o.call(this, dt); } finally { undo(this, 'invest'); } void f; });
   /* 自動武器：第一座照開放順序；之後的營地，會的都提早架 */
   if (typeof AUTO !== 'undefined') { const o = AUTO.open; AUTO.open = (s, m) => { const id = m.id === 'gat' ? 'auto' : m.id; if (!has(s, id)) return false; const n = m.need[0]; m.need[0] = 0; const r = o(s, m); m.need[0] = n; return r; }; }
   if (typeof FACS !== 'undefined') for (const d of FACS) { const q = PACE.LIST.find(k => k.fac === d.id); if (!q) continue; const p = PADS.find(k => k.fac === d), o = p.req; d.n0 = d.n; Object.defineProperty(d, 'n', { get: () => { const s = FAC.cur && FAC.cur.s; return s && s.camp > 0 ? Math.ceil(d.n0 / 4) : 0; } }); if (d.alt) { d.camp = 0; } const oo = FAC.open; void oo; p.req = s => has(s, q.id) && o(s); }

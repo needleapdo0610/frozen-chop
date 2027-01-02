@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* Perf regression gate (npm run perf:fast). Hard gates are deterministic counts and sizes only; wall-clock
    timings and heap are printed as telemetry and never fail the run.
    Math.random and the clock (tools/perf-clock.js) are fixed before the game files load, so every run replays the same 600 ticks. */

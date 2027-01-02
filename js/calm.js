@@ -11,10 +11,10 @@ const CALM = {
 if (typeof Hud !== 'undefined') {
   const wrap = (C, k, f) => { const o = C.prototype[k]; if (typeof o === 'function') C.prototype[k] = function (...a) { return f.call(this, o, a); }; };
   const put = (H, o, a) => { const C = CALM.of(H), L = H.toasts, l0 = L[L.length - 1]; const r = o.apply(H, a); if (L.length && L[L.length - 1] !== l0) C.at.push(H.t); return r; };
-  wrap(Hud, 'up', function (o, a) { CALM.of(this).tap = this.t; return o.apply(this, a); });
+  wrap(Hud, 'up', function (o, a) { const C = CALM.of(this); C.tap = this.t; C.on = 1; try { return o.apply(this, a); } finally { C.on = 0; } });
   wrap(Hud, 'toast', function (o, a) {
     const C = CALM.of(this), s = String(a[0]); if (!C.log.length || C.log[0].s !== s) { C.log.unshift({ s, i: a[1], t: this.sim.s.time }); if (C.log.length > 24) C.log.length = 24; } CALM.put = o;
-    if (this.t - C.tap < .8 || CALM.now.test(s)) return put(this, o, a); if (!C.q.length && CALM.room(this)) return put(this, o, a); if (C.q.some(q => q.a[0] === a[0])) return; C.q.push({ a, t: this.t }); while (C.q.length > CALM.hold) C.q.shift();
+    /* 寶箱開著：只說這一頁剛按的那一下，營地的消息等關掉再講 */ const ch = this.modal && this.modal.k === 'chest'; if ((ch ? C.on : this.t - C.tap < .8) || CALM.now.test(s)) return put(this, o, a); if (!ch && !C.q.length && CALM.room(this)) return put(this, o, a); if (C.q.some(q => q.a[0] === a[0])) return; C.q.push({ a, t: this.t }); while (C.q.length > CALM.hold) C.q.shift();
   });
   wrap(Hud, 'update', function (o, a) {
     const r = o.apply(this, a), C = CALM.of(this); if (C.q.length) { C.q = C.q.filter(q => this.t - q.t < CALM.old); if (C.q.length && !this.toasts.length && !this.modal && CALM.room(this)) put(this, CALM.put, C.q.shift().a); }

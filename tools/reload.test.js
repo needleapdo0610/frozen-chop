@@ -1,4 +1,5 @@
 // 同一頁再載一次進度（輸入換機碼、切回舊分頁）：讀進去什麼樣子，出來就要什麼樣子
+require('./dice.js');
 /* 亂數固定下來，同一個版本每次跑都一樣。sim.js 一載入就把 Math.random 記住，所以要在載入前換 */
 let seed = +process.env.SEED || 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const test = require('node:test'), assert = require('node:assert'); const { Sim, PADS, UPS, PACE } = require('./bot.js'); PACE.all = 0; if (typeof NEST !== 'undefined') NEST.off = true; // 小營地自己的在 simple.test.js

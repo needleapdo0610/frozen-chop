@@ -1,4 +1,5 @@
 // 12-30 驗收抓到的：拉遠時地面被切掉、時間倒退時介面整格掉、帶路箭頭頂著欄杆
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), fs = require('fs'), path = require('path'); require('./bot.js'); const V = n => vm.runInThisContext(n), src = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 test('鏡頭拉多遠，畫面最上面的地面都還在', () => {
   const C = V('Gfx.prototype.camera'), P = V('Gfx.prototype.project'); for (const asp of [.46, .75, 1.78, 2.16]) for (const d of [31, 45, 60, 77, 90, 110, 124, 140]) {

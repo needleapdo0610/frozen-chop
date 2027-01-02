@@ -1,3 +1,4 @@
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'); const { Bot, Sim, PADS, UPS } = require('./bot.js'); const { SaveCode } = globalThis.X;
 if (typeof OW !== 'undefined') OW.C.off = true; // 野外自己的測試在 openwild.test.js
 if (typeof NEST !== 'undefined') NEST.off = true; // 新玩家的第一群是野牛，血量算法不一樣，這裡比的是原本的巨獸

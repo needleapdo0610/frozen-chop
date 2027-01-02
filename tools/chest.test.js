@@ -1,4 +1,5 @@
 // 鯛魚燒和碎晶的規則。node --test tools/chest.test.js
+require('./dice.js');
 const test=require('node:test'),assert=require('node:assert'),fs=require('fs'),path=require('path'),vm=require('vm');const K=require('./bot.js');const {Sim,UPS,PADS,WEAPONS}=K;const CHEST=vm.runInThisContext('CHEST');vm.runInThisContext('typeof PACE!=="undefined"&&(PACE.all=1)');
 /* 一份中期存檔 */
 K.state=(o={})=>{const S=new Sim(null,()=>{}),s=S.s;for(const p of PADS)s.pads[p.id]=1;s.set.auto=false;s.meat=8e6;s.wood=5e5;s.coin=o.coin||4.2e6;s.rate.c=o.rate||4200;s.stage=o.stage||42;s.kills=o.kills||60;s.shop.forEach(q=>{q.o=q.h=1;q.l=25;q.st=20});s.pot=20;if(o.ch)s.ch={...CHEST.fresh(),...o.ch};S.load(s);return{sim:S,run(t){for(let k=0;k<t*30;k++)S.step(1/30,{x:0,z:0})},give(w,r,o={}){const it={...CHEST.make(w,r),nu:0,...o};CHEST.of(S).L.push(it);if(o.on)for(const q of CHEST.of(S).L)if(q!==it&&q.w===w)q.on=0;CHEST.put(S);return it}}};

@@ -1,4 +1,5 @@
 // 固定亂數用：要在讀遊戲檔案之前換掉
+require('./dice.js');
 const random = Math.random; let rnd = random; Math.random = () => rnd(); const seeded = n => { let q = n * 7919 + 13; return () => { q |= 0; q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS, PACE } = require('./bot.js'); const G = k => require('vm').runInThisContext(k), TRIM = G('TRIM');
 /* 四張升級卡的等級加起來 */ const cards = S => TRIM.L.reduce((a, g) => a + TRIM.lvOf(S, g), 0);

@@ -1,4 +1,5 @@
 // 第一座營地的牛群：電真的一隻跳一隻、牛真的凍成冰，而且傷害、肉、牛怎麼走跟沒接時每一格都一樣
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'); let s0 = 1; const mr = Math.random; Math.random = () => { s0 = s0 * 16807 % 2147483647; return s0 / 2147483647; }; /* 遊戲一載入就記住 Math.random，要先換 */
 const { Sim } = require('./bot.js'), V = n => vm.runInThisContext(n), has = n => V(`typeof ${n} !== 'undefined'`), HFX = V('HFX'), DT = 1 / 60, nest = has('HERD') && has('NEST'), ABL = has('ABL') ? V('ABL') : null, ARM = V('ARM');
 const mk = (w, r, k, st = 3) => { const log = [], S = new Sim(null, (e, d) => log.push([e, d])), p = S.p; if (ABL) { ABL.force = r; ABL._c = null; } S.s.stage = st; S.s.pads.table = 1; S.s.set.auto = false; S.s.own = { blade: 1, [w]: 1 }; S.s.abp = { [w]: k }; S.setWep(w); S.recalc(); S.spawnBeast(true); S.fighters = []; p.x = p.px = -2; p.z = p.pz = -9; S.log = log; return S; }, arm = (S, k) => S.log.filter(q => q[0] === 'arm' && q[1].k === k).map(q => q[1]);

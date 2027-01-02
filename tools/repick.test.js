@@ -1,4 +1,5 @@
 // 被打掉的肉撿回來，總數不能變多，也不能再算一次收入
+require('./dice.js');
 let seed = +process.env.SEED || 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647; /* 亂數固定，要在載入 sim.js 之前 */
 const test = require('node:test'), assert = require('node:assert'); const { Sim } = require('./bot.js');
 const run = f => { const S = new Sim(null, () => { }); S.s.up.bag = 25; S.s.pads.store = 1; S.recalc(); S.spawnBeast = () => { }; S.b.st = 'dead'; S.b.t = 0; S.stepBeast = () => { }; for (let i = 0; i < 60; i++) S.p.stack.push(10); const a = S.sum, e0 = S.s.earned; for (let k = 0; k < 12; k++) { S.p.hp = 5; S.p.safe = 0; f(S); for (let t = 0; t < 6; t += .05) { S.items.forEach(i => { i.x = S.p.x; i.z = S.p.z; }); S.stepItems(.05); S.p.stun = 0; } } return [a, S.sum + S.items.reduce((q, i) => q + (i.dead ? 0 : i.val), 0), S.s.earned - e0]; };

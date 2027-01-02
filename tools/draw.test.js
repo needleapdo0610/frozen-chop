@@ -1,4 +1,5 @@
 // 每座設施、每一種狀態都畫得出來：顏色少一格（像懸賞板的「主廚挑戰」）會讓整個畫面停住
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.join(__dirname, '..'), files = [...fs.readFileSync(D + '/index.html', 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => f !== 'main');
 const any = () => new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 40 : any(), apply: () => any(), set: () => true });

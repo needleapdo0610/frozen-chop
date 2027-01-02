@@ -1,4 +1,5 @@
 // 獵槍、雷雲風箏頭上的總和：每一輪、換一隻、大招前後都重新算；傷害本身不變。node --test tools/tally.test.js
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('node:vm'); const { Sim, WEAPONS, freshState, PADS } = require('./bot.js'); const RM = vm.runInThisContext('RM'), MAP = () => vm.runInThisContext('MAP');
 require('vm').runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true"); // 野外自己的測試在 openwild.test.js
 const go = (id, sec, f) => { let sd = 5; const r0 = Math.random; Math.random = () => (sd = sd * 16807 % 2147483647) / 2147483647; try {

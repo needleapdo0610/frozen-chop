@@ -1,4 +1,5 @@
 // 模型不能有翻面的面，也不能有兩塊不同顏色貼在同一面（畫面會一直閃，風箏破圖就是這樣）
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'); require('./bot.js'); const ev = s => (0, eval)(s), Geo = ev('Geo'), ARM = ev('ARM'), WLK = ev('WLK');
 const tris = g => { const T = []; for (let i = 0; i < g.i.length; i += 3) { const P = [0, 1, 2].map(k => g.i[i + k] * 3).map(q => [g.p[q], g.p[q + 1], g.p[q + 2]]), u = P[1].map((v, k) => v - P[0][k]), v = P[2].map((q, k) => q - P[0][k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), q = g.i[i] * 3; if (l < 1e-5) continue; T.push({ P, A: l / 2, n: n.map(k => k / l), N: [g.n[q], g.n[q + 1], g.n[q + 2]], c: [g.c[q], g.c[q + 1], g.c[q + 2]] }); } return T; };
 const flip = g => tris(g).filter(t => t.n[0] * t.N[0] + t.n[1] * t.N[1] + t.n[2] * t.N[2] < -.6), mid = t => [0, 1, 2].map(k => (t.P[0][k] + t.P[1][k] + t.P[2][k]) / 3), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

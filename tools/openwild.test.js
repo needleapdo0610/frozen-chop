@@ -1,4 +1,5 @@
 // 大野外和密林（openwild.js）：二十把武器在野外都真的打得到、怪一直來、收入不暴漲、存讀檔、拿掉零件都不能壞
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Bot, Sim, PADS, WEAPONS, freshState } = X, OW = V('OW'), Lay = V('Lay'), LAYOUTS = V('LAYOUTS'), MAP = V('MAP'), WILD = V('WILD'), NEST = V("typeof NEST !== 'undefined' ? NEST : null");
 if (NEST) NEST.off = true;

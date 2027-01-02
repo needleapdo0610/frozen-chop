@@ -1,4 +1,5 @@
 // 冰弓重做：箭留在身上、插滿一支一支爆、箭雨、大招最後每一隻都打到；專屬強化接得上；打王傷害差不多
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), Q = V('QUILL'), ABL = (() => { try { return V('ABL'); } catch (e) { return null; } })(), ARM = V('ARM'), RM = V('RM'), WILD = V('WILD'), DT = 1 / 60, Z = { x: 0, z: 0 };
 vm.runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true; if (typeof NEST !== 'undefined') NEST.off = true"); // 有大野外、新開局的時候，這裡照原本的地圖量

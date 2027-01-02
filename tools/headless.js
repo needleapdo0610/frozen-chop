@@ -1,4 +1,5 @@
 // 不用瀏覽器、不用顯示卡，把整個遊戲開起來，收下它捏的每一個模型：const { ev, V, rec, names, camp } = require('./headless')(遊戲資料夾)
+require('./dice.js');
 const fs = require('fs'), vm = require('vm');
 module.exports = D => { const files = [...fs.readFileSync(D + '/index.html', 'utf8').matchAll(/<script src="js\/([\w-]+)\.js"/g)].map(m => m[1]).filter(f => f !== 'main');
 const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>1:k==='width'||k==='height'?64:k==='length'?0:k===Symbol.iterator?function*(){}:any(),apply:()=>any(),set:()=>true});

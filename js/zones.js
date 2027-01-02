@@ -26,7 +26,7 @@ const ZN = typeof CR === 'undefined' || typeof Lay === 'undefined' ? null : (() 
 
   /* ================= 交貨點和路線 ================= 蓋了新東西、換地圖才重算 */
   const geom = S => {
-    const P = S.s.pads, k = [Lay.ver, Object.keys(P).length, S.s.shop.reduce((a, q) => a + q.o, 0), cable(S)].join(); if (S._znK === k) return S._znG; S._znK = k; S._crK = null; const b0 = S._znB; S._znB = 1;
+    const P = S.s.pads, cb = cable(S); let n0 = 0, o0 = 0; for (const k in P) n0++; for (const q of S.s.shop) o0 += +q.o; { const k = S._znK; if (k && k[0] === Lay.ver && k[1] === n0 && k[2] === o0 && k[3] === cb) return S._znG; } S._znK = [Lay.ver, n0, o0, cb]; S._crK = null; const b0 = S._znB; S._znB = 1;
     const M = MAP, U = [[...M.anvil, 2.1], [...M.fire, 2.9], [...M.table, 1.9], [...M.recruit, 1.2], [M.recruit[0] + 3, M.recruit[1], 1.8], [...M.home, .8]], G = { f: {}, h: {}, u: U }; for (const g of M.gates) U.push([...g.muster, 1.5]);
     const at = (x, z, r = .85, R = 6) => { let q = CR.free(S, x, z, r, S.region(x, z), U, R); if (!q) { const p = { x, z }; Lay.confine(p, P, r); q = [p.x, p.z]; } U.push([q[0], q[1], r + .15]); return q; };
     const unit = (a, b) => { const x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [x / l, z / l, l]; };

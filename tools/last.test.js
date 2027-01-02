@@ -1,4 +1,5 @@
 // 大招的最後一擊：八把武器打王，最後一下要夠重、總傷害不能變多；在樹林裡最後一下要倒一片
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), LAST = V('LAST'), DT = 1 / 60, Z = { x: 0, z: 0 };
 vm.runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true; if (typeof NEST !== 'undefined') NEST.off = true"); // 有大野外、新開局的時候，這裡照原本的地圖量

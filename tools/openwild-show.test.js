@@ -1,4 +1,5 @@
 // 大野外的畫面（openwild.js）：牛群裡主角身上不疊字、數字只有一個、有亮邊；回來的玩家只看一個說明視窗，不會在野外打到一半跳出來
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), path = require('path');
 const D = path.join(__dirname, '..'), { ev } = require('./headless.js')(D), Z = { x: 0, z: 0 };
 const back = (more = '') => ev(`(() => { const s = freshState(); for (const p of PADS) if (!p.fac) s.pads[p.id] = 1; Object.assign(s, { stage: 100, best: 100, kills: 100, wep: 'cleaver', camp: 2, time: 30000 }); s.up.dmg = 20; s.seen.pl17 = 1; ${more}; __g.reset(s); __g.hud.modal = null; __g.hud.panel = null; return __g; })()`);

@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* 大釣竿：線一條一條勾上去、最多八條；大招把王左右摔、甩上天、掉下來四腳朝天，最後一定站回原位 */
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), WILD = V('WILD'), DT = 1 / 60;
 const make = (stage = 44) => { const s = freshState(); for (const p of PADS) if (!p.fac) s.pads[p.id] = 1; Object.assign(s, { stage, kills: 60, wep: 'rod', fighters: 0, camp: 1 }); s.set.auto = false; s.own = {}; for (const k of WEAPONS) s.own[k.id] = 1; Object.assign(s.up, { dmg: 15, aspd: 4 }); s.arm = { old: 1 };

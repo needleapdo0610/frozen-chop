@@ -11,15 +11,12 @@ const LAUNCH = (() => {
 
   /* 平靜時：不震動、巨獸挨打不閃白、刀光和火花變淡變小。紅圈、血條、數字照舊，不影響躲招 */
   if (typeof View !== 'undefined' && typeof Gfx !== 'undefined') {
-    const P = View.prototype, r0 = P.render, SOFT = [.74, .76, .9]; let on = null;
+    const P = View.prototype, r0 = P.render;
     P.render = function (...a) {
       if (!LA.calm) return r0.apply(this, a); const c = this.cam, b = this.sim.b, sh = c.shake, k = this.kick, D = this.sim.D && this.sim.D.b, L = [b, D].filter(Boolean).map(q => [q, q.flash, q.punch]);
-      c.shake = 0; this.kick = { x: 0, z: 0 }; for (const q of L) { q[0].flash = 0; q[0].punch = (q[0].punch || 0) * .35; } const M = this.M, was = on; on = new Set([M.slash, M.tracer, M.tracerW].filter(Boolean));
-      try { return r0.apply(this, a); } finally { on = was; c.shake = sh; this.kick = k; for (const [q, f, p] of L) { q.flash = f; q.punch = p; } }
+      c.shake = 0; this.kick = { x: 0, z: 0 }; for (const q of L) { q[0].flash = 0; q[0].punch = (q[0].punch || 0) * .35; } const M = this.M, G = this.g, was = G.soft; G.soft = new Set([M.slash, M.tracer, M.tracerW].filter(Boolean));
+      try { return r0.apply(this, a); } finally { G.soft = was; c.shake = sh; this.kick = k; for (const [q, f, p] of L) { q.flash = f; q.punch = p; } }
     };
-    const G = Gfx.prototype, d0 = G.draw, e0 = G.dec, mix = (v, i) => v * .3 + SOFT[i] * .7;
-    G.draw = function (m, x, r = 1, g = 1, b = 1, glow = 0) { return on && on.has(m) ? d0.call(this, m, x, mix(r, 0), mix(g, 1), mix(b, 2), glow * .15) : d0.call(this, m, x, r, g, b, on && glow > .3 ? .3 : glow); };
-    G.dec = function (x, y, z, w, h, kind, par, r, g, b, a, rot = 0, ad = 0, ...q) { if (on && kind === 14) { const s = Math.min(1, 1.6 / Math.max(.01, w)); return e0.call(this, x, y, z, w * s, h * s, kind, par, mix(r, 0), mix(g, 1), mix(b, 2), a * .35, rot, 0, ...q); } return e0.call(this, x, y, z, w, h, kind, par, r, g, b, a, rot, ad, ...q); };
   }
 
   /* ---- 視窗 ---- 用進度視窗那一套的樣子和開關 */

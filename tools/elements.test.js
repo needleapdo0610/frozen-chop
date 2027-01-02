@@ -1,4 +1,5 @@
 // 七種屬性：相剋、舊存檔、每一種屬性在每一個地方都畫得出來（少一格顏色會讓整個畫面停住）
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const D = process.env.ROOT || path.join(__dirname, '..'), files = [...fs.readFileSync(D + '/index.html', 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => f !== 'main' && f !== 'cloud');
 const any = () => new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 40 : any(), apply: () => any(), set: () => true });

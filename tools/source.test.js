@@ -1,4 +1,5 @@
 'use strict';
+require('./dice.js');
 /* 看原始碼：同一個物件的同一個名字不能寫兩次，後面的會悄悄把前面的蓋掉 */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
 const J = path.join(__dirname, '..', 'js'), files = fs.readdirSync(J).filter(f => f.endsWith('.js'));

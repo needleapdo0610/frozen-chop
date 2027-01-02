@@ -205,13 +205,13 @@ const HERD = (() => {
     if (!b.herd) { /* 打王的時候，旁邊的牛一起掃到 */ const r = o.call(this, d, x, z, kind, far); if (kind === 0 && !h.px) { const p = this.p, W = []; for (const c of h.C) if (c.hp > 0 && dist(c.x, c.z, p.x, p.z) < 3 + c.r) W.push([c, .8]); if (W.length) cut(this, W, d, x, z, 3); } return r; }
     const W = kind === 0 ? sweep(this) : h.one ? [[h.one, 1]] : h.tg ? [[h.tg, 1]] : []; if (!W.length) return; const w = W.reduce((a, q) => a + q[1], 0), h0 = b.hp, nd = this.noD; h.in = 1; h.n = W.length; this.noD = true; /* 一刀掃很多頭不算進「你有多強」，王的血才不會跟著變厚 */
     const B0 = MAP.beast; if (!h.one) MAP.beast = h.at || B0; const own = Object.prototype.hasOwnProperty.call(this, 'ev'), e0 = this.ev; const own1 = kind === 0 ? 1 - (this.mS || 0) : 1; this.ev = function (e, q) { return e0.call(this, e, e === 'hit' ? { ...q, d: q.d / w * own1 } : q); }; /* 跳出來的數字是自己的力氣砍在一頭身上的：不把每一頭加起來，也不算「照整群總血量多扣」的那一份（一群的血是好幾十頭的，會變成打王的三倍）。只改數字，扣的血照舊 */
-    try { o.call(this, d * w, x, z, kind, far); } finally { if (own) this.ev = e0; else delete this.ev; h.in = 0; this.noD = nd; MAP.beast = B0; } const got = b.st === 'on' && b === this.b ? h0 - b.hp : Math.max(h0, d * w); cut(this, W, got / w, x, z, kind === 0 ? 3.6 : 2);
+    try { o.call(this, d * w, x, z, kind, far); } finally { if (own) this.ev = e0; else undo(this, 'ev'); h.in = 0; this.noD = nd; MAP.beast = B0; } const got = b.st === 'on' && b === this.b ? h0 - b.hp : Math.max(h0, d * w); cut(this, W, got / w, x, z, kind === 0 ? 3.6 : 2);
     if (h.over) { h.over = 0; next(this); }
   });
   /* 一群打完：階段加一，下一群馬上接上；輪到王就先安靜兩秒 */
   wrap('killBeast', function (o, ...a) {
-    if (!HERD.on(this) || h0(this)) return o.apply(this, a); const b = this.b; if (!b.herd) { let v = 0; this.item = (x, y, z, vx, vy, vz, q) => { v += q; }; try { o.apply(this, a); } finally { delete this.item; } this.hd.calm = 1.2; this.hd.boom = { v: v * 1.25, n: 96, t: 0, k: 0, x: MAP.beast[0], z: MAP.beast[1] }; this.ev('kingBoom'); return; }
-    const h = this.hd; this.item = (x, y, z, vx, vy, vz, v) => { h.bank += v; }; try { o.apply(this, a); } finally { delete this.item; } if (h.in) h.over = 1; else next(this);
+    if (!HERD.on(this) || h0(this)) return o.apply(this, a); const b = this.b; if (!b.herd) { let v = 0; this.item = (x, y, z, vx, vy, vz, q) => { v += q; }; try { o.apply(this, a); } finally { undo(this, 'item'); } this.hd.calm = 1.2; this.hd.boom = { v: v * 1.25, n: 96, t: 0, k: 0, x: MAP.beast[0], z: MAP.beast[1] }; this.ev('kingBoom'); return; }
+    const h = this.hd; this.item = (x, y, z, vx, vy, vz, v) => { h.bank += v; }; try { o.apply(this, a); } finally { undo(this, 'item'); } if (h.in) h.over = 1; else next(this);
   });
   /* 王倒下：肉像噴泉一樣噴一秒多，落在四周一大圈 */
   wrap('stepBeast', function (o, dt) {
@@ -270,7 +270,7 @@ const HERD = (() => {
     const W = this.wep(), B = home(), s = b.size, ex = (p.x - B[0]) / (2.5 * s + W.reach), ez = (p.z - B[1]) / (3 * s + W.reach); if (b.st === 'on' && ex * ex + ez * ez < 1.02 || !Lay.inF(p)) return o.call(this, dt, inp); const t = near(this, p.x, p.z, h.tg); if (!t || dist(p.x, p.z, t.x, t.z) > W.reach + 1.2) return o.call(this, dt, inp);
     const i = { ...b.info, boss: false, n: 0, rx: 1, bars: 1 }; h.tg = t; h.px = 1; this.b = { info: i, size: .16, hp: 1e9, max: 1, acc: 0, st: 'on', t: 9, z: t.z, cd: 9, flash: 0, punch: 0, atk: 0, lean: 0, ly: 1, sh: 0, name: '' }; MAP.beast = [t.x, t.z]; const hu = this.hurt; this.armor = this.breakBars = this.dropSlice = nil; this.layers = () => 1; this.noD = true;
     this.hurt = function (d, x, z, kind, far) { if (kind !== 0) return; cut(this, sweep(this), this.dmgOne ? d : d * (1 + this.st.powl), x, z, 3.6); this.ev('hit', { d, x, z, kind: 0, far }); };
-    try { o.call(this, dt, inp); } finally { void hu; for (const k of ['armor', 'breakBars', 'dropSlice', 'layers', 'hurt']) delete this[k]; this.noD = false; this.b = b; MAP.beast = B; h.px = 0; }
+    try { o.call(this, dt, inp); } finally { void hu; for (const k of ['armor', 'breakBars', 'dropSlice', 'layers', 'hurt']) undo(this, k); this.noD = false; this.b = b; MAP.beast = B; h.px = 0; }
   });
 
   /* ---- 一整片樹：長得快、一次砍到好幾棵 ---- */
@@ -449,7 +449,7 @@ if (typeof View !== 'undefined' && typeof HERD !== 'undefined') {
 
   /* 畫一隻：o = { rx 低頭／後仰, rz 側傾, sq 壓扁, f 閃白, w 腳步, run 步伐大小 }
      細的模只給離主角最近的（大約 HERD.LOD.FINE 隻，範圍自己放大縮小）；飛在半空中、貼在鏡頭前的也用細的 */
-  const LOD = HERD.LOD = { on: true, FINE: 9, r: 5, n: 0, f: 0, x: 0, z: 0, tick(V) { const q = this, p = V.sim.p, c = V.cam, near = dist(p.x, p.z, c.x, c.z) < 12; q.hot = q.n > q.FINE + 6; { const h = V.sim.hd, d = q.d || (q.d = []); d.length = 0; if (h) for (const k of h.C) d.push((k.x - q.x) * (k.x - q.x) + (k.z - q.z) * (k.z - q.z)); d.sort((a, b) => a - b); const w = clamp(d.length > q.FINE ? Math.sqrt(d[q.FINE]) : 14, 2.2, 14); q.r += clamp((w - q.r) * .06, -.3, .05); } /* 剛好讓最近的九隻用細的 */ q.n = 0; q.f++; V.M.slice = V.M.nsSlice; V.M.sliceS = V.M.nsSliceS; /* 有牛群的地方，肉片都用省面的 */ /* 看的是主角附近；主角不在畫面裡就看鏡頭中間 */ q.x = near ? p.x : c.x; q.z = near ? p.z : c.z; } }, BASE = new Float32Array(12);
+  const LOD = HERD.LOD = { on: true, FINE: 9, r: 5, n: 0, f: 0, x: 0, z: 0, tick(V) { const q = this, p = V.sim.p, c = V.cam, near = dist(p.x, p.z, c.x, c.z) < 12; q.hot = q.n > q.FINE + 6; { const h = V.sim.hd, d = q.d || (q.d = []); d.length = 0; /* 只要知道第十近的有多遠：手上留最近的十個就好，不用兩百頭全部排隊 */ const N = q.FINE + 1; let n = 0; if (h) for (const k of h.C) { const v = (k.x - q.x) * (k.x - q.x) + (k.z - q.z) * (k.z - q.z); n++; if (d.length === N && v >= d[N - 1]) continue; let i = d.length < N ? d.length : N - 1; while (i > 0 && d[i - 1] > v) { d[i] = d[i - 1]; i--; } d[i] = v; } const w = clamp(n > q.FINE ? Math.sqrt(d[q.FINE]) : 14, 2.2, 14); q.r += clamp((w - q.r) * .06, -.3, .05); } /* 剛好讓最近的九隻用細的 */ q.n = 0; q.f++; V.M.slice = V.M.nsSlice; V.M.sliceS = V.M.nsSliceS; /* 有牛群的地方，肉片都用省面的 */ /* 看的是主角附近；主角不在畫面裡就看鏡頭中間 */ q.x = near ? p.x : c.x; q.z = near ? p.z : c.z; } }, BASE = new Float32Array(12);
   const draw = (V, c, x, y, z, rot, s, o = {}) => {
     const m = M(V), X = V.x, G = V.g, K = KIN[c.k], ex = x - LOD.x, ez = z - LOD.z, R0 = LOD.r + (c.lo ? -.7 : .7) + (c.k === 'bull' ? 1.6 : 0), lo = c.lo !== undefined && LOD.f - c.lf < (LOD.hot && !c.lo ? 30 : 70) ? c.lo : ex * ex + ez * ez > R0 * R0, far = LOD.on && y < 2.5 && lo, /* 遠近的樣子留一點緩衝，站在交界不會一直跳 */ q = o.sq || 0, T = c.tn || TINT[c.k][c.v || 0], f = o.f || 0, sx = s * (1 + q * .22), sy = s * (1 - q * .3), rx = o.rx || 0, rz = o.rz || 0;
     if (lo !== c.lo) { c.lo = lo; c.lf = LOD.f; } /* 換過就先待 40 格，跑來跑去才不會一直換樣子 */ if (!far) LOD.n++; X.reset().move(x, y, z).ry(rot); if (rx) X.move(0, .45 * s, 0).rx(rx).move(0, -.45 * s, 0); if (rz) X.move(0, .3 * s, 0).rz(rz).move(0, -.3 * s, 0); BASE.set(X.m); const h = SHD[c.k];
@@ -469,7 +469,7 @@ if (typeof View !== 'undefined' && typeof HERD !== 'undefined') {
       if (c.st === 'wind') for (let i = 1; i < 7; i++) G.dec(c.x + Math.sin(c.rot) * i * 1.05, .045, c.z + Math.cos(c.rot) * i * 1.05, .95, .95, 1, clamp(c.wt, 0, 1), 1, .28, .22, .85); }
     for (const q of h.dead) { if (!see(q.x, q.z)) continue; const k = Math.min(1, q.t / .26), e = 1 - (1 - k) * (1 - k), out = clamp((q.T - q.t) / .13, 0, 1), hit = q.land ? Math.max(0, 1 - (q.t - q.land) / .16) : 0; /* 翻過去、側身重重落地、彈一下再散掉 */ draw(V, q, q.x, q.y + e * .1 * q.sc, q.z, q.rot, q.sc * (.25 + .75 * out), { rx: -.35 * Math.sin(e * 3.14), rz: q.side * e * 1.62, sq: hit * .9, run: .5, w: q.side * 1.3, f: Math.max(0, .55 - q.t * 2.6) }); G.dec(q.x, .02, q.z, q.sc * 1.5, q.sc * 1.2, 5, 0, .25, .22, .45, .16 * out); }
   };
-  wrap(V0, 'drawTop', function (o, vis) { const S = this.sim; if (!HERD.on(S)) return o.call(this, vis); herd(this); if (S.b.herd) { this.bTop = null; this.drawBeast = () => { }; try { return o.call(this, vis); } finally { delete this.drawBeast; } } return o.call(this, vis); });
+  wrap(V0, 'drawTop', function (o, vis) { const S = this.sim; if (!HERD.on(S)) return o.call(this, vis); herd(this); if (S.b.herd) { this.bTop = null; this.drawBeast = () => { }; try { return o.call(this, vis); } finally { undo(this, 'drawBeast'); } } return o.call(this, vis); });
   /* 樹多了，小樹改用簡單的樣子一次畫完；大樹、樹王照舊 */
   wrap(V0, 'forest', function (o, vis, P, s, t) {
     const S = this.sim; if (!HERD.on(S)) return o.call(this, vis, P, s, t); const T = S.trees, m = M(this), G = this.g, X = this.x, tr = this.env.tree, p = S.p; S.trees = T.filter(q => q.big || q.king); try { o.call(this, vis, P, s, t); } finally { S.trees = T; }
@@ -548,7 +548,7 @@ if (typeof Hud !== 'undefined' && typeof View !== 'undefined') {
       const g = far(S, MAP.gong, 7), w = typeof WILD !== 'undefined' && far(S, WILD.place && WILD.place(), 9), T0 = this.T, top = this.safe.t + 152, tall = this.h >= 560;
       put('T', function (c, s, x, y, ...q) { if (tall && y === top && q[1] !== '#ffd9a8') y += 50; else if (tall && q[1] === '#ffd9a8') y = Math.max(y, top + 72); /* 背上幾片肉：疊到畫面外的時候原本壓在目標那一行上 */ if (g && s === '敲鑼！' || w && (s === '野外' || s === '新開的！' || /^最高 \d+ 層$/.test(s))) return; return T0.call(this, c, s, x, y, ...q); });
     }
-    try { return o.apply(this, a); } finally { if (K) K.near = near; if (C) C.p = cp; for (const k in own) if (own[k]) this[k] = own[k]; else delete this[k]; }
+    try { return o.apply(this, a); } finally { if (K) K.near = near; if (C) C.p = cp; for (const k in own) if (own[k]) this[k] = own[k]; else undo(this, k); }
   });
   /* 走近時跳的「這裡做什麼」：橫幅收了再說 */
   wrap(Hud.prototype, 'drawHint', function (o, ...a) { if (busy(this.sim) && this.nsB) { this.hintR = null; return; } return o.apply(this, a); });

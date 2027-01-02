@@ -1,4 +1,5 @@
 // 開遊戲的守門員（index.html 裡的 BOOT）：別人的錯不算、少檔改抓整包、真的壞掉要寫代號、遊戲開得起來就不能擋
+require('./dice.js');
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const HTML = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8'), SRC = /<script>([\s\S]*?window\.BOOT[\s\S]*?)<\/script>/.exec(HTML)[1], URL0 = 'https://needleapdo0610.github.io/frozen-chop/', VER = /window\.VER = '(\d+)'/.exec(SRC)[1];
 function page(ss = {}, host = URL0) {
