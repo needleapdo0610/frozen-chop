@@ -1,8 +1,9 @@
 // 每把武器真的拿去用：普攻和大招都要砍得倒樹、打得到王、一群、一隻。新武器加進來就會自動測到
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, UPS, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), WILD = V('WILD');
+vm.runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true"); // 野外自己的測試在 openwild.test.js
 /* 還沒修好的。修好就把那一行拿掉，之後再壞就會擋下來 */
-const KNOWN = { ball: { one: 1 } };
+const KNOWN = {};
 const DT = 1 / 30, Z = { x: 0, z: 0 };
 const seeded = f => { const o = Math.random; let s = 7; Math.random = () => { s = s * 16807 % 2147483647; return s / 2147483647; }; try { return f(); } finally { Math.random = o; } };
 const mk = id => {

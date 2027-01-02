@@ -1,6 +1,7 @@
 // 走路也攻擊：每把武器走著都要打得到王、打得到小怪、打得到稻草人，而且從自己的射程就開打。新武器加進來會自動測到
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, UPS, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), WILD = V('WILD'), DMY = V('DMY'), AH = globalThis.AH;
+require('vm').runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true"); // 野外自己的測試在 openwild.test.js
 /* 貼上去撞的、要滑過去的：走法和別人不一樣，只要求走著打得到 */
 const BUMP = { sled: 1, skate: WEAPONS.some(w => w.id === 'skate' && w.name === '冰刀鞋') /* 換成閃電手套以後就跟別把一樣嚴 */ }, DT = 1 / 60, Z = { x: 0, z: 0 }, nm = (x, z) => { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
 const seeded = f => { const o = Math.random; let s = 7; Math.random = () => { s = s * 16807 % 2147483647; return s / 2147483647; }; try { return f(); } finally { Math.random = o; } };

@@ -50,7 +50,7 @@ const FLO = {
       else if (q.ty === 'g') { const s = q.s * far * this.grow(Math.min(1, k * .8 + .05)) * (1 - k * .55); PEN.face(q.l ?? 4, q.x, q.y, q.z, s * (q.sx || 1), s, 10, q.sd, 0, q.pal, { a: q.a * Math.pow(1 - k, .8), x0: q.hot * (1 - k), rot: q.rot || 0, bias: 1.4, add: q.add ?? .35 }); }
       else if (q.ty === 'f') { const s = q.s * far * lerp(q.s0, 1, this.out(Math.min(1, k * 1.4))) * this.grow(k); PEN.face(q.l ?? 4, q.x, q.y, q.z, s * (q.sx || 1), s, 12, q.sd, k, q.pal, { a: q.a, rot: q.rot, bias: 1.3, add: .25 * (1 - k) }); }
       else if (q.ty === 'm') { const s = q.s * far * lerp(q.s0, 1, this.out(k)); PEN.face(q.l ?? 2, q.x, Math.max(q.y, s * .35), q.z, s, s, 13, q.sd, k, q.pal, { a: q.a * Math.min(1, q.t / .05 + .3), rot: q.rot, bias: .6 }); }
-      else if (q.ty === 'r') { const s = q.s * far * (.18 + .9 * this.out(k)); PEN.flat(0, q.x, q.z, s, s, 14, q.sd, k, q.pal, { a: q.a * (1 - k * k), rot: q.sd + k * .4, y: .08 }); }
+      else if (q.ty === 'r') { const s = q.s * far * (.18 + .9 * this.out(k)); PEN.hold = PEN.y(q.x, q.z); /* 站在懸崖邊也是平的一圈 */ PEN.flat(0, q.x, q.z, s, s, 14, q.sd, k, q.pal, { a: q.a * (1 - k * k), rot: q.sd + k * .4, y: .08 }); PEN.hold = null; }
       else if (q.ty === 'o') { const s = q.s * far * (.2 + .9 * this.out(k)); PEN.face(3, q.x, q.y, q.z, s, s, 14, q.sd, k, q.pal, { a: q.a * (1 - k), bias: 1.3, rot: q.sd }); }
       else if (q.ty === 'd') PEN.flat(0, q.x, q.z, q.s * far * (1 + k * .15), q.s * far * .8, 4, 0, 0, q.pal, { a: q.a * (1 - k) * Math.min(1, q.t / .02 + .4), x0: 1, y: .04 });
       else if (q.ty === 'l') PEN.flat(0, q.x, q.z, q.s * far * this.grow(k), q.s * far * .8 * this.grow(k), 10, 0, 0, q.pal, { a: q.a * Math.pow(1 - k, 1.4), x0: .7 * (1 - k), y: .06, add: .3 });

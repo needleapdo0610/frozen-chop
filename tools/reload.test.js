@@ -1,7 +1,7 @@
 // 同一頁再載一次進度（輸入換機碼、切回舊分頁）：讀進去什麼樣子，出來就要什麼樣子
 /* 亂數固定下來，同一個版本每次跑都一樣。sim.js 一載入就把 Math.random 記住，所以要在載入前換 */
 let seed = +process.env.SEED || 7; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const test = require('node:test'), assert = require('node:assert'); const { Sim, PADS, UPS, PACE } = require('./bot.js'); PACE.all = 0;
+const test = require('node:test'), assert = require('node:assert'); const { Sim, PADS, UPS, PACE } = require('./bot.js'); PACE.all = 0; if (typeof NEST !== 'undefined') NEST.off = true; // 小營地自己的在 simple.test.js
 const cp = q => JSON.parse(JSON.stringify(q)), go = (s, n) => { for (let i = 0; i < n * 30; i++) s.step(1 / 30, { x: Math.sin(i / 50), z: Math.cos(i / 70) }); }, big = (st, camp = 0) => { const s = new Sim(null).save(), q = cp(s); q.stage = st; q.kills = st; q.camp = camp; q.time = 9000; for (const p of PADS) q.pads[p.id] = 1; for (const u of UPS) if (!u.hide) q.up[u.id] = 3; q.fighters = 9; delete q.pc; return q; };
 for (const [n, st, camp] of [['新玩家', 0, 0], ['第 40 隻', 40, 0], ['第 160 隻、搬過家', 160, 1]]) test('玩過之後再載一次，開過的東西都還在：' + n, () => {
   const s = new Sim(st ? big(st, camp) : null, () => { }); go(s, 40); const a = cp(s.save()); s.load(cp(a)); const b = cp(s.save()); assert.equal(b.pc.o, a.pc.o); assert.deepEqual(b.pc.c, a.pc.c); if (st) assert.ok(a.pc.o.length > 10);

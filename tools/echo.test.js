@@ -1,5 +1,6 @@
 // 寶箱潛能「深淵巨口」：大招中打掉一條血，大招延長 0.8 秒。最後那一下打掉血條時，多出來的時間也要打得到
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm'), X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), DT = 1 / 60;
+if (typeof OW !== 'undefined') OW.C.off = true; // 野外自己的測試在 openwild.test.js
 for (const w of WEAPONS) test('大招被延長時打得到王：' + w.name, { todo: w.id === 'ball' && '滾雪球的大招已知還沒修' }, () => {
   const o = Math.random; let q = 7; Math.random = () => { q = q * 16807 % 2147483647; return q / 2147483647; }; try {
     const s = freshState(); for (const p of PADS) if (!p.fac) s.pads[p.id] = 1; Object.assign(s, { stage: 31, kills: 60, wep: w.id, fighters: 0, camp: 1 }); s.set.auto = false; s.own = {}; for (const k of WEAPONS) s.own[k.id] = 1; Object.assign(s.up, { dmg: 15, aspd: 4 }); s.arm = { old: 1 };

@@ -1,6 +1,7 @@
 // 閃電手套的連鎖：電真的一隻跳一隻、跳得比手長、總傷害和沒有連鎖時差不多、關得掉
 const test = require('node:test'), assert = require('node:assert'), vm = require('vm');
 const X = require('./bot.js'), V = n => vm.runInThisContext(n), { Sim, PADS, WEAPONS, freshState } = X, MAP = V('MAP'), ZAP = V('ZAP'), ARM = V('ARM'), WILD = V('WILD'), DT = 1 / 60, Z = { x: 0, z: 0 };
+require('vm').runInThisContext("if (typeof OW !== 'undefined') OW.C.off = true; if (typeof NEST !== 'undefined') NEST.off = true"); // 有大野外、新開局的時候，這裡照原本的地圖量
 const seeded = (n, f) => { const o = Math.random; let s = n; Math.random = () => { s = s * 16807 % 2147483647; return s / 2147483647; }; try { return f(); } finally { Math.random = o; ZAP.on = true; } };
 const mk = () => { const s = freshState(); for (const p of PADS) if (!p.fac) s.pads[p.id] = 1; Object.assign(s, { stage: 31, kills: 60, wep: 'skate', fighters: 0, camp: 1 }); s.set.auto = false; s.own = {}; for (const w of WEAPONS) s.own[w.id] = 1; Object.assign(s.up, { dmg: 15, aspd: 4 }); s.arm = { old: 1 }; const ev = [], S = new Sim(s, (e, d) => ev.push([e, d])); S.s.wep = 'skate'; S.log = ev; S.stepArmy = S.stepPets = S.stepHare = S.stepButler = () => { }; S.syncWorkers = () => { }; S.workers.length = 0; S.hitPlayer = () => { }; const rc = S.recalc; S.recalc = function () { rc.call(S); S.st.crit = 0; }; S.recalc(); return S; };
 const hold = S => { const p = S.p; p.hp = 9; p.safe = 9; p.stun = 0; S.items.length = S.workers.length = S.hazards.length = 0; };

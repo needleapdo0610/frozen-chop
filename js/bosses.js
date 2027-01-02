@@ -692,12 +692,12 @@ const BB = (() => {
 
   /* 傷口貼在身體表面：從外面往身體中心打線，打到哪裡就貼哪裡，什麼體型都對得準 */
   const WD = [[0, .75, 1], [.95, .45, .7], [-.95, .45, .7], [.45, 1, .3], [-.5, 1, .1], [1, .25, .05], [-1, .25, .05], [.15, 1, -.5], [.75, .8, -.4], [-.75, .8, -.4]];
-  const wounds = (r) => {
+  const wounds = (r, DS = WD) => {
     const o = [], c = r.o.w, T = []; for (const p of r.parts) if (p.par === 'B' && p.an.k === 'body' && r.geos[p.key]) T.push([r.geos[p.key], p.pos, p.sc]);
     /* 先把每個三角形的角和兩條邊攤平，十條線共用，不用每次重算、也不用一直配小陣列 */
     let n = 0; for (const [g] of T) n += g.i.length / 3; const F = new Float64Array(n * 9), N = new Float64Array(n * 3); let k = 0;
     for (const [g, m, sc] of T) for (let i = 0; i < g.i.length; i += 3, k++) { const a = g.i[i] * 3, b = g.i[i + 1] * 3, d = g.i[i + 2] * 3, q = k * 9; for (let j = 0; j < 3; j++) { const v = F[q + j] = g.p[a + j] * sc + m[j]; F[q + 3 + j] = g.p[b + j] * sc + m[j] - v; F[q + 6 + j] = g.p[d + j] * sc + m[j] - v; N[k * 3 + j] = g.n[a + j]; } }
-    for (const d of WD) {
+    for (const d of DS) {
       const l = Math.hypot(...d), D0 = -d[0] / l, D1 = -d[1] / l, D2 = -d[2] / l, O0 = c[0] - D0 * 9, O1 = c[1] - D1 * 9, O2 = c[2] - D2 * 9; let best = 1e9, hit = -1;
       for (let e = 0; e < n; e++) {
         const q = e * 9, a0 = F[q + 3], a1 = F[q + 4], a2 = F[q + 5], b0 = F[q + 6], b1 = F[q + 7], b2 = F[q + 8], h0 = D1 * b2 - D2 * b1, h1 = D2 * b0 - D0 * b2, h2 = D0 * b1 - D1 * b0, det = a0 * h0 + a1 * h1 + a2 * h2; if (Math.abs(det) < 1e-7) continue;
@@ -709,7 +709,7 @@ const BB = (() => {
   /* 模型用到才捏，前兩隻巨獸的時候就先一塊一塊捏好；用完的丟掉，不佔手機記憶體 */
   const cache = new Map();
   const drop = (G, e) => { for (const m of Object.values(e.M)) { G.gl.deleteBuffer(m.vb); G.gl.deleteBuffer(m.eb); const i = G.meshes.indexOf(m); if (i >= 0) G.meshes.splice(i, 1); } };
-  const get = (G, q, now) => { let e = cache.get(q.key); if (e && e.G !== G) { cache.delete(q.key); e = null; } if (!e) { const r = build(q); e = { G, r, M: {}, left: Object.keys(r.geos), wd: null }; cache.set(q.key, e); if (cache.size > 3) { const k = cache.keys().next().value, o = cache.get(k); cache.delete(k); if (o.G === G) drop(G, o); } if (!now) return e; } while (e.left.length) { const k = e.left.shift(), p = e.r.parts.find(v => v.key === k); e.M[k] = G.mesh(e.r.geos[k], { cast: !(p && p.cast === false) }); if (!now) return e; } if (!e.wd) { e.wd = wounds(e.r); e.r.parts.forEach((p, i) => { p.i = i; if (typeof p.par === 'number') e.r.parts[p.par].kids.push(p); }); e.r.geos = null; } return e; };
+  const get = (G, q, now) => { let e = cache.get(q.key); if (e && e.G !== G) { cache.delete(q.key); e = null; } if (!e) { const r = build(q); e = { G, r, M: {}, left: Object.keys(r.geos), wd: null }; cache.set(q.key, e); if (cache.size > 3) { const k = cache.keys().next().value, o = cache.get(k); cache.delete(k); if (o.G === G) drop(G, o); } if (!now) return e; } while (e.left.length) { const k = e.left.shift(), p = e.r.parts.find(v => v.key === k); e.M[k] = G.mesh(e.r.geos[k], { cast: !(p && p.cast === false) }); if (!now) return e; } if (!e.wd) { e.wd = wounds(e.r); if (typeof FLO !== 'undefined' && FLO.shellDirs) e.sh = wounds(e.r, FLO.shellDirs); /* 破甲鎚的甲片貼在身體哪裡 */ e.r.parts.forEach((p, i) => { p.i = i; if (typeof p.par === 'number') e.r.parts[p.par].kids.push(p); }); e.r.geos = null; } return e; };
 
   /* ---- 動作：每種零件怎麼動 ---- */
   const AN = {
@@ -756,7 +756,7 @@ const BB = (() => {
     const en = b.st === 'enter', wk = en ? b.t * 6.6 : 0, tl = b.tl || 1.35, ak = b.atk > 0 && !dead ? clampB((tl + .35 - b.atk) / tl, 0, 1.3) : 0;
     const crouch = ak ? sm(0, .28, ak) * (1 - sm(.36, .6, ak)) : 0, up = ak ? sm(.34, .7, ak) * (1 - sm(.9, 1, ak)) : 0, slam = ak > .9 ? sm(.92, 1, ak) * (1 - sm(1.03, 1.28, ak)) : 0, pu = b.punch, soft = o.hit === 'soft' ? 2 : o.hit === 'hard' ? .3 : 1;
     const A = { t, en, wk, crouch, up, slam, pu, fall, q: Math.min(1, ak * 3), upT: ak ? sm(.36, 1, ak) : 0, lean: b.lean, rc: V.knock * .07 + (dead ? Math.sin(clampB(dt / .2, 0, 1) * 3.14) * .12 : 0) };
-    if (ice) { const k = b.sh / b.shM; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + t * .7, y = 1.1 + (i % 3) * 1.35 + Math.sin(t * 2 + i) * .15; X.reset().move(B0[0] + Math.sin(a) * 3.05 * s, y * s, B0[1] + Math.cos(a) * 3.4 * s).ry(a).rz(i).scale((i + 1) / 12 <= k + .08 ? 1.5 : .01); G.draw(M.ibrick, X, 1, 1, 1, .25); } }
+    if (ice && !(V.hmOn && V.hmOn(b))) { const k = b.sh / b.shM; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + t * .7, y = 1.1 + (i % 3) * 1.35 + Math.sin(t * 2 + i) * .15; X.reset().move(B0[0] + Math.sin(a) * 3.05 * s, y * s, B0[1] + Math.cos(a) * 3.4 * s).ry(a).rz(i).scale((i + 1) / 12 <= k + .08 ? 1.5 : .01); G.draw(M.ibrick, X, 1, 1, 1, .25); } }
     const br = Math.sin(t * 1.8) * .018, cr = ice ? .74 : 1, cg = ice ? 1.04 : 1, cb = ice ? 1.34 : 1, fly = o.fl > 0, crumble = o.die === 'crumble';
     const hop = en ? (o.walk === 'hop' ? Math.abs(Math.sin(wk * .8)) * 1.5 : o.walk === 'slide' || fly ? 0 : Math.abs(Math.sin(wk)) * .4) : bnc * .5, y0 = fly ? (o.fl + Math.sin(t * 1.6) * .16) * (1 - fk) : 0;
     X.reset().move(B0[0] + Math.sin(t * 60) * pu * .05 * (o.hit === 'hard' ? 2 : 1), hop + y0 - gone * 1.2, b.z - V.knock * .45).scale(s * (1 - gone * .75));
@@ -796,7 +796,7 @@ const BB = (() => {
     for (const p of r.parts) if (p.par === 'R') draw(p);
     if (!dead) G.dec(B0[0], .025, b.z, 6.0 * s, 5.0 * s, 5, 0, .14, .16, .34, .28, 0, 0); const qS = typeof ART !== 'undefined' ? ART.squash(V.bSqT, V.bSqA) : { sx: 1, sy: 1, sz: 1 }; const sq = (pu * .06 + crouch * .1 + slam * .09 - up * .03) * soft; if (dig) POSE.dig(X, A); X.push().move(0, -crouch * .16 - slam * .12, 0).scale((1 + pu * .05 * soft + sq * .5) * qS.sx, (1 - sq + br) * qS.sy, (1 + pu * .03 + sq * .3) * qS.sz);
     for (const p of r.parts) if (p.par === 'B') draw(p);
-    if (!crumble || !fall) { const lost = 1 - b.hp / b.max; e.wd.forEach((w, i) => { const k = clampB(lost * 11 - i, 0, 1) * o.ws; if (k <= 0) return; X.push().move(w[0], w[1], w[2]).ry(w[3]).rx(w[4]).scale(.8 * k * (.85 + (i % 3) * .14), 1, .92 * k); G.draw(M.wound, X, 1, 1, 1, fl); X.pop(); }); } X.pop();
+    if (!crumble || !fall) { const lost = 1 - b.hp / b.max; e.wd.forEach((w, i) => { const k = clampB(lost * 11 - i, 0, 1) * o.ws; if (k <= 0) return; X.push().move(w[0], w[1], w[2]).ry(w[3]).rx(w[4]).scale(.8 * k * (.85 + (i % 3) * .14), 1, .92 * k); G.draw(M.wound, X, 1, 1, 1, fl); X.pop(); }); } if (V.hmShell && !dead) V.hmShell(X, e, fl); X.pop();
     if (b.mad && b.st === 'on' && R1() < .35) V.part({ x: B0[0] + (R1() - .5) * 4 * s, y: 2 + R1() * 2.5, z: B0[1] + (R1() - .3) * 4, vy: 2.5 + R1() * 2, k: 10, s: .3 + R1() * .3, c: R1() < .5 ? [1, .3, .15] : [1, .6, .2], a: .8, life: .6 });
     const au = o.au || b.info.bk.i >= 40 && o.c; if (au && !dead) { G.dec(B0[0], .04, b.z, 7.6 * s, 7.6 * s, 0, 0, au[0], au[1], au[2], .3 + .1 * Math.sin(t * 3), t * .2, .3); if (R1() < .3) { const a = R1() * 6.28; V.part({ x: B0[0] + Math.sin(a) * 2.9 * s, y: .6 + R1() * 2.6, z: b.z + Math.cos(a) * 2.6 * s, vy: 1.4 + R1() * 1.6, k: 14, s: .28 + R1() * .3, c: lt(au, .2), add: .35, life: .8, rot: R1() * 6 }); } }
   }

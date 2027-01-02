@@ -64,7 +64,7 @@ rush: { sl: 'a', st: 1, n: 15, i: 'shop', t: (p, n) => `尖峰時段站店門口
   go(S, H, k) { const q = QST.def(k); H.modal = null; H.panel = null; if (!q) return; const me = S.s.qs.find(d => d.k === k); if (me) me.led = 1; if (q[0].go) return q[0].go(S, H, q[1]); const a = QST.at(S, k); if (a) QST.lead(S, H, a, q[0].t(q[1], q[0].n || 1)); },
   can(S, id) { const d = QST.D[id]; try { return !d.req || !!d.req(S, S.s); } catch (e) { return false; } },
 };
-/* 舊任務都不再出新的；別的零件自己登記的（像野區）照樣會輪到 */
+/* 舊任務都不再出新的；別的零件自己登記的（像野外）照樣會輪到 */
 QST.OLD = Object.keys(QUESTS).filter(k => ['kill', 'boss', 'slice', 'rage', 'up', 'hare', 'tree', 'sale', 'shop', 'cash', 'fish', 'vip'].includes(k));
 {
   const P = Sim.prototype, wrap = (k, f) => { const o = P[k]; if (!o) { console.warn('quests.js 找不到 Sim.' + k); return; } P[k] = function (...a) { return f.call(this, o, ...a); }; };

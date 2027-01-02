@@ -112,7 +112,7 @@ Object.assign(AUTO, {
     if (A.q.some(q => q.dead)) A.q = A.q.filter(q => !q.dead);
   },
   /* 可以架、可以進化的時候提醒一次 */
-  tell(S, m, T) { const k = 'au' + m.id + T, s = S.s; if (s.seen[k]) return; s.seen[k] = 1; if (!S.butlerOn) S.ev('au', { k: 'ready', id: m.id, T }); },
+  tell(S, m, T) { const k = 'au' + m.id + T, s = S.s; if (s.seen[k]) return; s.seen[k] = 1; if (!S.butlerOn && !S.bWait) S.ev('au', { k: 'ready', id: m.id, T }); },
 });
 
 /* ---------- 接到規則上 ---------- */

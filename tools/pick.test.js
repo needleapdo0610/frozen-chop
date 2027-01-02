@@ -3,7 +3,7 @@
 const { test } = require('node:test'), assert = require('assert'), fs = require('fs'), vm = require('vm'), path = require('path');
 const D = path.join(__dirname, '..'), html = fs.readFileSync(path.join(D, 'index.html'), 'utf8'), names = [...html.matchAll(/<script src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => !['main', 'cloud', 'keep'].includes(f));
 globalThis.document = { createElement: () => mk(4, 64), getElementById: () => null, addEventListener() { } };
-vm.runInThisContext(names.map(f => fs.readFileSync(path.join(D, 'js', f + '.js'), 'utf8')).join('\n') + ';globalThis.X={Game,PERKS,UPS,BOONS,MAP,rawCost,NAV,WEAPONS};', { filename: 'all.js' });
+vm.runInThisContext(names.map(f => fs.readFileSync(path.join(D, 'js', f + '.js'), 'utf8')).join('\n') + ';globalThis.X={ROW,Game,PERKS,UPS,BOONS,MAP,rawCost,NAV,WEAPONS};', { filename: 'all.js' });
 function ctx() { let f = 12; const g = { addColorStop() { } }, o = { measureText: t => ({ width: String(t).length * f * .9, actualBoundingBoxAscent: f, actualBoundingBoxDescent: 2 }), createLinearGradient: () => g, createRadialGradient: () => g, createPattern: () => g, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; return new Proxy(o, { get: (t, k) => k in t ? t[k] : () => { }, set: (t, k, v) => { if (k === 'font') f = parseFloat(/([\d.]+)px/.exec(v)?.[1] || 12); t[k] = v; return true; } }); }
 function mk(w, h) { const c = ctx(); return { width: w, height: h, getContext: () => c, getContextData: () => new Uint8Array(w * h * 4) }; }
 const ext = { vertexAttribDivisorANGLE() { }, drawElementsInstancedANGLE() { }, drawArraysInstancedANGLE() { } }, gl = () => new Proxy({ getExtension: n => n === 'OES_vertex_array_object' ? null : ext, getShaderParameter: () => true, getProgramParameter: (p, k) => k === 'L' ? true : 0, getUniformLocation: () => ({}), getAttribLocation: () => 0, getActiveUniform: () => ({ name: 'u' }), getParameter: () => 16, getShaderInfoLog: () => '', getProgramInfoLog: () => '', checkFramebufferStatus: () => 1, FRAMEBUFFER_COMPLETE: 1, LINK_STATUS: 'L' }, { get: (t, k) => k in t ? t[k] : /^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => ({}) });
@@ -13,11 +13,14 @@ const game = (W = 390, H = 844) => {
   g.hit = id => [...U.hits].reverse().find(q => q.id === id); g.tap = id => { g.d(); const q = g.hit(id); assert(q, '沒有 ' + id + '：' + U.hits.map(k => k.id)); U.down(q.x + q.w / 2, q.y + q.h / 2); U.up(); g.d(); }; g.boss = () => { while (S.s.stage % 5 !== 4) S.s.stage++; S.spawnBeast(true); S.p.x = X.MAP.beast[0] + 1; S.p.z = X.MAP.beast[1] + 6; g.run(80); assert(S.b.info.boss && S.b.st !== 'dead', '獸王沒出來'); }; g.run(3); return g;
 };
 const three = [X.BOONS[0].id, X.BOONS[1].id, X.BOONS[2].id];
-test('打王時也能選升階獎勵：不會自己跳出來，選的時候遊戲停住，可以連著選，也可以先不選', () => {
+test('打王時也能選升階獎勵：不會自己跳出來，按了才出現在手邊，可以連著選，也可以先不選；打完會再拿出來', async () => {
+  const beat = () => new Promise(r => setTimeout(r, 1));
   for (const [W, H] of [[390, 844], [360, 640], [844, 390], [1280, 800]]) {
-    const g = game(W, H), S = g.sim, U = g.hud, s = S.s; g.boss(); s.pick = 3; s.rank = Math.max(s.rank, 5); s.offer = three.slice(); g.run(20); assert(!U.modal, '自己跳出來'); const q = g.hit('bnO'); assert(q && q.h >= 40 && q.w >= 120, '按鈕太小'); assert(q.y + q.h < H * .55, '擋到拇指'); g.tap('bnO'); assert.equal(U.modal.k, 'boon');
-    const t = S.time, hp = S.b.hp, sum = () => X.BOONS.reduce((a, b) => a + S.bo(b.id), 0), n0 = sum(); g.run(60); assert.equal(S.time, t); assert.equal(S.b.hp, hp); for (let i = 1; i <= 2; i++) { g.tap('b' + s.offer[1]); assert.equal(sum(), n0 + i); assert.equal(s.pick, 3 - i); assert.equal(U.modal.k, 'boon'); g.d(); assert(!g.hit('b' + s.offer[1]), '剛換的牌馬上就能按到'); g.run(25); }
-    g.tap('go'); assert(!U.modal); assert.equal(s.pick, 1); g.run(5); assert(S.time > t); g.tap('bnO'); g.run(25); g.tap('b' + s.offer[0]); assert.equal(s.pick, 0); assert(!U.modal); g.run(5); assert(!g.hit('bnO'));
+    const g = game(W, H), S = g.sim, U = g.hud, s = S.s, at = [W, H].join('×') + ' ', k = () => X.ROW.st(U).k, sum = () => X.BOONS.reduce((a, b) => a + S.bo(b.id), 0); g.boss(); X.ROW.fold(U); g.run(12); s.pick = 3; s.rank = Math.max(s.rank, 5); s.offer = three.slice(); g.run(30); assert(!U.modal && k() !== 'pick', at + '自己跳出來');
+    const q = g.hit('bnO'); assert(q && q.h >= 40 && q.w >= 120, at + '按鈕太小'); g.tap('bnO'); assert.equal(k(), 'pick'); assert(!U.modal, '不該再開視窗'); const t = S.time, n0 = sum(); g.run(25); assert(S.time > t, '遊戲不該停');
+    for (let i = 0; i < 3; i++) { const b = g.hit('rw' + i); assert(b, at + '沒有第 ' + i + ' 張'); assert(b.w >= 60 && b.h >= 80 && b.x >= 0 && b.x + b.w <= W && b.y >= H * .4 && b.y + b.h <= H + 12, at + JSON.stringify([b.x, b.y, b.w, b.h])); }
+    for (let i = 1; i <= 2; i++) { g.tap('rw1'); assert.equal(sum(), n0 + i); assert.equal(s.pick, 3 - i); await beat(); g.d(); assert(!g.hit('rw1'), at + '剛換的牌馬上就能按到'); if (k() !== 'pick') { g.run(12); if (k() !== 'pick') g.tap('bnO'); } g.run(25); }
+    X.ROW.fold(U); g.run(12); assert.equal(s.pick, 1); assert(k() !== 'pick'); /* 打完再拿出來 */ S.b.t0 = -99; S.b.h0 = 1; for (let i = 0; i < 40 && S.b.info.boss; i++) { S.hurt(S.b.max, 0, -12, 1); g.run(8); } let seen = false; for (let i = 0; i < 60 && !seen; i++) { g.run(5); seen = k() === 'pick'; } assert(seen, at + '打完沒有再拿出來'); g.run(25); g.tap('rw0'); assert.equal(s.pick, 0); g.run(20); assert(!g.hit('bnO'));
   }
 });
 test('獸骨：×1、×10、×100、最多都不會多花，也不會超過上限；寫的價錢就是付的價錢', () => {

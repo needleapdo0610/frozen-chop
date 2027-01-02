@@ -16,11 +16,11 @@ const ARM = (() => {
   return {
     by, list, more, C, foes: mk,
     /* 出手有多快：每秒幾份 */
-    rate: (S, W) => S.st.aspd * (S.frenzy > 0 ? 1.8 : 1) * (S.pk(W, 0) === 'b' ? 1.1 : 1) / (W.cd * BAL.chop) * (S.p.rage > 0 ? RAGE.rate * RAGE.dmg : 1),
+    rate: (S, W) => S.st.aspd * (S.frenzy > 0 ? 1.8 : 1) * (S.pkr(W, 0) === 'b' ? 1.1 : 1) / (W.cd * BAL.chop) * (S.p.rage > 0 ? RAGE.rate * RAGE.dmg : 1),
     /* 走路和出手的快慢：動作要跟著手速變快，但不要快到看不清楚 */
-    pace: (S, W) => Math.min(2.2, Math.pow(S.st.aspd, .5) * (S.frenzy > 0 ? 1.35 : 1) * (S.pk(W, 0) === 'b' ? 1.08 : 1)),
+    pace: (S, W) => Math.min(2.2, Math.pow(S.st.aspd, .5) * (S.frenzy > 0 ? 1.35 : 1) * (S.pkr(W, 0) === 'b' ? 1.08 : 1)),
     /* 把 q 份打到一個目標身上。所有傷害都從 Sim.strike 出去，寶箱、潛能、屬性才接得到 */
-    pay(S, f, q, o = {}) { if (!(q > 0) || f.wild && f.wild.st === 'dead') return false; const p = S.p, b = S.b; if (f.beast && b.st !== 'on') return false; p.pay = { f, q, ...o }; const go = () => S.strike(o.w || S.wep(), S.b, S.b.size, BAL.chop); try { f.wild ? WILD.hit(S, f.wild, go) : go(); } finally { p.pay = null; } /* 倒下的馬上拿掉，不然野區同一格還會讓牠走一步、又活過來 */ if (f.wild && f.wild.st === 'dead') { const w = WILD.now ? WILD.now(S) : S.wld; w.C = w.C.filter(c => c !== f.wild); } return p.paySup; },
+    pay(S, f, q, o = {}) { if (!(q > 0) || f.wild && f.wild.st === 'dead') return false; const p = S.p, b = S.b; if (f.beast && b.st !== 'on') return false; p.pay = { f, q, ...o }; const go = () => S.strike(o.w || S.wep(), S.b, S.b.size, BAL.chop); try { f.wild ? WILD.hit(S, f.wild, go) : go(); } finally { p.pay = null; } /* 倒下的馬上拿掉，不然野外同一格還會讓牠走一步、又活過來 */ if (f.wild && f.wild.st === 'dead') { const w = WILD.now ? WILD.now(S) : S.wld; w.C = w.C.filter(c => c !== f.wild); } return p.paySup; },
     /* 一次打一群：第一隻算完整的，後面每隻都算 k 份 */
     near(S, x, z, r) { return mk(S).map(f => [f.gap(x, z), f]).filter(q => q[0] < r).sort((a, b) => a[0] - b[0]).map(q => q[1]); },
     /* 砍樹：半徑 r 內每棵砍 n 下，回傳砍到幾棵 */
@@ -43,12 +43,12 @@ const ARM = (() => {
     stat(S) { const s = S.s; if (!s.arm || typeof s.arm !== 'object') s.arm = {}; const a = s.arm; for (const k of ['tree', 'mob', 'boss', 'ouch', 'walk', 'pack', 'row', 'at']) if (!Number.isFinite(a[k])) a[k] = 0; return a; },
     /* 直接給一把（商店、釣魚攤兌換都用這個）。已經有就回傳 false */
     give(S, id) { const q = by[id]; if (!q || S.s.own[id]) return false; S.s.own[id] = 1; this.stat(S).at = Math.max(1, S.s.time); if (S.s.pc) S.s.pc.l = S.s.time; S.ev('newWep', q.w); return true; },
-    /* 野區的小怪：WILD.hit(S, 小怪, fn) 把 fn 裡打出去的傷害算到那一隻身上 */
+    /* 野外的小怪：WILD.hit(S, 小怪, fn) 把 fn 裡打出去的傷害算到那一隻身上 */
     hookWild() { if (this.wlOn || typeof WILD === 'undefined' || !WILD.hit) return; this.wlOn = 1; let n = 0; const now = S => WILD.now ? WILD.now(S) : S.wld || null, on = S => { const w = now(S); return w && w.on ? w : null; }; this.zone = (rg, p, S) => rg === 9 && !!on(S); more.push(S => { const w = on(S); return w && w.st === 'fight' ? w.C.filter(c => c.st !== 'dead' && c.t >= 0).map(c => ({ x: c.x, z: c.z, r: c.r, small: 1, wild: c, gold: c.k === 'gold', key: c.ak || (c.ak = 'w' + ++n), gap: (x, z) => Math.hypot(x - c.x, z - c.z) - c.r, at: () => [c.x, .35 + c.r, c.z], push: (dx, dz) => { if (c.k !== 'boss') { c.kx = dx; c.kz = dz; } }, hurt: (v, far) => S.hurt(v, c.x, c.z, 0, { ...far, hx: c.x, hz: c.z }) })) : []; }); for (const q of list) if (q.wild) q.wild(q.w, q); },
   };
 })();
 globalThis.ARM = ARM;
-/* 舊的八把也標好定位，選單、野區、武器畫面都看同一個欄位 */
+/* 舊的八把也標好定位，選單、野外、武器畫面都看同一個欄位 */
 for (const q of WEAPONS) q.role = ARM.role(q.id);
 
 /* ================= 規則 ================= */
@@ -56,7 +56,7 @@ for (const q of WEAPONS) q.role = ARM.role(q.id);
   const P = Sim.prototype, wrap = (k, f) => { const o = P[k]; if (typeof o !== 'function') { console.warn('arms.js：找不到 Sim.' + k); return; } P[k] = function (...a) { return f.call(this, o, ...a); }; };
   wrap('strike', function (o, W, b, s, cdW) {
     if (!W.arm) return o.call(this, W, b, s, cdW); const p = this.p, y = p.pay; if (!y) return; const f = y.f, h = f.at(y.x ?? p.x, y.z ?? p.z); p.hits++; const sup = p.hits % W.every === 0 && !y.soft; p.paySup = sup; let pw = this.power(W) * y.q * (y.k || 1);
-    if (sup) { pw *= W.sup * (this.pk(W, 1) === 'a' ? 1.4 : 1); if (f.beast && W.stag) b.cd = Math.max(b.cd, .3) + W.stag * (p.rage > 0 ? .3 : 1); if (f.beast) for (let i = 0; i < W.drop; i++) this.dropSlice(p.x, p.z, this.sliceVal() * .5, 0); }
+    if (sup) { pw *= W.sup * (this.pkr(W, 1) === 'a' ? 1.4 : 1); if (f.beast && W.stag) b.cd = Math.max(b.cd, .3) + W.stag * (p.rage > 0 ? .3 : 1); if (f.beast) for (let i = 0; i < W.drop; i++) this.dropSlice(p.x, p.z, this.sliceVal() * .5, 0); }
     if (!y.free) this.charge(W); if (f.beast) this.chip(BAL.chop * y.q * W.ice * (y.ice || 1) * (sup ? 1.6 : 1)); const mn = b.max * BAL.mine * y.q * W.mine * (y.k || 1), ow = this.st.pd * pw; this.mS = mn / (ow + mn); f.hurt((ow + mn) * this.mix(0), { hx: h[0], hz: h[2], sup }, y.x ?? p.x, y.z ?? p.z);
   });
   wrap('load', function (o, ...a) { this.A = null; const r = o.apply(this, a); ARM.stat(this); return r; });
@@ -157,8 +157,8 @@ ARM.add({
   geo(g, e, T, p) { const P = ARM.pal; ARM.geo.mitt(g, T); g.at(0, .36, .02, q => q.ball(.25, .25, .25, hex(0xfafcff), 12)); g.at(.1, .45, .2, q => q.ball(.05, .05, .03, hex(0xd6e4ff), 6)); if (T > 1) for (const s of [-1, 1]) g.at(s * .2, .3, .1, q => q.box(.09, .09, .09, P.GW[T], .02)); if (T > 3) P.gem(e, 0, .68, 0, .08, P.GW[T]); if (p[0] !== '-') e.at(0, .36, .02, q => q.tf(k => k.rx(.5), v => v.torus(.27, .022, P.PK[p[0]], 16, 4))); if (p[1] !== '-') for (const s of [-1, 1]) P.gem(e, s * .16, -.24, 0, .06, P.PK[p[1]]); },
   step(S, p, A, dt, c) {
     const D = this, W = c.W; A.boom = Math.max(0, A.boom - dt); for (const k in A.hit) if ((A.hit[k] -= dt) <= 0) delete A.hit[k]; if (A.a === null) A.a = p.rot; if (!c.on) { A.q = Math.max(0, A.q - dt * 6); A.big = 0; A.r = D.rad(A.q); return; }
-    A.big = clamp(A.big + (c.rage ? dt * 2.5 : -dt * 3), 0, 1); { /* 站在樹王旁邊：雪球轉過去頂著牠 */ const K = S.K; if (!c.mv && K && K.st === 'up' && dist(p.x, p.z, K.x, K.z) < 4 && S.region(p.x, p.z) === 3) A.a = angLerp(A.a, Math.atan2(K.x - p.x, K.z - p.z), Math.min(1, dt * 6)); } if (c.mv) A.a = angLerp(A.a, Math.atan2(c.dx, c.dz), Math.min(1, dt * (c.rage ? 6 : 9)));
-    if (c.mv && A.boom <= 0) A.q = Math.min(D.MAX * (c.rage ? 1.6 : 1), A.q + c.rate * dt); else if (!c.rage && !c.mv) { /* 站著不動：捏小雪球丟出去，比推著滾弱很多 */ if (A.q > 1.3) A.q = Math.max(1.3, A.q - dt * .5); else A.q = Math.min(1.3, A.q + c.rate * dt * .5); A.idle = (A.idle || 0) + dt; if (A.idle > .8 && A.q >= 1.1) { const f = ARM.near(S, p.x, p.z, W.reach + .8)[0]; if (f) { const h = f.at(p.x, p.z), q = Math.min(A.q, 1.3); A.toss = { a: [A.x, A.r + .3, A.z], b: h, t: 0, r: A.r }; A.q = 0; A.boom = .18; p.rot = A.a = Math.atan2(h[0] - p.x, h[2] - p.z); ARM.pay(S, f, q, { k: .8, soft: 1, free: 1 }); ARM.say(S, W, 'mob', { x: h[0], z: h[2] + .3, r: .4 }); } } } if (c.mv) { A.idle = 0; AH.flick(S, p, A, c, W, dt); } if (A.toss && (A.toss.t += dt / .18) >= 1) A.toss = null;
+    A.big = clamp(A.big + (c.rage ? dt * 2.5 : -dt * 3), 0, 1); { /* 站在樹王旁邊：雪球轉過去頂著牠 */ const K = S.K; if (!c.mv && K && K.st === 'up' && dist(p.x, p.z, K.x, K.z) < 4 && S.region(p.x, p.z) === 3) A.a = angLerp(A.a, Math.atan2(K.x - p.x, K.z - p.z), Math.min(1, dt * 6)); } const near = c.rage && ARM.near(S, p.x, p.z, 5)[0]; if (near) { /* 雪崩：自己往最近的那隻滾 */ const h = near.at(p.x, p.z); A.a = angLerp(A.a, Math.atan2(h[0] - p.x, h[2] - p.z), Math.min(1, dt * 9)); } else if (c.mv) A.a = angLerp(A.a, Math.atan2(c.dx, c.dz), Math.min(1, dt * (c.rage ? 6 : 9)));
+    if ((c.mv || c.rage) && A.boom <= 0) A.q = Math.min(D.MAX * (c.rage ? 1.6 : 1), A.q + c.rate * dt); else if (!c.rage && !c.mv) { /* 站著不動：捏小雪球丟出去，比推著滾弱很多 */ if (A.q > 1.3) A.q = Math.max(1.3, A.q - dt * .5); else A.q = Math.min(1.3, A.q + c.rate * dt * .5); A.idle = (A.idle || 0) + dt; if (A.idle > .8 && A.q >= 1.1) { const f = ARM.near(S, p.x, p.z, W.reach + .8)[0]; if (f) { const h = f.at(p.x, p.z), q = Math.min(A.q, 1.3); A.toss = { a: [A.x, A.r + .3, A.z], b: h, t: 0, r: A.r }; A.q = 0; A.boom = .18; p.rot = A.a = Math.atan2(h[0] - p.x, h[2] - p.z); ARM.pay(S, f, q, { k: .8, soft: 1, free: 1 }); ARM.say(S, W, 'mob', { x: h[0], z: h[2] + .3, r: .4 }); } } } if (c.mv) { A.idle = 0; AH.flick(S, p, A, c, W, dt); } if (A.toss && (A.toss.t += dt / .18) >= 1) A.toss = null;
     A.r = D.rad(A.q) * (1 - A.big) + 2.5 * A.big; const d = A.r + .5; A.x = p.x + Math.sin(A.a) * d; A.z = p.z + Math.cos(A.a) * d; A.roll += c.v * dt / Math.max(.4, A.r); if (A.boom > 0) return;
     /* 輾小怪和樹：碰到就算，同一隻半秒算一次 */
     for (const f of ARM.foes(S)) { const g = f.gap(A.x, A.z) - A.r; if (g > (f.beast ? .12 : .6) || A.hit[f.key]) continue; if (!f.beast) { const k = c.rate * (.34 + .52 * clamp(A.q / D.MAX, 0, 1)); if (A.q < .4) continue; A.hit[f.key] = .45; ARM.pay(S, f, k, { x: A.x, z: A.z, free: 1, soft: 1 }); const a = Math.atan2(f.x - p.x, f.z - p.z); f.push(Math.sin(a) * 7, Math.cos(a) * 7); A.mob = (A.mob || 0) + 1; if (A.mob % 6 === 0) S.charge(W); ARM.say(S, W, 'mob', { x: f.x, z: f.z, r: A.r }); if (!c.rage) A.q = Math.max(0, A.q - .08); continue; }
@@ -182,7 +182,7 @@ ARM.add({
 ARM.add({
   W: { id: 'lid', name: '鍋蓋飛盤', dmg: 1.12, mine: .92, reach: 7.2, ice: .95, need: 16, every: 6, sup: 1.8, drop: 3, stag: .3, rage: '滿天鍋蓋', tr: [5, 5, 1, 2, 1], best: '怪越多彈越多下，接住就多一個', weak: '漏接一個就少一個', note: '飛回來的圈圈要去接，最多同時五個', how: '打倒 40 隻巨獸' },
   uq: { n: '巨鍋罩頂', every: 8, k: .53, t: '每 8 下，天上罩下一個大鍋蓋' }, pot: 'chase', prop: ['lid', 2],
-  role: 'mob', stat: [4, 4, 2, 3], hs: 1.5, col: [1, .85, .45], up: ['飛盤手', 240], need: 40, min: 10, unit: '隻', get: S => S.s.kills, wild(W, q) { W.how = '打倒 40 隻野區小怪'; q.get = S => S.s.wl && S.s.wl.k || 0; },
+  role: 'mob', stat: [4, 4, 2, 3], hs: 1.5, col: [1, .85, .45], up: ['飛盤手', 240], need: 40, min: 10, unit: '隻', get: S => S.s.kills, wild(W, q) { W.how = '打倒 40 隻野外小怪'; q.get = S => S.s.wl && S.s.wl.k || 0; },
   tiers: ['鍋蓋帶藍光，拖出光尾', '鍋蓋變金，打中爆火星', '第六下切出十字光', '第六下引下落雷', '極光鍋蓋，一路留下光痕'],
   F: [0, .72, .88, 1, 1.1, 1.18], init: () => ({ n: 1, hand: 1, L: [], cd: 0, turn: R() * 6, pop: 0, combo: 0, orb: 0, tk: 0, hand0: 1 }),
   geo(g, e, T, p) { const P = ARM.pal; g.at(0, .42, 0, q => q.tf(k => k.rx(1.5708), v => ARM.geo.lid(v, T))); if (T > 3) P.gem(e, 0, .42, .36, .08, P.GW[T]); if (p[0] !== '-') e.at(0, .42, .02, q => q.tf(k => k.rx(1.5708), v => v.torus(.55, .02, P.PK[p[0]], 20, 4))); if (p[1] !== '-') P.gem(e, 0, -.12, 0, .07, P.PK[p[1]]); },
@@ -386,7 +386,7 @@ if (typeof View !== 'undefined') { const o = View.prototype.render; View.prototy
 
   /* ---- 10 閃電手套：雙拳快打，往前噴一大片電（代號沿用 skate，舊存檔的等級、屬性才接得上；玩法和特效在 gloves.js） ---- */
   ARM.add({
-    W: { id: 'skate', name: '閃電手套', dmg: 1.7, mine: 1.1, reach: 7.4, ice: 1, need: 8, every: 4, sup: 1.6, drop: 3, stag: .3, rage: '霹靂大電拳', tr: [5, 5, 3, 3, 1], best: '怪從前面一整片來，隔很遠就能掃', weak: '一次只打一個方向，背後沒人顧', note: '打越多電越滿，大招一拳轟飛一整排', how: '走滿 5 公里，磨出一身靜電' },
+    W: { id: 'skate', name: '閃電手套', dmg: 1.7, mine: 1.1, reach: 7.4, ice: 1, need: 8, every: 4, sup: 1.6, drop: 3, stag: .3, rage: '霹靂大電拳', tr: [5, 5, 3, 3, 1], best: '出拳很快，電自己跳去打整群', weak: '一次只打一個方向，背後沒人顧', note: '打越多電越滿，大招一拳轟飛一整排', how: '走滿 5 公里，磨出一身靜電' },
     role: 'both', stat: [5, 4, 4, 4], hs: 1.05, col: [1, .84, .25], up: ['快拳', 1900], need: 5000, min: 30, unit: '公尺', get: (S, a) => a.walk, uq: { n: '天降大拳套', every: 4, k: .27, t: '每 4 次重拳，天上掉下一隻大拳套' }, pot: 'quake', prop: ['skate', 2],
     tiers: ['電變藍，線圈發光', '手套鑲金邊，重拳爆火星', '每拳多電兩隻', '重拳引下落雷', '極光手套，電是極光色'],
     init: () => ({}), step() { },
@@ -404,7 +404,7 @@ if (typeof View !== 'undefined') { const o = View.prototype.render; View.prototy
       const W = c.W, pc = Math.min(1.6, c.pace), T = c.tier; if (!c.on) { A.st = 0; A.q = 0; A.b = 0; return; } A.q = Math.min(3.2, A.q + c.rate * dt); A.b = clamp(A.b + (c.rage ? dt * 3 : -dt * 3), 0, 1); A.t += dt;
       if (A.st === 0) { const L = ARM.near(S, p.x, p.z, W.reach), tr = L.length ? null : ARM.tree(S, p.x, p.z, W.tr[0]); if (!L.length && !tr || A.t < .22) return; /* 丟到怪最多的地方 */ let b = L[0] || tr, bn = -1; for (const f of L.slice(0, 8)) { let n = 0; for (const g of L) if (Math.hypot(g.x - f.x, g.z - f.z) < 3) n++; if (n > bn) { bn = n; b = f; } } let x = b.x, z = b.z; if (b.beast) { const a = Math.atan2(p.x - b.x, p.z - b.z), h = b.at(p.x, p.z); x = h[0] + Math.sin(a) * 1.1; z = h[2] + Math.cos(a) * 1.1; } A.st = 1; A.t = 0; A.x = x; A.z = z; A.a = [p.x, 1.6, p.z]; p.swing = 1; p.rot = Math.atan2(x - p.x, z - p.z); ARM.say(S, W, 'throw', { x: p.x, z: p.z }); return; }
       if (A.st === 1) { if (A.t > .3) { A.st = 2; A.t = 0; A.tk = 0; ARM.say(S, W, 'land', { x: A.x, z: A.z }); } return; }
-      if (c.rage && A.st === 2) { A.t = Math.min(A.t, .5); const f = ARM.near(S, A.x, A.z, 7)[0]; if (f && f.small) { const k = Math.min(1, dt * 1.6); A.x = lerp(A.x, f.x, k); A.z = lerp(A.z, f.z, k); } }
+      if (c.rage && A.st === 2) { const f = ARM.near(S, A.x, A.z, 7)[0]; if (f) A.t = Math.min(A.t, .5); /* 鍋邊沒有怪了就收鍋，往主角身邊再丟一次 */ if (f && f.small) { const k = Math.min(1, dt * 1.6); A.x = lerp(A.x, f.x, k); A.z = lerp(A.z, f.z, k); } }
       const R0 = (T > 2 ? 4.6 : 4) + 4 * A.b, r1 = 1.7 + 1.9 * A.b; for (const f of ARM.foes(S)) { if (!f.small) continue; const dx = A.x - f.x, dz = A.z - f.z, d = Math.hypot(dx, dz); if (d < R0 && d > .5) { const v = 4.2 + 3 * A.b; f.push(dx / d * v + dz / d * 1.6, dz / d * v - dx / d * 1.6); } }
       A.tk -= dt * pc; const T2 = 1.7 / pc, end = A.t > T2; if (A.tk > 0 && !end) return; A.tk = .3; const H = ARM.near(S, A.x, A.z, r1), tr = ARM.trees(S, A.x, A.z, 2.4, 2, 5), q = A.q; if (H.length) { A.q = 0; let sup = 0; H.slice(0, 12).forEach((f, i) => { const r = ARM.pay(S, f, q * (f.beast ? .87 : i ? .95 : 1), { x: A.x, z: A.z, free: !end || i > 0, soft: !end || i > 0 }); if (!i) sup = r; }); ARM.say(S, W, end ? 'serve' : 'boil', { x: A.x, z: A.z, n: H.length, sup, big: A.b }); } else if (tr) { if (end) S.charge(W); ARM.say(S, W, 'boil', { x: A.x, z: A.z, n: 0, big: 0 }); } if (end) { A.st = 0; A.t = 0; }
     },
@@ -573,7 +573,7 @@ if (typeof Hud !== 'undefined') {
     };
   };
 }
-/* 後面才載入的零件：試打場和野區都在第一次開局時接上 */
+/* 後面才載入的零件：試打場和野外都在第一次開局時接上 */
 {
   /* 釣魚攤（fish.js）有在的話，大凍魚改成拿魚去換 */
   const fishy = () => { const q = ARM.by.fish; if (ARM.fiOn || !q || typeof FISHY === 'undefined' || !FISHY.owned) return; ARM.fiOn = 1; q.need = 1; q.unit = '次'; q.w.how = '拿魚去魚攤換'; q.get = S => FISHY.owned(S, 'cold') ? 1 : 0; };
@@ -626,13 +626,14 @@ if (typeof Hud !== 'undefined') {
 
   /* ---- 菜刀：千層切 ---- */
   U.u_blade = {
-    name: '千層切', old: '亂斬', say: '一直畫刀痕先不扣血，收刀那一刻一起爆',
+    name: '千層切', old: '亂斬', say: '一刀一刀切，收刀那一刻刀痕一起爆',
     init: () => ({ L: [], cut: 0, sd: 1, n: 0 }),
     step(S, p, u, dt, c) {
       const { W, f } = c, pc = Math.min(1.6, Math.pow(S.st.aspd, .35)); for (const l of u.L) l.t += dt; if (u.L.length > 26) u.L.shift(); u.cut -= dt * pc; const fire = c.end || u.left < .3 && !u.fired;
-      /* 已經夠打死就提早收刀，不會白等 */ const b = S.b, est = f && f.beast && !(typeof DMY !== 'undefined' && DMY.busy) ? S.st.pd * S.power(W) * u.q * ev(W) * S.mix(0) : 0;
-      if (f && !u.fired && u.left >= .3 && u.cut <= 0) { u.cut = .15; u.n++; u.sd = -u.sd; p.swing = 1; const G = f.beast ? [f] : ARM.near(S, p.x, p.z, W.reach + 1.4).slice(0, 5); for (const g of G) { const r = g.beast ? 2.7 * S.b.size : .8, h = g.beast ? (2.7 + R() * 1.9) * S.b.size : .8, a = (.25 + R() * .85) * u.sd, x = g.x + (R() - .5) * r * .5, z = g.z + (g.beast ? 3.9 * S.b.size : .8); u.L.push({ a: [x - Math.cos(a) * r, h - Math.sin(a) * r * .85, z], b: [x + Math.cos(a) * r, h + Math.sin(a) * r * .85, z], t: 0, k: g.key, s: g.beast ? 1 : .5 }); } say(S, u, 'cut', { x: f.x, z: f.z, n: u.n }); }
-      if (f && u.q > .5 && (fire || est > b.hp * 1.02 && u.n > 3)) { const q = u.q; u.q = 0; u.fired = fire ? 1 : 0; const L = f.beast ? [f] : ARM.near(S, p.x, p.z, W.reach + 2.4); area(S, u, W, L, q, .8); if (f.beast) for (let i = 0; i < 6; i++) S.dropSlice(p.x, p.z, S.sliceVal() * .5, 0); say(S, u, 'boom', { x: f.x, z: f.z, n: u.n, L: u.L.slice(-14).map(l => [l.a, l.b]), s: f.beast ? S.b.size : .5 }); u.L = []; u.n = 0; }
+      /* 已經夠打死、或存的已經超過王這一刻扣得掉的，就先收刀爆一次，再接著切 */ const b = S.b, est = f && f.beast && !(typeof DMY !== 'undefined' && DMY.busy) ? S.st.pd * S.power(W) * u.q * ev(W) * S.mix(0) : 0;
+      if (f && !u.fired && u.left >= .3 && u.cut <= 0) { u.cut = .15; u.n++; u.sd = -u.sd; p.swing = 1; const G = f.beast ? [f] : ARM.near(S, p.x, p.z, W.reach + 1.4).slice(0, 5); for (const g of G) { const r = g.beast ? 2.7 * S.b.size : .8, h = g.beast ? (2.7 + R() * 1.9) * S.b.size : .8, a = (.25 + R() * .85) * u.sd, x = g.x + (R() - .5) * r * .5, z = g.z + (g.beast ? 3.9 * S.b.size : .8); u.L.push({ a: [x - Math.cos(a) * r, h - Math.sin(a) * r * .85, z], b: [x + Math.cos(a) * r, h + Math.sin(a) * r * .85, z], t: 0, k: g.key, s: g.beast ? 1 : .5 }); } say(S, u, 'cut', { x: f.x, z: f.z, n: u.n });
+        /* 王：每一刀當場就扣六成，剩下的留在刀痕裡，收刀一起爆（一直不扣血，王舉盾、換招的時候會整段浪費） */ if (f.beast) { const m = Math.max(0, u.q - (u.q0 || 0)) * .6; if (m > 0) { hit(S, u, W, f, m); u.q -= m; } u.q0 = u.q; } }
+      if (f && u.q > .5 && (fire || est > b.hp * 1.02 && u.n > 3 || est > 0 && b.info.boss && u.n >= 14 && est >= S.room(b))) { const q = u.q * (f.beast ? 1.4 : 1); u.q = u.q0 = 0; u.fired = fire ? 1 : 0; const L = f.beast ? [f] : ARM.near(S, p.x, p.z, W.reach + 2.4); area(S, u, W, L, q, .8); if (f.beast) for (let i = 0; i < 6; i++) S.dropSlice(p.x, p.z, S.sliceVal() * .5, 0); say(S, u, 'boom', { x: f.x, z: f.z, n: u.n, L: u.L.slice(-14).map(l => [l.a, l.b]), s: f.beast ? S.b.size : .5 }); u.L = []; u.n = 0; }
     },
     draw(K, u, S, p, t) { const T = S.wtier('blade'), c = T ? TCOL.blade[T] : [1, .8, .3]; for (const l of u.L) { const k = clamp(l.t / .07, 0, 1), e = [lerp(l.a[0], l.b[0], k), lerp(l.a[1], l.b[1], k), l.a[2]], w = (l.t < .16 ? 7 : 2.4 + Math.sin(t * 20 + l.a[1] * 9) * .4) * l.s; K.line(l.a, e, w, c); K.line(l.a, e, w * .4, W1); } },
     fx(v, d) {

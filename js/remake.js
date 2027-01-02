@@ -7,14 +7,14 @@
    這樣一秒打十幾下，潛能、屬性、大招次數都不會跟著多十倍。傷害一樣用「份」算，總量由 ARM.rate 管著。 */
 'use strict';
 const RM = {
-  on: true, busy: 0, /* 只開使用者說好的幾把：null＝全開；apply.mjs --two 會改成獵槍和風箏，其他武器維持線上的樣子 */ only: { gun: 1, kite: 1 }, ids: {}, W1: [1, 1, 1],
+  on: true, busy: 0, /* 只開使用者說好的幾把：null＝全開；apply.mjs --two 會改成獵槍和風箏，其他武器維持線上的樣子 */ only: { gun: 1, kite: 1, axe: 1, hammer: 1, whis: 1, spear: 1, pan: 1 }, ids: {}, W1: [1, 1, 1],
   /* 武器屬性／潛能的共用倍率。寶箱那邊把數字放在 CHEST.cur(S) 裡，這裡統一讀；沒有就是預設，不會查到空的。
      wspd 攻速倍率、wrng 範圍倍率、wtgt 多打幾隻、whop 連鎖多跳幾次、wshot 多幾發、wfill 大招累積倍率 */
   MOD: { wspd: 1, wrng: 1, wtgt: 0, whop: 0, wshot: 0, wfill: 1 },
   mod(S) { const c = typeof CHEST !== 'undefined' && CHEST.cur ? CHEST.cur(S) : null, D = this.MOD, o = this._m || (this._m = {}); for (const k in D) { const v = c ? c[k] : undefined, x = +(v === undefined ? D[k] : v); o[k] = Number.isFinite(x) ? D[k] ? clamp(x, .5, 3) : clamp(x, 0, 12) : D[k]; } return o; },
   mine(S) { const W = S.wep(); return !!(W && this.ids[W.id]); },
   /* 小快打：q 份打在一個目標上 */
-  tick(S, f, q, o = {}) {
+  tick(S, f, q, o = {}) { this.tk = f.key;
     if (!(q > 0) || f.wild && f.wild.st === 'dead') return false; const p = S.p, b = S.b; if (f.beast && b.st !== 'on') return false; const x = o.x ?? p.x, z = o.z ?? p.z;
     const go = () => {
       const W = S.wep(), h = f.at(x, z), pw = S.power(W) * q; if (f.beast) S.chip(BAL.chop * q * W.ice); const mn = S.b.max * BAL.mine * q * W.mine, ow = S.st.pd * pw; S.mS = mn / (ow + mn); let d = (ow + mn) * S.mix(0);
@@ -26,7 +26,7 @@ const RM = {
     /* 一秒十幾下：巨獸是一直抖，不是一直白閃 */ if (f.beast) { b.punch = Math.max(pu, .3 + (S.time * 23 % 1) * .3); b.flash = Math.max(fl, .3); } this.sweep(S, f); return true;
   },
   /* 重的一下：q 份傷害，qv 是這一輪總共打了幾份（寶箱潛能照這個算） */
-  beat(S, f, q, qv, o = {}) { const p = S.p, g = { ...f, hurt(v, far, x, z) { if (p.pay) { p.pay.q = Math.max(q, qv || q); p.pay.k = 1; } f.hurt(v, far, x, z); } }; this.busy++; let r; try { r = ARM.pay(S, g, q, o); } finally { this.busy--; } this.sweep(S, f); return r; },
+  beat(S, f, q, qv, o = {}) { this.tk = f.key; const p = S.p, g = { ...f, hurt(v, far, x, z) { if (p.pay) { p.pay.q = Math.max(q, qv || q); p.pay.k = 1; } f.hurt(v, far, x, z); } }; this.busy++; let r; try { r = ARM.pay(S, g, q, o); } finally { this.busy--; } if (o.free || r || S.wep().id === 'gun') (S._rt || (S._rt = {})).end = S.time; this.sweep(S, f); return r; },
   /* 掉肉補齊：原本每次重擊會多掉肉，現在重擊變少，改成邊打邊掉，一分鐘掉的跟以前一樣多 */
   MEAT: { whis: 25, kite: 12, gun: 68, bow: 42, staff: 47, hammer: 95, blade: 24, twin: 34, axe: 84, spear: 38 },
   meat(S, W, dt, c) { const m = RM.MEAT[W.id], b = S.b, B = MAP.beast; if (!m || !c.on || b.st !== 'on') return; if (Math.hypot(S.p.x - B[0], S.p.z - B[1]) - 2 * b.size > W.reach + 1) return; S._mt = (S._mt || 0) + dt * m / 30 * c.pace / RM.MP; /* 大招的時候先存著，最後那一下一次噴出來；總數不變 */ if (c.rage && RM.hold[W.id] && S.A && !(S.A.u && S.A.u.fin)) return; while (S._mt >= 1) { S._mt--; S.dropSlice(S.p.x, S.p.z, S.sliceVal() * .5, 0); } }, MP: 1.1, hold: { gun: 1, kite: 1 },
@@ -56,7 +56,13 @@ const RM = {
   keep(S, W, mk) { const o = S._rm; if (o && o.id === W.id && S.time - o.at < 9) return { ...mk, ...o }; return { at: S.time, ...mk }; },
   lim(L, n) { while (L.length > n) L.shift(); },
   /* 頭上只有一個數字，一直往上加；打一群的時候改成數幾隻 */
-  tally(v, d, x, y, z, S) {
+  /* 頭上那個總和什麼時候重新算：打完一輪（獵槍一句最後那一轟、風箏收尾的大落雷）、大招開始和結束、換一隻打。回傳 1＝重新算，2＝打到旁邊那幾隻，不算進來 */
+  turn(S) {
+    const g = S._rt || (S._rt = {}), k = this.tk + '/' + S.s.kills + '/' + S.wep().id, u = S.p.rage > 0, t = S.time, ago = t - (g.at ?? -9); if (k !== g.k && ago >= 0 && ago < .3) return 2;
+    const nw = k !== g.k || u !== g.u || g.end !== undefined && t !== g.end; if (nw) g.end = undefined; g.k = k; g.u = u; g.at = t; return nw ? 1 : 0;
+  },
+  tally(v, d, x, y, z, S, nw) {
+    if (nw && v.rmT) { /* 上一輪的數字往上飄走，新的從原來的位置開始加 */ for (const L of [v.texts, v.legacyTexts]) if (L) for (const k of L) if (k.rm) { k.rm = 0; k.t = .3; k.life = .8; k.y += 1.1; k.vx = .8; } v.rmT = null; }
     const t = v.t; let q = v.rmT; const col = typeof ELEM !== 'undefined' && S.elOf && S.elOf() && ELEM.by[S.elOf()] ? '#fff0b8' : '#ffe9a0'; if (!q || t - q.at > .55) { if (v.texts) v.texts = v.texts.filter(k => !k.rm); if (v.legacyTexts) v.legacyTexts = v.legacyTexts.filter(k => !k.rm); q = v.rmT = { sum: 0, n: 0, at: t, a: null }; } q.sum += d; q.n++; q.at = t; q.pop = 1; { const m = q.av || d; q.sv = Math.min(12, (q.sv || 0) + 2 * clamp(d / (m || 1), .4, 4)); q.sz = q.sz || 0; q.av = lerp(m, d, .12); } q.x = x; q.y = y; q.z = z; q.col = q.n > 60 ? '#ff9a4a' : q.n > 25 ? '#ffc94d' : col;
   },
 };
@@ -217,7 +223,7 @@ globalThis.RM = RM;
       };
       /* 雲飄去怪最多的地方 */ A.tg -= dt; if (A.tg <= 0) { A.tg = .25; let b = null, bs = -1; for (const f of L) { let s = f.beast ? 3 : 0; for (const g of L) if (Math.hypot(g.x - f.x, g.z - f.z) < 3.4) s++; s -= Math.hypot(f.x - A.x, f.z - A.z) * .12; if (s > bs) { bs = s; b = f; } } A.gx = b ? b.x : tr ? tr.x : p.x + Math.sin(p.rot + 2.6) * 1.8; A.gy = b && b.beast ? S.b.size : 0; A.wo = !L.length && (tr || A.u && A.u.wd) ? 1 : 0; A.gz = b ? b.z + (b.beast ? .6 : 0) : tr ? tr.z : p.z + Math.cos(p.rot + 2.6) * 1.8; } { const dx = A.gx - A.x, dz = A.gz - A.z, l = Math.hypot(dx, dz), v = Math.min(l, 13 * dt); if (l > .1) { A.x += dx / l * v; A.z += dz / l * v; } }
       if (c.rage) {
-        let u = A.u; if (!u) { u = A.u = { t: 0, tk: 0, b: 0, N: Math.min(D.MAX, cn), fin: 0, k: 0, net: [] }; A.Q = []; ARM.say(S, W, 'storm', { x: A.x, z: A.z }); A.gv = null; } u.t += dt; u.b += c.rate * dt * .3; u.tk += dt; const G = ARM.near(S, p.x, p.z, 11).slice(0, 20);
+        let u = A.u; if (!u) { u = A.u = { t: 0, tk: 0, b: 0, N: Math.min(D.MAX, cn), fin: 0, k: 0, net: [] }; A.Q = []; ARM.say(S, W, 'storm', { x: A.x, z: A.z }); A.gv = null; } u.t += dt; u.b += c.rate * dt * .3; u.tk += dt; const kr = typeof ABL !== 'undefined' && ABL.has('kite') ? 1 + ABL.of(S, 'kite').u / 100 : 1, G = ARM.near(S, p.x, p.z, 11 * kr).slice(0, Math.round(20 * kr));
         /* 樹林裡沒有怪：雷從一棵跳到下一棵，最後整片一起倒 */ const wood = !G.length && RM.grove(S, p.x, p.z, RM.GR).length > 0; if (wood) u.wd = 1; if (u.wd && !G.length) {
           const bolt = (a, t, q) => add({ a, b: [t.x, 1.5, t.z + .3], T: .27, fork: 2, w: .42, g: 1, tr: 1, ...q }), top = D.top(A); if (p.rage < .68 && !u.hs && !u.fin) { u.hs = 1; ARM.say(S, W, 'hush', { x: p.x, z: p.z, beast: 0 }); }
           if (!u.hs && !u.fin) { const g = A.gv, x0 = g && g.x, z0 = g && g.z, H = RM.fell(S, A, dt, { every: .14, r: Math.min(6.6, 3.6 + u.t * .9) }); if (H) { let q = x0 !== undefined && Math.hypot(H[0].x - x0, H[0].z - z0) < 5 && u.k % 3 ? [x0, 1.4, z0 + .3] : null; u.k++; A.fl = 1; for (const t of H) { bolt(q || top, t, q ? { arch: .5 + Math.hypot(q[0] - t.x, q[2] - t.z) * .22, w: .34, T: .3 } : {}); q = [t.x, 1.4, t.z + .3]; } ARM.say(S, W, 'zap', { x: H[0].x, y: 1.5, z: H[0].z, i: u.k % 8, n: A.n++, tree: 1 }); } }
@@ -303,7 +309,7 @@ if (typeof View !== 'undefined') {
     if (e === 'wildSweep' && RM.mine(this.sim)) { const q0 = this.texts[this.texts.length - 1], l0 = this.legacyTexts ? this.legacyTexts[this.legacyTexts.length - 1] : null, r = o.call(this, e, d), q = this.texts[this.texts.length - 1]; if (this.legacyTexts) { const lt = this.legacyTexts[this.legacyTexts.length - 1], p = this.sim.p; if (lt && lt !== l0) { lt.x = p.x; lt.z = p.z + 3.5; lt.y = .3; lt.size = Math.min(30, lt.size); lt.vx = 0; } if (this.legacyTexts.filter(q => q.y === .3 && q.t < .3).length > 1) this.legacyTexts = this.legacyTexts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); } if (q && q !== q0) { const p = this.sim.p; q.x = p.x; q.z = p.z + 3.5; q.y = .3; q.size = Math.min(30, q.size); q.vx = 0; } if (this.texts.filter(q => q.y === .3 && q.t < .3).length > 1) this.texts = this.texts.filter((q, i, L) => q.y !== .3 || i === L.length - 1); this.ringT = null; return r; }
     if (e !== 'hit' || !RM.busy || !d || d.kind !== 0) return o.call(this, e, d); const S = this.sim, p = S.p, wild = typeof WILD !== 'undefined' && WILD.swing, B = MAP.beast, dm = typeof DMY !== 'undefined' && DMY.busy, s = S.b.size;
     if (p.pay) { /* 重的一下：照走原本的，數字拿掉 */ const n = this.texts.length, L = this.texts.slice(), LL = this.legacyTexts ? this.legacyTexts.slice() : null; o.call(this, e, d); if (this.texts.length !== n || this.texts[n - 1] !== L[n - 1]) this.texts = L.filter(q => q); if (LL && this.legacyTexts && (this.legacyTexts.length !== LL.length || this.legacyTexts[LL.length - 1] !== LL[LL.length - 1])) this.legacyTexts = LL; }
-    if (wild) { /* 野區右上角已經有「連收」在數了，這裡不再疊一個 */ } else if (dm) RM.tally(this, d.d, B[0] + .2, 3.7, B[1], S); else RM.tally(this, d.d, B[0] + 1.3, 4.1 * Math.max(.8, s), B[1] + 2.4 * s, S);
+    if (wild) { /* 野區右上角已經有「連收」在數了，這裡不再疊一個 */ } else { const nw = RM.turn(S); if (nw > 1) return; if (dm) RM.tally(this, d.d, B[0] + .2, 3.7, B[1], S, nw); else RM.tally(this, d.d, B[0] + 1.3, 4.1 * Math.max(.8, s), B[1] + 2.4 * s, S, nw); }
   });
   wrap(V, 'update', function (o, dt, ...a) {
     const r = o.call(this, dt, ...a), q = this.rmT, S = this.sim; if (!q) return r; const age = this.t - q.at, wild = !!(S.wld && S.wld.on), dead = age > .55; q.pop = Math.max(0, (q.pop || 0) - dt * 9);

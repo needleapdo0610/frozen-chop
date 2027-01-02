@@ -84,7 +84,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script>
 /* 開遊戲的守門員。只管自己的檔案：擴充功能（深色模式、擋廣告）塞進來的東西出錯都不算。
    少了一個檔案 → 改抓整包的 chop.js 再開一次；自己真的出錯 → 隔幾秒看第一張畫面有沒有出來，沒有才重開，最後才請玩家按，並寫出代號 */
-window.VER = '20261231033047';
+window.VER = '20270101213636';
 window.BOOT = (function () {
   var V = window.VER, HOME = /github\.io$/.test(location.hostname), K = 'chop-again-' + V, ONE = 'chop-one', n = 0, mem = true, t = 0, busy = false, up = false, code = '', seen = 0, $ = function (i) { return document.getElementById(i); }, WAIT = [4000, 7000, 12000];
   function get(k) { try { return sessionStorage.getItem(k); } catch (e) { mem = false; return null; } }
@@ -132,6 +132,8 @@ window.BOOT = (function () {
 <script src="js/crew.js"></script>
 <script src="js/elements.js"></script>
 <script src="js/arms.js"></script>
+<script src="js/last.js"></script>
+<script src="js/abil.js"></script>
 <script src="js/dummy.js"></script>
 <script src="js/facilities.js"></script>
 <script src="js/treeking.js"></script>
@@ -165,12 +167,31 @@ window.BOOT = (function () {
 <script src="js/pen.js"></script>
 <script src="js/remake.js"></script>
 <script src="js/remake2.js"></script>
+<script src="js/remake3.js"></script>
 <script src="js/flow.js"></script>
 <script src="js/gloves.js"></script>
 <script src="js/zap.js"></script>
+<script src="js/ice.js"></script>
+<script src="js/herdfx.js"></script>
+<script src="js/quill.js"></script>
+<script src="js/dough.js"></script>
 <script src="js/react.js"></script>
-<script src="js/arena.js"></script>
+<script src="js/lastfx.js"></script>
+<script src="js/soft.js"></script>
+<script src="js/slide.js"></script>
+<script src="js/lance.js"></script>
+<script src="js/pan.js"></script>
+<script src="js/rod.js"></script>
 <script src="js/autohit.js"></script>
+<script src="js/redo.js"></script>
+<script src="js/trim.js"></script>
+<script src="js/row.js"></script>
+<script src="js/bounty.js"></script>
+<script src="js/abilfx.js"></script>
+<script src="js/looks3.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/simple.js"></script>
+<script src="js/openwild.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

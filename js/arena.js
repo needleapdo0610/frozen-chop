@@ -10,6 +10,7 @@ const ARENA = (() => {
     man: .84, mach: .86, fac: .66,         // 小兵和工人、機器、場上的設施縮多小
     fade: .4,                              // 配角往地面的顏色靠多少：站在那裡，但不搶眼
     hoop: .6, boom: .58,                   // 打中的白圈、爆開的星星縮多小（星星不要蓋住王的臉）
+    spike: .42, beam: .5,                  // 你身邊的冰刺剩多高、打在王臉上的光條剩多粗（為了看得到你和王）
     sun: .86,                              // 打王時整個場子的光留幾成，王和你另外打一盞燈
     meat: .55, meatN: 5,                   // 飛出來的肉多大、一次最多看到幾片（真的掉多少不變）
   };
@@ -48,9 +49,12 @@ const ARENA = (() => {
   /* ---- 換一個畫法 ---- m=模型 X=位置。配角：縮小、挪開、褪色；王：打亮 */
   const move = (q, X, a, e) => { const m = X.m, k = mix(1, a.k, e), y0 = a.y || 0; if (a.ro) { const c = Math.cos(a.ro * e), s = Math.sin(a.ro * e), ox = m[3] - a.x, oz = m[11] - a.z; for (let i = 0; i < 3; i++) { const u = m[i], w = m[8 + i]; m[i] = u * c + w * s; m[8 + i] = w * c - u * s; } m[3] = a.x + ox * c + oz * s; m[11] = a.z + oz * c - ox * s; } for (let i = 0; i < 12; i++) if ((i & 3) < 3) m[i] *= k; m[3] = a.x + a.dx * e + (m[3] - a.x) * k; m[7] = m[7] > 500 ? m[7] : y0 + (m[7] - y0) * k; m[11] = a.z + a.dz * e + (m[11] - a.z) * k; };
   const near = (L, x, z, y = 0) => { let b = null, d = 1; for (const a of L) { if (a.y && Math.abs(y - a.y) > 2.6) continue; const e = Math.hypot(x - a.x, z - a.z) / a.r; if (e < d) { d = e; b = a; } } return b; };
+  /* 蓋住你或王臉的兩種東西：身邊的冰刺變矮、落在王身上的光條變細（長度、亮度照舊）。大小順序和打擊時機不動 */
+  const slim = (q, me, m, e) => { if (me === q.fS) { const dx = m[3] - q.px, dz = m[11] - q.pz; const w = cl((3.2 - Math.hypot(dx, dz)) / 1.2, 0, 1) * mix(.45, 1, cl(dz + 1, 0, 1)), k = mix(1, A.spike, w * e); /* 照距離慢慢變，邊走邊打也不會一跳一跳 */ if (k < 1) for (const i of [1, 5, 9]) m[i] *= k; return; }
+    const k = mix(1, A.beam, e); for (const i of [0, 4, 8, 1, 5, 9]) m[i] *= k; };
   const hook = (h, G, me, X, r, g, b, gl) => {
     const q = h.a, e = q.e, M = X.m; if (r === undefined) r = 1; if (g === undefined) g = 1; if (b === undefined) b = 1; gl = gl || 0;
-    if (q.mode === 'free') { if (q.hid && me === q.pk) return; return Gfx.next(h, G, me, X, r, g, b, gl); }
+    if (q.mode === 'free') { if (q.hid && me === q.pk) return; if (me !== q.fS && me !== q.fT) return Gfx.next(h, G, me, X, r, g, b, gl); const s = q.sv; s.set(M); slim(q, me, M, e); try { return Gfx.next(h, G, me, X, r, g, b, gl); } finally { M.set(s); } }
     if (q.mode === 'boss') { const w = me.arN || 0; q.bs += (me.arL === undefined ? .5 : me.arL) * (r * .3 + g * .59 + b * .11) * w; q.bn += w; const k = 1 + q.gain * e; return Gfx.next(h, G, me, X, r * k, g * k, b * k, gl > .5 ? gl : gl + q.lift * e); }
     const x = M[3], z = M[11]; if (M[7] > 500 || !x && !z || !inside(x, z, 1.0)) return Gfx.next(h, G, me, X, r, g, b, gl);
     const a = q.an && Math.hypot(x - q.an.x, z - q.an.z) < q.an.r ? q.an : near(q.L, x, z, M[7]); if (gl > .45 && !(a && (a === q.an || q.own.has(me)))) return Gfx.next(h, G, me, X, r, g, b, gl); /* 打擊的光、招式：照原樣 */ if (gl >= 0) { if (gl > .45) { const k = mix(1, .7, e); r *= k; g *= k; b *= k; } else if (A.fd.ok && !A.fd.no) gl = 4 + A.fade * e; }
@@ -97,7 +101,7 @@ const ARENA = (() => {
     const V = this, S = this.sim, p = S.p, G = this.g, e = q.e, stack = p.stack, logs = p.logs, items = S.items, fly = S.flyers, od = G.hook, fd = (n, m) => n <= m || !n ? n : !m && e > .95 ? 0 : Math.round(Math.exp(mix(Math.log(n), Math.log(m || 1), e)));
     q.dk = A.dark(q); q.gain = q.dk ? cl((.62 - q.bl) * .9, .06, .42) : cl((.5 - q.bl) * .5, 0, .2); q.lift = q.dk ? .1 : .05; q.LL = pets(this); if (typeof AUTO !== 'undefined' && AUTO.list) for (const m of AUTO.list) if (S.lv('m' + m.id)) { const a = AUTO.spot(m); q.LL.push({ x: a[0], z: a[1], dx: 0, dz: 0, k: A.mach, r: 2.1, y: 0 }); }
     if (typeof FAC !== 'undefined' && FAC.by) for (const id in FAC.by) if (S.s.pads['f_' + id] && !FAC.by[id].stops) { const a = FAC.at(id); if (a && inside(a.x, a.z, 1)) q.LL.push({ x: a.x, z: a.z, dx: 0, dz: 0, k: A.fac, r: 2.8, y: 0 }); } glow(this, q);
-    const fit = (a, n) => { while (a.length < n) a.push(0); a.length = n; }; fit(q.fk, fd(stack.length, A.stack)); fit(q.fl, fd(logs.length, A.logs)); q.mode = 'bg'; q.an = q.keep = null; q.L = []; q.run = true;
+    const fit = (a, n) => { while (a.length < n) a.push(0); a.length = n; }; fit(q.fk, fd(stack.length, A.stack)); fit(q.fl, fd(logs.length, A.logs)); q.mode = 'bg'; q.an = q.keep = null; q.L = []; q.run = true; q.fS = this.M.spikeW; q.fT = this.M.tracerW; q.px = p.x; q.pz = p.z; q.py = Lay.y ? Lay.y(p.x, p.z) : 0;
     const own = Object.prototype.hasOwnProperty, hf = own.call(G, 'flush'), f0 = G.flush, hd = own.call(G, 'dec'), d0 = G.dec, B = MAP.beast;
     pool(this, q);
     G.dec = function (x, y, z, dw, dh, kind, par, r, g, b, a, ...z2) { if (q.bag && kind === 4 && x === p.x && z === p.z) unbag(q, p); if (q.mode === 'bg' && (x || z) && inside(x, z, 1)) { const n = q.an && Math.hypot(x - q.an.x, z - q.an.z) < q.an.r ? q.an : near(q.L, x, z, y), k = n ? mix(1, n.k, e) : 1; if (n) { x = n.x + n.dx * e + (x - n.x) * k; z = n.z + n.dz * e + (z - n.z) * k; if (y > .3) y = (n.y || 0) + (y - (n.y || 0)) * k; dw *= k; dh *= k; } a *= mix(1, kind === 4 ? .25 : .5, e); } else if (kind === 1 && par < 1 && q.mode === 'free') { /* 你躲得到的紅圈加白邊；打隊員的、離你遠的畫淡 */ const hz = S.hazards.find(v => v.x === x && v.z === z); if (hz && hz.crew) a *= mix(1, 1 - .75 * cl((Math.hypot(p.x - x, p.z - z) - 2.6) / 1.4, 0, 1), e);  d0.call(this, x, y, z, dw * 1.04, dh * 1.04, 1, par, r, g, b, a, ...z2); return d0.call(this, x, y + .006, z, dw * 1.1, dh * 1.1, 4, .07, 1, 1, 1, a * .95 * e, 0, 0); } return d0.call(this, x, y, z, dw, dh, kind, par, r, g, b, a, ...z2); };
@@ -113,7 +117,9 @@ const ARENA = (() => {
     const calm = H => { const b = H.sim.b; return A.fight(H.sim) && b.st === 'on'; };
     const ou = H0.update; H0.update = function (dt) { ou.call(this, dt); if (this.bcM && this.bcM.xs !== undefined && !isFinite(this.bcM.xs)) this.bcM.xs = undefined; /* 手機的大數字位置算壞過一次就再也不出現：重新算 */ const S = this.sim, b = S.b, m = st(this); if (!calm(this)) { m.hp = null; m.L = []; m.sum = 0; m.say = null; return; } const v = b.hp + Math.max(0, b.sh || 0); if (m.b === b && m.hp !== null && v < m.hp) { m.L.push([this.t, m.hp - v]); m.pop = Math.max(m.pop, .35); } m.b = b; m.hp = v; while (m.L.length && this.t - m.L[0][0] > 1) m.L.shift(); let s = 0; for (const q of m.L) s += q[1]; m.sum = s > m.sum ? s : m.sum + (s - m.sum) * Math.min(1, dt * 6); m.pop = Math.max(0, m.pop - dt * 5); if (m.say && (m.say.t += dt) > m.say.life) m.say = null; };
     const sift = (H, L) => { const S = H.sim, m = st(H), p = S.p, keep = []; for (const t of L) { if (t._ar === undefined) { const s = String(t.s); t._ar = NUM.test(s) || PAY.test(s) ? 0 : /被打倒|愛心|閃|擋/.test(s) && Math.hypot(t.x - p.x, t.z - p.z) < 3 ? 1 : 2; if (t._ar === 2 && (!m.say || m.say.t > .35 || t.size >= m.say.size)) m.say = { s: s.replace(/^\+/, '＋'), col: t.col, size: t.size, t: 0, life: Math.max(.9, Math.min(1.6, t.life)) }; } if (t._ar === 1) keep.push(t); } return keep.slice(-1); };
-    const ow = H0.world; H0.world = function (c, w, h) {
+    /* 左上角那幾顆數字排到多低：橫放手機的傷害數字（bosscam.js）放在它下面，不疊在一起 */
+    const op = H0.pill; if (op) H0.pill = function (c, x, y, W, h, ...a) { if (y < 170 && x + W < this.w * .36) this.arPn = Math.max(this.arPn || 0, y + h); return op.call(this, c, x, y, W, h, ...a); };
+    const ow = H0.world; H0.world = function (c, w, h) { this.arP = A.fight(this.sim) ? Math.max(this.arP || 0, this.arPn || 0) : this.arPn || 0; this.arPn = 0; /* 打王中只往下不往上，數字不會跳來跳去 */
       if (!calm(this) || this.modal || this.panel !== null) return ow.call(this, c, w, h); const S = this.sim, cw = S.cw, ch = cw && cw.cheer, b = S.b, V = this.view, p = S.p, k = cl(this.w / 390, .85, 1.25), sy = typeof SILLY !== 'undefined' ? SILLY : null, bu = sy && sy.bub, stack = p.stack, logs = p.logs, ph = phone(w, h), T = V.texts, got = p.gotT, Z = S.Z, R0 = S.recruits;
       if (sy) sy.bub = bu.filter(q => q.boss); p.stack = []; p.logs = []; if (cw) cw.cheer = 0; if (!ph) { V.texts = sift(this, T); p.gotT = 0; if (Z) S.Z = { ...Z, cg: [], hot: 0, dl: null, dig: [], kid: null }; }
       try { ow.call(this, c, w, h); } finally { if (cw) cw.cheer = ch; if (sy) sy.bub = bu; p.stack = stack; p.logs = logs; V.texts = T; p.gotT = got; if (Z) S.Z = Z; S.recruits = R0; }

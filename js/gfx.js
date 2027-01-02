@@ -308,7 +308,12 @@ class Gfx {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       let r = null;
-      if (depth) { r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); }
+      if (depth) {
+        /* 深度用 24 位（要跟模板一起要），貼在一起的兩層才不會搶；裝置不給就換回 16 位 */
+        const z = (fmt, at) => { gl.renderbufferStorage(gl.RENDERBUFFER, fmt, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); };
+        r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); z(gl.DEPTH_STENCIL, gl.DEPTH_STENCIL_ATTACHMENT);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, null); z(gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT); }
+      }
       return { f, t, r, w: W, h: H };
     };
     for (const q of [this._sfbo, this._bfboA, this._bfboB]) if (q) { gl.deleteTexture(q.t); gl.deleteFramebuffer(q.f); if (q.r) gl.deleteRenderbuffer(q.r); }

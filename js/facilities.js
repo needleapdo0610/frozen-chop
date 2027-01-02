@@ -216,7 +216,7 @@ FAC.add({ id: 'snowman', name: '雪人工房', desc: '堆雪人上場挨打，�
 /* ================= 11 懸賞板 ================= */
 const BOUNTY = { tough: { i: 'heart', t: '厚皮獵物', s: '下一隻血量兩倍', w: 'coin' }, fury: { i: 'fire', t: '暴躁獵物', s: '下一隻出手快一倍', w: 'star' }, race: { i: 'speed', t: '限時狩獵', s: '下一隻 45 秒內打倒', w: 'meat' }, solo: { i: 'cleaver', t: '主廚親手', s: '下一隻你要親手砍 40 下', w: 'wood', cut: 40 }, prime: { i: 'crown', t: '主廚挑戰', s: '血量兩倍，還要親手砍 60 下', w: 'bone', cut: 60 } };
 /* 每把武器一秒出手幾下；要的下數照這個算，拿慢的武器不吃虧 */
-const BOUNTY_SW = { blade: 7, axe: 4.2, gun: .7, spear: 5.5, twin: 11.5, hammer: 3.1, bow: 4.5, staff: 5.2, ball: .5, lid: .6, rod: 1.3, fish: 3.1, pan: 2.7, stick: 1.4, mochi: 1, skate: 1.2, kettle: 4.2, kite: 1.4, whis: 6, sled: 2.7 };
+const BOUNTY_SW = { blade: 7, axe: 0.5, gun: .7, spear: 1.8, twin: 11.5, hammer: 1.8, bow: 4.5, staff: 5.2, ball: .5, lid: .6, rod: 2.6, fish: 3.1, pan: 2.4, stick: 1.4, mochi: 1, skate: 1.2, kettle: 4.2, kite: 1.4, whis: 2, sled: 2.7 };
 const bountyNeed = (S, k) => Math.max(5, Math.round(BOUNTY[k].cut * Math.min(1, (BOUNTY_SW[S.wep().id] || 3) / 4.2)));
 /* F.bn = 做到幾成（換武器也不會變），一次出手只算一下 */
 const bountySwing = (S, F, q) => { const h = S.p.hits, d = h >= (F.bh || 0) ? h - (F.bh || 0) : h; F.bh = h; if (d > 0 && q.on && q.k && BOUNTY[q.k].cut) F.bn = (F.bn || 0) + d / bountyNeed(S, q.k); };

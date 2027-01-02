@@ -4,7 +4,7 @@
 'use strict';
 const TIDY = {
   /* 下一樣要開的東西：先說打巨獸的條件（箭頭就指著牠），打夠了才說別的 */
-  SAY: { k: n => `再打倒 ${n} 隻巨獸`, b: n => `再打倒 ${n} 隻獸王`, u: n => `按「升級」再買 ${n} 次`, t: n => `再砍倒 ${n} 棵樹`, c: n => `隊伍再多 ${n} 名`, s: n => `再賣出 ${n} 份`, h: n => `店鋪再擴 ${n} 次`, r: n => `廚師再升 ${n} 階`, w: n => `再拿 ${n} 把武器`, f: n => `再釣 ${n} 條魚`, x: n => `再開 ${n} 個寶箱`, m: n => `再搬 ${n} 次營地` },
+  SAY: { k: n => `再打倒 ${n} 隻巨獸`, b: n => `再打倒 ${n} 隻獸王`, u: n => `按「升級」再升 ${n} 級`, v: n => `村莊再升 ${n} 級`, t: n => `再砍倒 ${n} 棵樹`, c: n => `隊伍再多 ${n} 名`, s: n => `再賣出 ${n} 份`, h: n => `店鋪再擴 ${n} 次`, r: n => `廚師再升 ${n} 階`, w: n => `再拿 ${n} 把武器`, f: n => `再釣 ${n} 條魚`, x: n => `再開 ${n} 個寶箱`, m: n => `再搬 ${n} 次營地` },
   next(S) {
     if (typeof PACE === 'undefined' || !PACE.next || !S.s.pc) return null; const q = PACE.next(S, 1)[0]; if (!q) return null; const L = PACE.needs(S, q.id).filter(d => !d.ok), nm = PACE.name(q); if (!L.length) return `「${nm}」快開了，繼續砍`;
     const d = L.find(v => v.k === 'k') || L.find(v => v.k === 'b') || L[0], f = TIDY.SAY[d.k]; return f ? `${f(fmt(Math.ceil(d.n - d.a)))}，就有「${nm}」` : null;

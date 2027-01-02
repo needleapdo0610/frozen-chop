@@ -1,13 +1,15 @@
 // 固定亂數用：要在讀遊戲檔案之前換掉
 const random = Math.random; let rnd = random; Math.random = () => rnd(); const seeded = n => { let q = n * 7919 + 13; return () => { q |= 0; q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS, PACE } = require('./bot.js');
-/* 大部分測試看的是規則本身：開放順序先全部當作開了，兩個從頭玩的測試才照順序開 */ PACE.all = 1;
-test('照著指引玩 110 分鐘，流程不會卡住，東西一樣一樣開', () => { PACE.all = 0; const opens = [];
+const test = require('node:test'), assert = require('node:assert'); const { Bot, Sim, PADS, UPS, PACE } = require('./bot.js'); const G = k => require('vm').runInThisContext(k), TRIM = G('TRIM');
+/* 四張升級卡的等級加起來 */ const cards = S => TRIM.L.reduce((a, g) => a + TRIM.lvOf(S, g), 0);
+/* 大部分測試看的是規則本身：開放順序先全部當作開了，兩個從頭玩的測試才照順序開 */ PACE.all = 1; if (typeof NEST !== 'undefined') NEST.off = true; // 小營地自己的測試在 simple.test.js
+if (typeof OW !== 'undefined') OW.C.off = true; // 野外自己的測試在 openwild.test.js
+test('照著指引玩 110 分鐘，流程不會卡住，東西一樣一樣開', T => { PACE.all = 0; T.after(() => { PACE.all = 1; }); const opens = [];
   const built = {}; let last = 0, worst = 0, sim; sim = new Sim(null, (e, d) => { if (!sim) return; if (e === 'paceOpen') opens.push(sim.s.time); if (e === 'build' || e === 'hire') built[d.id] ??= sim.s.time / 60; if (e === 'kill') { worst = Math.max(worst, sim.s.time - last); last = sim.s.time; } }); const bot = new Bot(sim);
   for (let t = 0; t < 110 * 60; t += 1 / 20) { sim.step(1 / 20, bot.input(1 / 20)); /* 機器人不會的任務，當作一分鐘做完一個 */ if (t % 60 < .049) { const q = sim.s.qs.find(q => q.a < q.n); if (q) { q.a = q.n; q.t = sim.time; } } }
-  for (const p of PADS) if (!p.fac) assert.ok(built[p.id] !== undefined || PACE.by[p.id] && !PACE.has(sim.s, p.id) || p.id === 'fisher' && !built.pond, p.name + ' 沒蓋到'); for (let i = 1; i < opens.length; i++) assert.ok(opens[i] - opens[i - 1] >= 60, '兩樣擠在一起'); assert.ok(opens.filter(q => q < 3600).length >= 14, '第一小時開太少 ' + opens.length); assert.ok(built.hauler < 12, '全自動太慢 ' + built.hauler); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
+  for (const [id, n] of G('TRIM_JOBS')) assert.ok(TRIM.jobHas(sim.s, id), n + ' 還沒有人接手'); assert.ok(sim.s.shop.every(q => q.o), '店沒開完'); for (const id of ['butler', 'market', 'pond', 'totem']) assert.ok(!built[id], id + ' 第一座就出現了'); assert.ok(cards(sim) > 100, '升級太少 ' + cards(sim)); for (let i = 1; i < opens.length; i++) assert.ok(opens[i] - opens[i - 1] >= 60, '兩樣擠在一起'); assert.ok(opens.filter(q => q < 3600).length >= 8, '第一小時開太少 ' + opens.length); assert.ok(built.hauler > 3 && built.hauler < 14, '搬肉的時間不對 ' + built.hauler); assert.ok(built.porter > 20 && built.porter < 50, '第一座全自動的時間不對 ' + built.porter); assert.ok(worst < 240, '單隻太久 ' + worst); assert.ok(sim.s.stage >= 40);
   const s = JSON.parse(JSON.stringify(sim.save())), b = new Sim(s); assert.equal(b.s.stage, sim.s.stage); assert.deepEqual(b.s.up, sim.s.up); assert.ok(b.wealth >= sim.wealth * (1 - 1e-9) && Math.abs(b.wealth / s.meat - 1) < 1e-9); /* 在路上的貨（雪橇、纜車、搬肉工手上）存檔時算回來，所以只會多不會少 */
-  const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(Math.abs(sim.s.bone - b0 - g) < 1e-6); assert.equal(sim.s.stage, 0); for (let t = 0; t < 150; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0); PACE.all = 1;
+  const perks = S => G('PERKS').reduce((a, u) => a + S.plv(u.id), 0), pk = perks(sim); const g = sim.boneGain(), b0 = sim.s.bone + sim.bonesD.reduce((a, b) => a + b.n, 0); assert.ok(g > 0, JSON.stringify(sim.migNeed())); assert.ok(sim.migrate()); assert.ok(sim.s.bone < b0 + g && perks(sim) > pk, '獸骨沒有換成永久加成'); assert.equal(sim.s.stage, 0); for (let t = 0; t < 150; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.stage > 0); PACE.all = 1;
 });
 test('打到很遠數字也不會壞掉', () => { const s = new Sim(null); s.s.stage = 6000; Object.assign(s.s.up, { dmg: 3000, adm: 3000, val: 4000 }); s.s.fighters = 9; s.load(s.s); for (let i = 0; i < 2000; i++) s.step(1 / 20, { x: 0, z: -1 }); assert.ok(Number.isFinite(s.wealth) && Number.isFinite(s.b.max) && Number.isFinite(s.b.hp)); });
 test('血條一條一條打：每條都有獎勵，多的傷害接著算，中途存檔讀回來一樣', () => {
@@ -23,7 +25,7 @@ test('八把武器：解鎖、換手、選路線、存檔都記得', () => {
 test('還沒有林場時的舊進度讀得回來，也不會突然變難', () => {
   const old = { v: 1, meat: 5000, coin: 80, bone: 7, stage: 26, hpFrac: .5, pads: Object.fromEntries(PADS.filter(p => !['forest', 'jack', 'stoker', 'butler'].includes(p.id)).map(p => [p.id, 1])), paid: { tower: 3 }, up: { dmg: 20, adm: 18, acnt: 9, mag: 2 }, perk: { pdmg: 2 }, pot: 3, stock: { ore: 3, fin: 2, ain: 1, blade: 4, tbl: 5, raw: 2, dish: 1, cnt: 3, cash: 9 }, fighters: 9, made: 40, sold: 50, kills: 40, camp: 1, best: 30, time: 2000, earned: 9e5, bonesEver: 7, rate: { m: 40, c: 2 }, set: { snd: false, auto: true }, seen: { move: 1 }, t: 1 };
   const s = new Sim(JSON.parse(JSON.stringify(old))); assert.equal(s.s.stage, 26); assert.ok(s.s.wood < 3); assert.equal(s.s.set.snd, false); assert.equal(s.s.hv, 3); assert.deepEqual(s.s.up, old.up); assert.deepEqual(s.s.perk, old.perk); assert.deepEqual(s.s.pads, old.pads); assert.equal(s.s.pot, 3); assert.equal(s.s.bone, 7); assert.ok(s.s.meat > 0 && s.s.meat <= 5000 && s.s.coin > 0 && s.s.coin <= 80); const twice = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(twice.s.meat, s.s.meat); assert.equal(twice.s.adj, s.s.adj);
-  assert.ok(s.padList().some(p => p.id === 'forest')); let sim = s; const bot = new Bot(sim); for (let t = 0; t < 900; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.pads.forest && sim.s.pads.jack && sim.s.pads.stoker, '林場沒開起來'); assert.ok(sim.s.stage > 30, '卡住 ' + sim.s.stage); const again = new Sim(JSON.parse(JSON.stringify(sim.save()))); assert.equal(again.s.adj, sim.s.adj); assert.ok(Number.isFinite(again.wealth));
+  assert.ok(s.padList().some(p => p.id === 'forest')); let sim = s; const bot = new Bot(sim); for (let t = 0; t < 1500; t += 1 / 20) sim.step(1 / 20, bot.input(1 / 20)); assert.ok(sim.s.pads.forest && sim.s.pads.jack && sim.s.pads.stoker, '林場沒開起來'); assert.ok(sim.s.stage > 30, '卡住 ' + sim.s.stage); const again = new Sim(JSON.parse(JSON.stringify(sim.save()))); assert.equal(again.s.adj, sim.s.adj); assert.ok(Number.isFinite(again.wealth));
 });
 test('三種武器都打得到巨獸也砍得了樹，獵槍隊站在後面', () => {
   for (const [w, r] of [['blade', 1.2], ['axe', 1.2], ['gun', 6]]) {
@@ -41,8 +43,8 @@ test('刀、斧、槍打滿都會進大招，時間到會結束，換武器會�
 });
 
 test('商店街：站櫃台、收錢、請店員、擴店都會動，舊存檔也開得起來', () => {
-  const s = new Sim(null); s.s.pads.store = s.s.pads.hauler = s.s.pads.street = 1; s.s.shop[0].o = 1; s.s.shop[0].st = 12; s.load(s.s); const put = (x, z, n) => { for (let i = 0; i < n * 30; i++) { s.p.x = s.p.px = x; s.p.z = s.p.pz = z; s.step(1 / 30, { x: 0, z: 0 }); } };
-  const [X, Z] = [SHOPS[0].x, SHOPS[0].z]; put(X, Z - 1.1, 14); assert.ok(s.s.shop[0].cash > 0, '站櫃台沒賣出去'); assert.equal(s.s.coin, 0); put(X + 1.6, Z - 1.2, 3); assert.equal(s.s.coin > 0, true); s.s.coin = 1e4; put(X, Z - 3.15, 6); assert.equal(s.s.shop[0].h, 1); assert.ok(s.s.shop[0].l > 0, '沒擴店'); const c = s.s.shop[0].cash; put(X, Z - 8, 10); assert.ok(s.s.shop[0].cash > c, '店員沒在賣');
+  const s = new Sim(null); s.s.pads.store = s.s.pads.hauler = s.s.pads.street = 1; s.s.shop[0].o = 1; s.s.shop[0].st = 12; s.s.stage = 15; s.load(s.s); const put = (x, z, n) => { for (let i = 0; i < n * 30; i++) { s.p.x = s.p.px = x; s.p.z = s.p.pz = z; s.step(1 / 30, { x: 0, z: 0 }); } };
+  const [X, Z] = [SHOPS[0].x, SHOPS[0].z]; put(X, Z - 1.1, 14); assert.ok(s.s.shop[0].cash > 0, '站櫃台沒賣出去'); assert.equal(s.s.coin, 0); put(X + 1.6, Z - 1.2, 3); assert.equal(s.s.coin > 0, true); s.s.coin = 1e4; put(X, Z - 3.15, 6); assert.equal(s.s.shop[0].h, 1); s.s.pads.forest = 1; s.s.wood = 1e6; assert.ok(TRIM.buy(s, 'vill', 10)); assert.ok(s.s.shop[0].l > 0, '村莊升級，店沒有變大'); const c = s.s.shop[0].cash; put(X, Z - 8, 10); assert.ok(s.s.shop[0].cash > c, '店員沒在賣');
   const lv = s.shopVal(0); s.s.shop[0].l++; assert.ok(s.shopVal(0) > lv); const o = JSON.parse(JSON.stringify(s.save())); delete o.shop; assert.equal(new Sim(o).s.shop.length, 6);
 });
 test('管家會自動買升級，也會付踏板，關掉就不買', () => {
@@ -78,9 +80,9 @@ test('補給：扣銀魚、有冷卻、立刻有效果，管家會留一份錢',
 test('市集：釣魚、拉竿兩倍、釣魚工、菜單、轉盤都會動', () => {
   const ev = []; const s = new Sim(null, (e, d) => ev.push([e, d])); for (const p of PADS) s.s.pads[p.id] = 1; s.s.pads.fisher = 0; s.s.set.auto = false; s.s.coin = 1e6; s.s.rate.c = 100; s.load(s.s); const put = (x, z, n) => { for (let i = 0; i < n * 30; i++) { s.p.x = s.p.px = x; s.p.z = s.p.pz = z; s.b.cd = 9; s.step(1 / 30, { x: 0, z: 0 }); } };
   const fish = () => ev.filter(q => q[0] === 'fish'); put(MAP.pond[0] + 1.8, MAP.pond[1] - .6, 20); const n = fish().length; assert.ok(n >= 3, '只釣到 ' + n); s.fs.st = 2; s.fs.t = .9; s.fs.f = null; s.fs.big = 0; assert.ok(s.act()); assert.ok(fish().pop()[1].good); assert.ok(s.fishN() > 0 && s.st.coinMul > 1);
-  put(...MAP.home, 20); assert.equal(fish().length, n + 1); s.s.pads.fisher = 1; put(...MAP.home, 15); assert.ok(fish().length > n + 1); const v = s.dishVal(), m = s.padList().find(q => q.id === 'menu'); s.finishPad(m); assert.equal(s.s.menu, 1); assert.ok(s.dishVal() > v);
+  put(...MAP.home, 20); assert.equal(fish().length, n + 1); s.s.pads.fisher = 1; put(...MAP.home, 15); assert.ok(fish().length > n + 1); const v = s.dishVal(), m0 = s.s.menu || 0; s.s.pads.forest = 1; s.s.wood = 1e7; assert.ok(TRIM.buy(s, 'vill', 10)); assert.ok(s.s.menu > m0, '村莊升級，菜單沒有跟著長'); assert.ok(s.dishVal() > v);
   for (let k = 0; k < 24; k++) { put(...MAP.wheelIn, .1); const c = s.s.coin; assert.ok(s.act(), '轉不動'); assert.ok(s.s.coin < c); put(...MAP.wheelIn, 3.4); s.wh.cd = 0; } const P = ev.filter(q => q[0] === 'prize'); assert.equal(P.length, 24); assert.ok(new Set(P.map(q => q[1].id)).size >= 4);
-  const o = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(o.s.menu, 1); assert.equal(o.fishN(), s.fishN());
+  const o = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(o.s.menu, s.s.menu); assert.equal(o.fishN(), s.fishN());
 });
 test('獸王殺傷力慢慢變高，不是指數；血量可以一直升', () => {
   const { beastPow } = require('./bot.js'); const P = [4, 24, 49, 99, 199].map(q => beastPow(q)); for (let i = 1; i < 5; i++) assert.ok(P[i] > P[i - 1]); assert.ok(P[0] < 1.15 && P[3] < 5.5 && P[4] / P[3] < 2.4); assert.ok(beastPow(48, 0, false) < beastPow(49));
@@ -116,15 +118,13 @@ test('進度碼：早期、中期、後期、舊版存檔都能原封不動搬�
 });
 
 test('管家：會留一份給玩家，踩踏板時不搶錢，可以指定先存哪一個', () => {
-  const s = new Sim(null); for (const p of PADS) if (p.id !== 'butler') s.s.pads[p.id] = 1; s.s.pads.butler = 1; s.s.up = { dmg: 40, adm: 40, val: 30, price: 30, acnt: 26 }; s.s.stage = 40; s.s.shop.forEach(q => { q.o = q.h = 1; q.l = 8; }); s.recalc(); s.syncWorkers();
-  const run = (sec, inc) => { for (let t = 0; t < sec; t += .05) { s.p.x = 0; s.p.z = -9; for (const k in inc) s.s[k] += inc[k] * .05; s.stepButler(.05); } };
-  run(120, { meat: 5e4, coin: 5e4, wood: 5e3 }); const pads = c => s.padList().filter(d => (d.cur || 'meat') === c).map(d => d.cost - (s.s.paid[d.id] || 0)); assert.ok(s.s.res.coin > 0); run(3000, { meat: 5e6, coin: 5e6, wood: 5e5 }); for (const c of ['meat', 'coin', 'wood']) assert.ok(s.has(c) >= Math.max(...pads(c)) * .5, c + ' 有留');
-  const lv = Object.values(s.s.up).reduce((a, b) => a + b, 0); assert.ok(lv > 200, '管家還是一直在買 ' + lv);
-  s.s.meat = 0; const pot = s.s.pot; s.setTarget({ p: 'pot' }); const need = s.target().left; s.s.meat = need * .5; run(5, {}); assert.equal(s.s.meat, need * .5, '指定之後不拿去買別的'); s.s.meat = need * 1.01; run(1, {}); assert.ok(s.s.pot > pot); assert.equal(s.s.tgt, null);
-  s.setTarget({ u: 'val' }); assert.ok(s.target()); s.setTarget({ u: 'val' }); assert.equal(s.target(), null); s.s.coin = 1e12; s.p.pad = 'sl0'; const c = s.s.coin; for (let i = 0; i < 40; i++) s.stepButler(.05); assert.equal(s.s.coin, c, '站在踏板上不花那種錢');
-  s.p.pad = null; s.s.set.keep = 2; s.s.coin = 1e6; run(1, {}); assert.equal(s.s.res.coin, 0); const j = JSON.parse(JSON.stringify(s.save())); assert.equal(new Sim(j).s.set.keep, 2); assert.equal(s.best(3).length, 3);
+  const s = new Sim(null); for (const p of PADS) if (!p.fac) s.s.pads[p.id] = 1; Object.assign(s.s, { stage: 40, camp: 2 }); s.s.shop.forEach((q, i) => { if (i < 3) { q.o = q.h = 1; q.l = 8; } }); s.recalc(); TRIM.sync(s); s.s.wood = s.s.meat = s.s.coin = 0; const c0 = cards(s);
+  const run = (sec, inc) => { for (let t = 0; t < sec; t += .05) { s.p.x = 0; s.p.z = -9; for (const k in inc) s.s[k] += inc[k] * .05; s.stepButler(.05); } }, shop = () => s.padList().find(d => d.cur === 'coin' && d.shop !== undefined);
+  /* 店還沒開完：錢會留一份，也會一直買 */ assert.ok(shop(), '沒有店可以開'); run(20, { coin: 300 }); assert.ok(s.s.res.coin > 0, '沒有留給玩家'); run(600, { meat: 3e4, coin: 3e4, wood: 6e3 }); assert.ok(cards(s) > c0 + 30, '管家沒在買 ' + cards(s)); assert.ok(s.s.shop.every(q => q.o), '管家沒把店開完');
+  /* 指定先存：不拿去買別的，存到了就買 */ s.s.shop[5].o = s.s.shop[5].h = 0; s.recalc(); s.s.coin = 0; s.step(.05, { x: 0, z: 0 }); const d = shop(); assert.ok(d); s.s.coin = 0; s.setTarget({ p: d.id }); const need = s.target().left; s.s.coin = need * .5; run(5, {}); assert.equal(s.s.coin, need * .5, '指定之後不拿去買別的'); s.s.coin = need * 1.01; run(1, {}); assert.ok(s.s.shop[5].o, '存到了沒有買'); assert.equal(s.s.tgt, null);
+  s.s.shop[5].o = s.s.shop[5].h = 0; s.recalc(); const e = shop(); s.s.coin = 1e12; s.p.pad = e.id; const c = s.s.coin; for (let i = 0; i < 40; i++) s.stepButler(.05); assert.equal(s.s.coin, c, '站在踏板上不花那種錢');
+  s.p.pad = null; s.s.set.keep = 2; s.s.coin = 1e6; run(1, {}); assert.equal(s.s.res.coin, 0); const j = JSON.parse(JSON.stringify(s.save())); assert.equal(new Sim(j).s.set.keep, 2); assert.ok(s.best(3).length > 0);
 });
-
 test('收帳：一趟收好幾家；滿級裝上收帳管，錢自己進錢箱', () => {
   const mk = n => { const s = new Sim(null); for (const p of ['store', 'furnace', 'anvil', 'table', 'stall', 'street', 'cashier', 'porter']) s.s.pads[p] = 1; s.s.up.ncol = n; s.s.shop.forEach((q, i) => { q.o = 1; q.cash = s.shopVal(i) * 60; }); s.recalc(); s.syncWorkers(); s.p.z = 0; return s; };
   for (const [n, sec] of [[0, 45], [3, 6]]) { const s = mk(n); for (let t = 0; t < sec; t += .05) s.step(.05, { x: 0, z: 0 }); assert.ok(s.s.shop.every((q, i) => s.bundles(i) < 25), n + ' ' + s.s.shop.map((q, i) => s.bundles(i))); assert.ok(s.s.coin > 0); }

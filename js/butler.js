@@ -31,7 +31,7 @@ const BUTL = (() => {
   const groupOf = u => u.butl || (u.au ? 'auto' : u.fac ? 'fac' : TAB[u.tab] || 'camp');
   const padGroup = d => d.butl || (d.fac ? 'fac' : d.shop !== undefined || d.id === 'menu' ? 'biz' : 'build');
   const MORE = [], WAIT = [];
-  const on = (S, g) => !(S.s.set.bg && S.s.set.bg[g] === 0);
+  const on = (S, g) => !(g === 'work' && typeof TRIM !== 'undefined') && !(S.s.set.bg && S.s.set.bg[g] === 0);
   const flip = (S, g) => { const b = S.s.set.bg || (S.s.set.bg = {}); if (b[g] === 0) delete b[g]; else b[g] = 0; S.buyT = 0; const q = of(S); q.big = {}; q.sim = null; return on(S, g); };
   /* 這局的狀態，不進存檔：last 上次買的時間、got 買了幾級、big 正在存的那一項、purse 存了多少、log 最近買的 */
   const of = S => S.bu || (S.bu = { last: {}, got: {}, big: {}, purse: {}, was: {}, dig: {}, digT: T.tell, log: [], gLast: {}, sim: null });
@@ -41,7 +41,7 @@ const BUTL = (() => {
   const upItem = (S, u, dir, sl) => { const cur = u.cur || 'meat', arm = u.tab === 9 && !u.au, w = (dir && (GAIN[u.id] || [])[0] === dir ? T.dir : 1) * (arm ? S.wep().up === u.id ? 1 : sl.includes(u.id) ? T.side : T.bench : 1) * (u.one ? T.one : 1); return { key: u.id, g: groupOf(u), u, icon: u.icon, name: nameOf(u), cur, left: S.cost(u), w }; };
   const nameOf = u => /^(加雇|[^：]+進化$)/.test(u.name) || u.tab === 7 || u.au || u.fac ? u.name : u.eff;
   const padItem = (S, d) => ({ key: 'p:' + d.id, g: padGroup(d), d, icon: d.icon, name: d.name.replace(/ \d+ [級層]$/, ''), cur: d.cur || 'meat', left: d.cost - (S.s.paid[d.id] || 0), w: ['pot', 'totem', 'menu'].includes(d.id) || d.step === 'l' ? 1 : T.one });
-  const list = S => {
+  const list = S => { if (typeof TRIM !== 'undefined' && TRIM.jobs) return TRIM.jobs(S, padItem);
     const o = [], bt = S._bt, dir = [0, 'a', 'm'][S.s.set.dir || 0], sl = S.slots().map(k => (WEAPONS.find(q => q.id === k) || {}).up); S._bt = 1; // 隊伍零件看到 _bt 就會把「人手夠了」的藏起來
     for (const u of UPS) if (S.canUp(u)) o.push(upItem(S, u, dir, sl)); S._bt = bt; for (const d of S.padList()) o.push(padItem(S, d));
     for (const f of MORE) for (const q of f(S) || []) o.push({ w: 1, cur: 'coin', ...q }); return o;
@@ -122,7 +122,7 @@ const BUTL = (() => {
     const pk = S.weps().filter(w => S.wantPick(w.id)), me = pk.find(w => w === S.wep()) || pk[0]; if (me) o.push({ icon: me.icon, t: pk.length > 1 ? pk.length + ' 把武器可以選一條路了' : me.name + '可以選一條路了', d: pk.length > 1 ? me.name + '、' + pk.filter(w => w !== me).slice(0, 2).map(w => w.name).join('、') + (pk.length > 3 ? '…' : '') + '，選完可以換' : '選完可以隨時換', b: '去選', go: go(H => { H.panel = null; H.openWep(me.id); }) });
     if (s.pick && s.offer) o.push({ icon: 'star', t: '升階獎勵還沒選', d: '三選一，永久有效', b: '去選', go: go(H => { H.openBoon(); }) });
     if (S.boneGain()) o.push({ icon: 'camp', t: '可以搬營地了', d: '要不要搬由你決定', b: '去看', go: go(H => { H.panel = null; H.open(4); }) });
-    if (s.bone > 0 && PERKS.some(u => !(u.max && S.plv(u.id) >= u.max) && S.pcost(u) <= s.bone)) o.push({ icon: 'bone', t: '獸骨夠買永久升級了', d: '獸骨管家不會動', b: '去看', go: go(H => { H.panel = null; H.open(4); }) });
+    if (typeof TRIM === 'undefined' && s.bone > 0 && PERKS.some(u => !(u.max && S.plv(u.id) >= u.max) && S.pcost(u) <= s.bone)) o.push({ icon: 'bone', t: '獸骨夠買永久升級了', d: '獸骨管家不會動', b: '去看', go: go(H => { H.panel = null; H.open(4); }) });
     if (typeof FAC !== 'undefined' && s.pads.f_port !== undefined && FAC.by.port && s.fac && !s.fac.ship && !s.fac.last && FAC.built(S, 'port')) o.push({ icon: 'f_port', t: '船塢的船還沒出海', d: '派過一次，之後管家會照著派', b: '帶我去', go: go(H => { H.panel = null; S.guide = { at: FAC.front('port'), txt: '去船塢派船', t: S.time + 60 }; }) });
     for (const f of WAIT) for (const q of f(S) || []) o.push(q); return o;
   };

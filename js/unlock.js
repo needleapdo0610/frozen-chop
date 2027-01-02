@@ -25,7 +25,7 @@ const PACE = {
     { id: 'tower', c: 't', n: '弩手瞭望台', i: 'bow', say: '弩手自動射巨獸', need: { k: 33, t: 60 } },
     { id: 'yard', c: 'y', n: '練習場', i: 'cleaver', say: '比較哪把武器最痛', need: { k: 36, w: 4 }, area: 1 },
     { id: 'king', c: 'k', n: '樹王', i: 'tree', say: '砍一分鐘，噴一地木頭', need: { k: 40, t: 110 } },
-    { id: 'wild', c: 'w', n: '野區', i: 'sledge', say: '一次來一大群，用打群體的武器', need: { k: 44, r: 4 } },
+    { id: 'wild', c: 'w', n: '野外', i: 'sledge', say: '一次來一大群，用打群體的武器', need: { k: 44, r: 4 } },
     { id: 'auto', c: 'a', n: '自動武器', i: 'mgat', say: '架在前線，自己會打', need: { k: 48, u: 90 } },
     { id: 'pond', c: 'f', n: '冰釣池', i: 'fish', say: '釣魚，每種新魚都加收入', need: { k: 52, s: 1500 } },
     { id: 'fit', c: 'j', n: '造型', i: 'cap', say: '換衣服，每套都有加成', need: { k: 56, r: 6 } },
@@ -81,7 +81,7 @@ const PACE = {
   CELL: { forest: 'forest', street: 'street', market: 'market', gate2: 'field2', gate3: 'field3', yard: 'yard' },
   where(S, q) {
     if (q.id === 'forge') { const L = Lay.now, l = L.links.find(k => k.need === 'zb'); if (l) return PACE.gateOf(l.b === 'camp' ? l.a : l.b); return { x: PADS.find(p => p.id === 'furnace').at[0], z: PADS.find(p => p.id === 'furnace').at[1] }; }
-    if (PACE.CELL[q.id]) return PACE.gateOf(PACE.CELL[q.id]); if (q.id === 'wild') { const p = typeof WILD !== 'undefined' && WILD.place(); return p ? { x: p[0], z: p[1] } : null; } if (q.id === 'chest') { const p = MAP.chest || (CHEST.spot && CHEST.spot(S)); return p && { x: p[0], z: p[1] }; }
+    if (PACE.CELL[q.id]) return PACE.gateOf(PACE.CELL[q.id]); if (q.id === 'wild') { const p = typeof WILD !== 'undefined' && !WILD.away && WILD.place(); return p ? { x: p[0], z: p[1] } : null; } if (q.id === 'chest') { const p = MAP.chest || (CHEST.spot && CHEST.spot(S)); return p && { x: p[0], z: p[1] }; }
     if (q.id === 'king') { const K = S.K; return K && { x: K.x, z: K.z }; } const p = q.id === 'pot' ? POT : q.id === 'totem' ? TOTEM : q.fac ? PADS.find(d => d.fac && d.fac.id === q.fac) : PADS.find(d => d.id === q.id); if (p && p.at && p.at[1] > -900) return { x: p.at[0], z: p.at[1] }; return null;
   },
 };

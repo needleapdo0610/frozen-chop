@@ -16,7 +16,7 @@ const OUTFIT = (() => {
      收集滿 GOALS 的 up 以後，穿著時的提升變成 UP 倍 */
   const UP = 1.5;
   /* 集滿幾套送什麼 */
-  const GOALS = [[5, 'bone', '一袋獸骨', 'bone'], [10, 'up', '穿著時的提升變 1.5 倍', 'star'], [15, 'bone', '一大袋獸骨', 'bone'], [20, 'crew', '隊員跟著你打扮', 'recruit'], [27, 'all', '隱藏造型', 'crown']];
+  const GOALS = [[5, 'bone', '一袋永久變強的骨頭', 'bone'], [10, 'up', '穿著時的提升變 1.5 倍', 'star'], [15, 'bone', '一大袋永久變強的骨頭', 'bone'], [20, 'crew', '隊員跟著你打扮', 'recruit'], [27, 'all', '隱藏造型', 'crown']];
 
   const day = () => { const d = new Date(); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
   const cnt = (S, k) => (S.s.fit && S.s.fit.c[k]) || 0;
@@ -71,7 +71,7 @@ const OUTFIT = (() => {
     spike: ['被打到時反刺巨獸', v => `等於你砍 ${n2(v)} 下`, 'spike'], keep: ['被打到時少掉肉', v => '-' + pc(v), 'bag'], sup: ['補給變便宜', v => '-' + pc(v), 'barrel'], gong: ['敲鑼加速更久', v => `+${n2(v)} 秒`, 'gong'], spd: ['提高移動速度', p1, 'boot'], php: ['多一顆愛心', v => `+${Math.round(v)}`, 'heart'], cost: ['升級變便宜', v => '-' + pc(v), 'up'], off: ['提高離線收成', p1, 'moon'],
     pd: ['提高你的攻擊力', p1, 'cleaver'], ad: ['提高隊員攻擊力', p1, 'recruit'], rage: ['大招更久', v => `+${n2(v)} 秒`, 'fire'], mag: ['擴大吸肉範圍', p1, 'magnet'], chip: ['破冰甲更快', p1, 'shield'], boss: ['打獸王更痛', p1, 'cleaver'], rich: ['提高肉價和銀魚幣', p1, 'coin'],
     xgift: ['打倒獸王多一份禮物', v => `等於 ${n2(v)} 秒的收入`, 'coin'], auto: ['提高自動機器傷害', p1, 'mgat'], hare: ['金毛雪兔更常來', p1, 'coin'], fish: ['釣魚更快', p1, 'fish0'], wood: ['提高木材收入', p1, 'log'], ahp: ['提高隊員血量', p1, 'heart'], safe: ['被打到後無敵更久', v => `+${n2(v)} 秒`, 'shield'], supcd: ['補給等待更短', v => '-' + pc(v), 'barrel'], gcd: ['敲鑼等待更短', v => `-${n2(v)} 秒`, 'gong'],
-    move: ['搬營地多拿獸骨', p1, 'camp'], need: ['大招少砍幾下就能放', v => `-${v} 下`, 'fire'], brk: ['破冰甲後多痛一陣子', v => `+${n2(v)} 秒`, 'shield'], acnt: ['多一個隊員名額', v => `+${v}`, 'recruit'], bone: ['獸王更常掉獸骨', p1, 'bone'], all: ['提高攻擊、肉價、銀魚幣', p1, 'star'],
+    move: ['搬營地多變強一點', p1, 'camp'], need: ['大招少砍幾下就能放', v => `-${v} 下`, 'fire'], brk: ['破冰甲後多痛一陣子', v => `+${n2(v)} 秒`, 'shield'], acnt: ['多一個隊員名額', v => `+${v}`, 'recruit'], bone: ['更常掉永久變強的骨頭', p1, 'bone'], all: ['提高攻擊、肉價、銀魚幣', p1, 'star'],
   };
   const say = (k, v) => { const q = BON[k]; return [q[0], q[1](v), q[2]]; };
   const bonT = (o, S) => say(o.b[0], o.b[1] * (S ? mul(S) : 1)), perT = o => o.p ? say(o.p[0], o.p[1]) : '';
@@ -683,7 +683,7 @@ if (typeof Hud !== 'undefined') (() => {
     if (wearing) { c.fillStyle = TEAL; rr(c, x + w - 40, y + 4, 36, 19, 9.5); c.fill(); H.T(c, '穿著', x + w - 22, y + 14, 12.5, '#fff', 'center', 900); } if (o && (f.n || '').includes(o.c)) { c.fillStyle = CORAL; c.beginPath(); c.arc(x + w - 9, y + (wearing ? 32 : 11), 5.5, 0, 7); c.fill(); }
     if (vis) H.hit(x, y, w, h, () => { H.fitId = id; if (H.fitSt) { H.fitSt.a = 0; H.fitSt.rot = 0; } if (o && f.n) f.n = f.n.replace(o.c, ''); H.act('tap'); }, { id: 'f' + id });
   };
-  const SHT = { pd: '你的攻擊', ad: '隊員攻擊', meat: '肉價', coin: '銀魚幣', wood: '木材', boss: '打獸王', crit: '爆擊機率', auto: '機器傷害', ahp: '隊員血量', acnt: '隊員名額', lure: '客人買更多', xgift: '獸王禮物', hare: '雪兔更常來', fish: '釣魚速度', spd: '走路速度', wspd: '工人速度', mag: '吸肉範圍', supcd: '補給等待', gcd: '敲鑼等待', need: '大招少砍', safe: '被打後無敵', brk: '破甲時間', bone: '掉獸骨機率', move: '搬營地獸骨', off: '離線收成' };
+  const SHT = { pd: '你的攻擊', ad: '隊員攻擊', meat: '肉價', coin: '銀魚幣', wood: '木材', boss: '打獸王', crit: '爆擊機率', auto: '機器傷害', ahp: '隊員血量', acnt: '隊員名額', lure: '客人買更多', xgift: '獸王禮物', hare: '雪兔更常來', fish: '釣魚速度', spd: '走路速度', wspd: '工人速度', mag: '吸肉範圍', supcd: '補給等待', gcd: '敲鑼等待', need: '大招少砍', safe: '被打後無敵', brk: '破甲時間', bone: '掉骨頭機率', move: '搬營地變強', off: '離線收成' };
   const list = (H, c, x, y0, w, y1, y2) => { // 可以捲動的部分；回傳總高
     const S = H.sim, n = O.own(S), vis = (y, h) => y + h > y1 && y < y2, see = (y, h) => y + h / 2 > y1 && y + h / 2 < y2; let y = y0; const cols = Math.max(4, Math.floor(w / 104)), gp = 8, cw = (w - gp * (cols - 1)) / cols, ch = cw * .92 + 24;
     { /* 永久提升的總和：一格一種，太多先收起來 */
@@ -716,7 +716,7 @@ if (typeof Hud !== 'undefined') (() => {
     c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, X + 10, by, W2 - 20, bh, 24); c.fill(); c.stroke(); let y = by + 28; const cx = X + W2 / 2, iw = W2 - 48; H.fit(c, o.name, cx, y, 25, INK, 'center', 900, iw); H.fit(c, '「' + o.say + '」', cx, y + 26, 14.5, SUBC, 'center', 700, iw); two(H, c, X + 24, y + 42, iw, o, 1); y += 120;
     if (many) { m.q.forEach((id, i) => { const r = Math.floor(i / cols), nr = Math.min(cols, m.q.length - r * cols), x = cx - (nr * (tz + 4) - 4) / 2 + (i % cols) * (tz + 4), yy = y + r * (tz + 6), on = id === m.id; c.fillStyle = on ? '#ffeab8' : '#fff'; rr(c, x, yy, tz, tz, 12); c.fill(); if (on) { c.strokeStyle = SUN; c.lineWidth = 3; c.stroke(); } const q = thumb(H, id); if (q) c.drawImage(q, x + 3, yy + 3, tz - 6, tz - 6); H.hit(x, yy, tz, tz, () => { m.id = id; H.fitSt.a = H.fitSt.rot = 0; H.act('tap'); }, { id: 'q' + id }); }); y += rows * (tz + 6); }
     if (note) { H.fit(c, '每套的永久提升都生效了；以前沒記的從現在開始算', cx, y + 9, 13, SUBC, 'center', 700, iw); y += 24; }
-    if (gl.length) { const g = gl[gl.length - 1]; H.font(c, 15, 900); const t = '集滿 ' + g[0] + ' 套：' + [...new Set(gl.map(g => g[1] === 'bone' && f.gb ? '獸骨 +' + fmt(f.gb) : g[2]))].join('、'), q = Math.min(iw - 30, c.measureText(t).width); H.I(c, g[3], cx - q / 2 - 3, y + 12, 25); H.fit(c, t, cx - q / 2 + 14, y + 13, 15, INK, 'left', 900, q + 1); y += 30; }
+    if (gl.length) { const g = gl[gl.length - 1]; H.font(c, 15, 900); const t = '集滿 ' + g[0] + ' 套：' + [...new Set(gl.map(g => g[1] === 'bone' && f.gb ? '骨頭 +' + fmt(f.gb) : g[2]))].join('、'), q = Math.min(iw - 30, c.measureText(t).width); H.I(c, g[3], cx - q / 2 - 3, y + 12, 25); H.fit(c, t, cx - q / 2 + 14, y + 13, 15, INK, 'left', 900, q + 1); y += 30; }
     const done = () => { f.told = 1; H.modal = null; H.act('close'); }, b1 = Math.round(iw * .6); y = by + bh - 60; H.btn(c, X + 24, y, b1, 46, '馬上換上', true, () => { O.wear(S, m.id); f.told = 1; f.n = f.n.replace(o.c, ''); H.modal = null; H.view.fitWT = H.view.t + .2; H.act('fitOn'); }, { size: 20, id: 'fgo' }); H.btn(c, X + 24 + b1 + 10, y, iw - b1 - 10, 46, '先收著', true, done, { size: 16.5, id: 'flat', col: '#fff', sh: '#cfc6ea', tc: INK });
   };
 

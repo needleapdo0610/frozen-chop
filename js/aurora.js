@@ -6,7 +6,7 @@
 const AUR = {
   WAY: [{ n: '打王', c: '#ff8a7a', bg: '#ffe9e4' }, { n: '生意', c: '#e8a020', bg: '#fff3d2' }, { n: '生活', c: '#25a99a', bg: '#dff5ee' }],
   P: [
-    { id: 'm', icon: 'aurm', n: '極光之力', eff: '提高全隊傷害', per: 6 }, { id: 'g', icon: 'aurg', n: '極光生意', eff: '提高銀魚幣、肉、木材收入', per: 5 }, { id: 'h', icon: 'aurh', n: '極光腳程', eff: '你和工人走得更快', per: 2, max: 10 },
+    { id: 'm', icon: 'aurm', n: '極光之力', eff: '提高全隊傷害', per: 4 }, { id: 'g', icon: 'aurg', n: '極光生意', eff: '提高銀魚幣、肉、木材收入', per: 3 }, { id: 'h', icon: 'aurh', n: '極光腳程', eff: '你和工人走得更快', per: 2, max: 10 },
   ],
   A: [
     { id: 'echo', w: 0, n: '殘影', say: '影子跟著你再補一刀，傷害是你的 25%', how: '出手就有，不用等' },
@@ -36,7 +36,7 @@ const AUR = {
   reset(S) { if (!this.canReset(S)) return false; const q = this.of(S); q.n += this.spent(S); q.p = [0, 0, 0]; q.u = []; q.e = []; q.r = S.s.camp; S.recalc(); return true; },
   /* 搬家時跟著走的升級：武器和動物夥伴 */
   keepUp: () => UPS.filter(u => u.tab === 9 && !u.au && !u.evo || u.tab === 7).map(u => u.id),
-  DICE: [['coin', '銀魚幣'], ['meat', '肉'], ['wood', '木材'], ['fire', '全隊傷害 +50%，45 秒'], ['bone', '獸骨'], ['star', '全部都來一份']],
+  DICE: [['coin', '銀魚幣'], ['meat', '肉'], ['wood', '木材'], ['fire', '全隊傷害 +50%，45 秒'], ['bone', '永久變強的骨頭'], ['star', '全部都來一份']],
 };
 for (const a of AUR.A) AUR.by[a.id] = a;
 AUR.wrap = (C, k, fn) => { if (!C) return; const o = C.prototype[k]; if (typeof o !== 'function') { console.warn('aurora.js 找不到 ' + k); return; } C.prototype[k] = function (...a) { return fn.call(this, o, a); }; };
@@ -66,7 +66,7 @@ AUR.wrap = (C, k, fn) => { if (!C) return; const o = C.prototype[k]; if (typeof 
   });
   W('killBeast', function (o, a) {
     const k = this.b.info.boss && this.b.st === 'on', r = o.apply(this, a); if (!k || !AUR.on(this, 'dice')) return r; const i = Math.floor(Math.random() * 6), s = this.s, sec = 20, got = [], c = Math.ceil(Math.max(50, s.rate.c * sec)), m = Math.ceil(Math.max(50, s.rate.m * sec)), w = Math.ceil(Math.max(20, (s.rate.w || 0) * sec)), all = i === 5;
-    if (i === 0 || all) { this.gift(c); got.push('銀魚幣 +' + fmt(c)); } if (i === 1 || all) { s.meat += m; got.push('肉 +' + fmt(m)); } if (i === 2 || all) { s.wood += w; got.push('木材 +' + fmt(w)); } if (i === 3 || all) { this.might = Math.max(this.might || 0, 45); got.push('全隊傷害 +50%，45 秒'); } if (i === 4 || all) { const n = Math.max(1, Math.round(this.boneAt() * .004)); s.bone += n; s.bonesEver += n; got.push('獸骨 +' + n); }
+    if (i === 0 || all) { this.gift(c); got.push('銀魚幣 +' + fmt(c)); } if (i === 1 || all) { s.meat += m; got.push('肉 +' + fmt(m)); } if (i === 2 || all) { s.wood += w; got.push('木材 +' + fmt(w)); } if (i === 3 || all) { this.might = Math.max(this.might || 0, 45); got.push('全隊傷害 +50%，45 秒'); } if (i === 4 || all) { const n = Math.max(1, Math.round(this.boneAt() * .004)); s.bone += n; s.bonesEver += n; got.push('骨頭 +' + n); }
     this.ev('aurDice', { i, t: got }); return r;
   });
   W('step', function (o, a) {
@@ -132,8 +132,8 @@ if (typeof Hud !== 'undefined') {
   });
   /* 到了新營地：什麼是新的、什麼跟來了 */
   AUR.wrap(Hud, 'drawModal', function (o, a) {
-    const m = this.modal; if (!m || m.k !== 'aurnew') return o.apply(this, a); const [c, w, h] = a, H = this, S = H.sim, land = h < 560, W = Math.min(w - 24, land ? 640 : 380), id = Lay.now.id, A = CampRun.about(id) || { name: '新營地', lines: [] }, n = m.d.n, L = [[A.special ? A.special.icon : 'camp', '這裡特別的', A.special ? A.special.name + '：' + A.special.line : A.lines[0] || ''], [S.camp.icon || 'camp', S.camp.name, S.camp.note], ['aur', '極光石 +' + n + ' 顆', '現在就能學第一個特殊能力'], ['w:' + S.wep().id, '跟著你來的', '武器和等級、夥伴、造型、寶箱、' + (S.s.bone >= 1 ? fmt(Math.floor(S.s.bone)) + ' 根獸骨' : '永久加成')], ['store', '老營地會寄補給', '前 7 分鐘寄 3 次，先把肉庫蓋起來']];
-    if (AUR.of(S).n < AUR.ac(S) && AUR.of(S).u.length) L[2][2] = '選單的「營地」裡慢慢用'; const cols = land ? 2 : 1, rh = 54, mh = land ? 0 : 120, Hh = 58 + mh + Math.ceil(L.length / cols) * rh + 66, x = (w - W) / 2, y = Math.max(6, (h - Hh) / 2); c.fillStyle = 'rgba(35,30,71,.6)'; c.fillRect(0, 0, w, h); H.hits = []; H.hit(0, 0, w, h, null); c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, x, y, W, Hh, 26); c.fill(); c.stroke(); H.fit(c, '到了：' + A.name, w / 2, y + 32, 23, INK, 'center', 900, W - 40); if (mh && A.map) A.map(c, x + 16, y + 54, W - 32, mh - 8);
+    const m = this.modal; if (!m || m.k !== 'aurnew') return o.apply(this, a); const [c, w, h] = a, H = this, S = H.sim, land = h < 560, W = Math.min(w - 24, land ? 640 : 380), id = Lay.now.id, A = CampRun.about(id) || { name: '新營地', lines: [] }, n = m.d.n, L = [[A.special ? A.special.icon : 'camp', '這裡特別的', A.special ? A.special.name + '：' + A.special.line : A.lines[0] || ''], [S.camp.icon || 'camp', S.camp.name, S.camp.note], ['aur', '極光石 +' + n + ' 顆', '現在就能學第一個特殊能力'], ['w:' + S.wep().id, '跟著你來的', '武器和等級、夥伴、造型、寶箱、' + (S.s.bone >= 1 && typeof TRIM === 'undefined' ? fmt(Math.floor(S.s.bone)) + ' 根獸骨' : '永久加成')], ['store', '老營地會寄補給', '前 7 分鐘寄 3 次，先把肉庫蓋起來']];
+    if (AUR.of(S).n < AUR.ac(S) && AUR.of(S).u.length) L[2][2] = '在「村莊」那一頁慢慢用'; const cols = land ? 2 : 1, rh = 54, mh = land ? 0 : 120, Hh = 58 + mh + Math.ceil(L.length / cols) * rh + 66, x = (w - W) / 2, y = Math.max(6, (h - Hh) / 2); c.fillStyle = 'rgba(35,30,71,.6)'; c.fillRect(0, 0, w, h); H.hits = []; H.hit(0, 0, w, h, null); c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3; rr(c, x, y, W, Hh, 26); c.fill(); c.stroke(); H.fit(c, '到了：' + A.name, w / 2, y + 32, 23, INK, 'center', 900, W - 40); if (mh && A.map) A.map(c, x + 16, y + 54, W - 32, mh - 8);
     L.forEach((q, i) => { const cw = (W - 24 - (cols - 1) * 8) / cols, X = x + 12 + (i % cols) * (cw + 8), Y = y + 54 + mh + Math.floor(i / cols) * rh; c.fillStyle = i === 2 ? '#e2fbf3' : '#fff'; rr(c, X, Y, cw, rh - 6, 14); c.fill(); H.I(c, q[0], X + 26, Y + 24, 34); H.fit(c, q[1], X + 50, Y + 15, 15, INK, 'left', 900, cw - 58); H.fit(c, q[2], X + 50, Y + 34, 13, '#5b5488', 'left', 700, cw - 58); });
     const Y = y + Hh - 58, bye = () => { H.modal = null; H.act('close'); }; H.btn(c, x + 14, Y, W * .6 - 20, 46, '用極光石', true, () => { bye(); if (typeof NAV !== 'undefined') NAV.go(H, 'camp/aur'); }, { size: 18, id: 'aun1', icon: 'aur' }); H.btn(c, x + W * .6 + 2, Y, W * .4 - 16, 46, '先逛逛', true, bye, { size: 17, id: 'aun2', col: '#ece4fa', sh: '#cfc3ea', tc: INK });
   });
