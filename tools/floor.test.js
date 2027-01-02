@@ -41,7 +41,7 @@ test('造型：25、50、100、200 層各一套，只看紀錄；舊玩家一打
   for (const o of L) for (const k in O.LOOK[o.id].g) { const g = O.draw.geoOf(o.id + '/' + k); assert.ok(g.i.length > 0 && g.p.every(Number.isFinite), o.id + k); }
 }));
 test('每十層換一種帶頭，五種輪流；帶頭的那種最多', () => seeded(() => {
-  assert.deepEqual([1, 11, 21, 31, 41, 51].map(OW.lead), ['cow', 'boar', 'ram', 'berry', 'nut', 'cow']); const S = mk(12); put(S, 'wild'); go(S, 12, 1); const N = {}; for (const c of S.ow.C) N[c.k] = (N[c.k] || 0) + 1; assert.equal(Object.entries(N).sort((a, b) => b[1] - a[1])[0][0], 'boar', JSON.stringify(N));
+  assert.deepEqual([1, 11, 21, 31, 41, 51].map(OW.lead), ['cow', 'boar', 'ram', 'berry', 'nut', 'cow']); const N = {}; for (let i = 0; i < 5; i++) { const S = mk(12); put(S, 'wild'); go(S, 12, 1); for (const c of S.ow.C) N[c.k] = (N[c.k] || 0) + 1; } /* 一場會看運氣（44 場有 4 場野牛比較多），五場加起來才比 */ assert.equal(Object.entries(N).sort((a, b) => b[1] - a[1])[0][0], 'boar', JSON.stringify(N));
 }));
 test('第一次來從第 1 層開始；打倒野外的獸王，這一層多半格', () => seeded(() => {
   const N = mk(0); put(N, 'wild'); go(N, 1, 1); assert.equal(N.ow.L, 1); const S = mk(41); put(S, 'wild'); go(S, 1, 1); S.s.stage = 39; S.spawnBeast(false); go(S, 1); const f = S.s.wl.fp; S.b.hp = 0; S.killBeast(); assert.ok(S.s.wl.fp >= Math.min(OW.need(42), f + OW.need(42) / 2 - 1));

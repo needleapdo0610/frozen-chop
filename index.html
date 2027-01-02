@@ -84,7 +84,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script>
 /* 開遊戲的守門員。只管自己的檔案：擴充功能（深色模式、擋廣告）塞進來的東西出錯都不算。
    少了一個檔案 → 改抓整包的 chop.js 再開一次；自己真的出錯 → 隔幾秒看第一張畫面有沒有出來，沒有才重開，最後才請玩家按，並寫出代號 */
-window.VER = '20270102063512';
+window.VER = '20270102103025';
 window.BOOT = (function () {
   var V = window.VER, HOME = /github\.io$/.test(location.hostname), K = 'chop-again-' + V, ONE = 'chop-one', n = 0, mem = true, t = 0, busy = false, up = false, code = '', seen = 0, $ = function (i) { return document.getElementById(i); }, WAIT = [4000, 7000, 12000];
   function get(k) { try { return sessionStorage.getItem(k); } catch (e) { mem = false; return null; } }

@@ -69,8 +69,10 @@ test('在野外一直走著：不用停、不用按，每一把都自己打牛',
 })); });
 
 test('寬螢幕：左右兩邊也有牛，不會只有中間一坨；走到哪裡都一樣', () => seeded(() => {
+  const QA = [], QE = []; for (let r = 0; r < 5; r++) { /* 一場會看運氣（48 場有 3 場兩邊比較空，線上版也一樣），五場取中間 */
   const S = mk('cleaver', { stage: 60 }), bot = new Bot(S), A = [], E = [], vw = { hw: 19, up: 20, dn: 12 }; S.ow.vw = { ...vw }; at(S, 'wild2'); go(S, 40, bot, () => { const h = S.ow, p = S.p; if (!S.b.herd || h.t < 8) return; const V = h.C.filter(c => Math.abs(c.x - p.x) < vw.hw && c.z > p.z - vw.up && c.z < p.z + vw.dn); A.push(V.length); E.push(V.filter(c => Math.abs(c.x - p.x) > vw.hw / 3).length); });
-  const mid = L => L.sort((a, b) => a - b)[L.length >> 1]; assert.ok(mid(A) >= 130, '平常只有 ' + mid(A)); assert.ok(mid(E) >= 50, '兩邊只有 ' + mid(E)); okNum(S);
+  const mid = L => L.sort((a, b) => a - b)[L.length >> 1]; QA.push(mid(A)); QE.push(mid(E)); okNum(S);
+  } const md = L => L.sort((a, b) => a - b)[2]; assert.ok(md(QA) >= 130, '平常只有 ' + QA); assert.ok(md(QE) >= 50, '兩邊只有 ' + QE);
 }));
 
 test('在野外打王：牛圍在旁邊看，打不到也不擋路；王倒了就衝回來', () => seeded(() => {

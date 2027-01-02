@@ -1,0 +1,39 @@
+// 每一個會蓋住遊戲的視窗，手機直橫、iPad 直橫、電腦都打開一次，真的去按，證明回得去玩。node --test tools/exit.test.js
+'use strict';
+const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'); const D = process.env.GAME || path.join(__dirname, '..');
+const { ev, camp } = require('./headless.js')(D), g = ev('__g'), H = g.hud, CHEST = ev('CHEST'), NAV = ev('NAV');
+const any = () => new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 1 : k === 'width' ? 40 : k === 'length' ? 0 : k === Symbol.iterator ? function* () { } : any(), apply: () => any(), set: () => true }), C = any();
+const SIZES = [[390, 844, '手機直'], [320, 568, '小手機直'], [844, 390, '手機橫'], [667, 375, '小手機橫'], [820, 1106, 'iPad 直'], [1180, 746, 'iPad 橫'], [1280, 720, '電腦']];
+camp('dawn', 1); const S = g.sim; Object.assign(S.s.seen, { ch: 2, mn: 1, big: 1, pl17: 1, move: 1 }); S.s.time = 50; /* 別的通知先不要自己跳出來 */ S.b.st = 'dead'; S.b.t = 1e9; let size = SIZES[0];
+const go = sec => { for (let i = 0; i < sec * 10; i++) { S.b.st = 'dead'; S.b.t = 1e9; S.s.time = 50; S.s.fit.q = S.s.fit.gq = null; g.step(.1, { x: 0, z: 0 }); H.draw(C, size[0], size[1], 1); } };
+const clear = () => { H.modal = null; H.panel = null; H.k = 0; H.nwq = []; H.title = null; H.dn = H.hold = H.press = null; if (H.rd) H.rd.run = H.rd.sum = null; }, free = () => !H.modal && !H.panel;
+const top = (x, y) => [...H.hits].reverse().find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
+/* 手指按得到的點：按鈕中間；整片的背景就找一個沒被蓋住的地方 */
+const spot = q => { const [w, h] = size, P = [[.5, .5], [.5, .02], [.02, .5], [.98, .5], [.5, .98], [.02, .02], [.98, .02]]; for (const [a, b] of P) { const x = q.x + q.w * a, y = q.y + q.h * b; if (x > 2 && y > 2 && x < w - 2 && y < h - 2 && top(x, y) === q) return [x, y]; } return null; };
+const press = (x, y) => { H.down(x, y); go(.1); H.up(x, y); go(.5); };
+const btn = id => { const q = H.hits.find(a => a.id === id); return q && spot(q); };
+/* 一顆一顆按，每次都重新打開；回得去就給那顆的名字。刪進度那幾顆不碰 */
+const SKIP = /^(wipe|save|bak|back|new|vol|snd)/, FIRST = /^(go|mx|rx|rbye|rok|wcl|helok|conv|fitx|close|x$|fx$)/;
+const way = open => { clear(); open(); go(.9); assert.ok(!free(), '沒有打開'); const L = H.hits.map((q, i) => ({ id: q.id, i, full: q.w > size[0] * .95 && q.h > size[1] * .95, p: q.fn && spot(q) })).filter(q => q.p && !SKIP.test(q.id || '')).sort((a, b) => a.full - b.full || FIRST.test(b.id || '') - FIRST.test(a.id || '')); const J = JSON.stringify(S.save());
+  for (const q of L) { clear(); open(); go(.9); press(...q.p); if (free()) return q.id || (q.full ? '旁邊' : '第 ' + q.i + ' 顆'); } return null; };
+
+const OUT = ev('OUTFIT'), AUR = ev('AUR'), B = ev('BOONS');
+const MODAL = {
+  chest: () => CHEST.show(H, 'chest'), use: () => { H.modal = { k: 'use', cur: 'coin' }; }, set: () => { H.modal = { k: 'set' }; }, quest: () => { H.modal = { k: 'quest' }; }, pace: () => { H.modal = { k: 'pace' }; },
+  map: () => ev('MM').open(H), fish: () => ev('FISHY').show(H), fit: () => OUT.open(H), fitNew: () => { H.modal = { k: 'fitNew', q: [OUT.LIST[0].id], g: [], id: OUT.LIST[0].id, t: H.t }; },
+  boon: () => { S.s.pick = 1; S.s.offer = B.slice(0, 3).map(q => q.id); H.openBoon(); }, neww: () => { H.modal = { k: 'neww', w: ev('WEAPONS')[1] }; }, off: () => { H.modal = { k: 'off', o: { t: 7200, m: 10, c: 10, w: 10 } }; },
+  conv: () => { S.s.conv = 1; H.modal = { k: 'conv' }; }, hello: () => { H.modal = { k: 'hello', L: [['up', '多了東西', '去看看']] }; }, mnmoved: () => { H.modal = { k: 'mnmoved' }; }, wild: () => { H.modal = { k: 'wild', t: 0 }; }, wildR: () => { H.modal = { k: 'wildR', d: { L: 3, best: 3, kills: 9, why: 'home' } }; },
+  aurnew: () => { H.modal = { k: 'aurnew', d: { n: 2 } }; }
+};
+test('原始碼裡的每一種視窗都在這裡測到', () => { const K = new Set(); for (const f of fs.readdirSync(D + '/js')) for (const m of fs.readFileSync(D + '/js/' + f, 'utf8').matchAll(/modal = \{ k: '(\w+)'/g)) K.add(m[1]); assert.deepEqual([...K].filter(k => !MODAL[k]), [], '新的視窗要加進 exit.test.js'); });
+for (const z of SIZES) test(z[2] + ' ' + z[0] + 'x' + z[1] + '：每個視窗都回得去', () => { size = z; const bad = [], how = []; for (const k in MODAL) { let r = null; try { r = way(MODAL[k]); } catch (e) { r = null; how.push(k + '!' + e.message); } how.push(k + ':' + r); if (!r) bad.push(k); } if (process.env.SHOW) console.log(z[2], how.join('　')); assert.deepEqual(bad, []); });
+test('選單的每一頁都關得掉', () => { for (const z of [SIZES[0], SIZES[2], SIZES[5]]) { size = z; const bad = [], how = []; for (const G of NAV.GROUPS) for (const p of G.pages.filter(p => NAV.shown(p, S))) { const r = way(() => NAV.go(H, p.key)); how.push(p.key + ':' + r); if (!r) bad.push(p.key); } if (process.env.SHOW) console.log(z[2], how.join('　')); assert.ok(how.length >= 5, how.join()); assert.deepEqual(bad, []); } });
+const RD = ev('RD'), raw = () => CHEST.of(S).raw, at = (x, z) => { S.p.x = S.p.px = x; S.p.z = S.p.pz = z; S.p.vx = S.p.vz = 0; }, tap = id => { const p = btn(id); assert.ok(p, size[2] + ' 按不到 ' + id + '，有 ' + H.hits.map(q => q.id).join(' ')); press(...p); }, run = () => { let n = 0; while (H.rd.run && n++ < 90) go(1); assert.ok(H.rd.sum, '沒有結果頁'); go(1.2); };
+for (const z of SIZES) test('寶箱 ' + z[2] + '：餵之前、餵完、沒有魚、單把武器那頁都走得掉', () => {
+  size = z; const q = CHEST.spot(S); clear(); raw().f = 30; CHEST.show(H, 'chest'); go(.6); assert.ok(H.modal); tap('rbye'); assert.ok(free(), '餵之前'); assert.equal(S.chPg, 0);
+  CHEST.show(H, 'chest'); go(.6); const c = H.hits.find(a => a.id === 'rbye'), a = H.hits.find(a => a.id === 'rall'); assert.ok(c.w >= 44 && c.h >= 44); assert.ok(c.y + c.h < a.y - 40, '離「全部餵完」太近'); assert.ok(z[1] - c.y < 480, '太高，拇指搆不到 ' + (z[1] - c.y));
+  for (let i = 0; i < 3; i++) { const p = [a.x + a.w / 2, a.y + a.h / 2]; H.down(...p); go(.1); H.up(...p); go(.1); } assert.ok(H.rd.run, '連點以後還在吃'); assert.ok(!H.hits.some(q => q.id === 'rbye' || q.id === 'rout')); assert.equal(RD.bye(H), false, '吃到一半不能走'); run(); tap('rbye'); assert.ok(free(), '結果頁'); assert.equal(H.rd.sum, null);
+  raw().f = 0; CHEST.show(H, 'chest'); go(.6); tap('rgoplay'); assert.ok(free(), '沒有魚'); const o = RD.list(S)[0]; CHEST.show(H, 'chest', o); go(.6); tap('rx'); assert.ok(H.modal && H.rd.pg === 'main'); go(.5); tap('rbye'); assert.ok(free(), '單把武器那頁');
+  CHEST.show(H, 'chest'); go(.6); const e = H.hits.find(q => q.id === 'rout'); assert.equal(!!e, z[0] > 780 || z[1] < 520 && z[0] > 620, '旁邊'); if (e) { press(...(H.hits.length && [z[0] * .12, z[1] * .5])); assert.ok(free(), '點旁邊'); }
+  at(q[0], q[1] + 6); go(.5); at(q[0] + .5, q[1] + 1.5); go(.3); assert.ok(H.modal && H.modal.k === 'chest', '走過去會打開'); go(.5); tap('rbye'); go(6); assert.ok(free(), '還站在旁邊，不能自己又打開 ' + (H.modal && H.modal.k) + H.panel + ' ' + [S.p.x - q[0], S.p.z - q[1]]); at(q[0], q[1] + 6); go(.5); at(q[0] + .5, q[1] + 1.5); go(.3); assert.ok(H.modal, '走開再回來要打得開'); go(.5); tap('rbye');
+});
