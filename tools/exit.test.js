@@ -37,3 +37,10 @@ for (const z of SIZES) test('寶箱 ' + z[2] + '：餵之前、餵完、沒有�
   CHEST.show(H, 'chest'); go(.6); const e = H.hits.find(q => q.id === 'rout'); assert.equal(!!e, z[0] > 780 || z[1] < 520 && z[0] > 620, '旁邊'); if (e) { press(...(H.hits.length && [z[0] * .12, z[1] * .5])); assert.ok(free(), '點旁邊'); }
   at(q[0], q[1] + 6); go(.5); at(q[0] + .5, q[1] + 1.5); go(.3); assert.ok(H.modal && H.modal.k === 'chest', '走過去會打開'); go(.5); tap('rbye'); go(6); assert.ok(free(), '還站在旁邊，不能自己又打開 ' + (H.modal && H.modal.k) + H.panel + ' ' + [S.p.x - q[0], S.p.z - q[1]]); at(q[0], q[1] + 6); go(.5); at(q[0] + .5, q[1] + 1.5); go(.3); assert.ok(H.modal, '走開再回來要打得開'); go(.5); tap('rbye');
 });
+test('叉叉整顆在卡片裡：離上邊和右邊一樣遠，不碰到第一排武器，橫放時讓開鏡頭缺口', () => {
+  const s0 = H.safe, near = (a, b) => Math.abs(a - b) < .6; try { for (const z of SIZES) for (const r of z[0] > z[1] && z[1] < 520 ? [0, 59] : [0]) for (const pg of ['main', 'sum', 'w']) {
+    size = z; clear(); H.safe = { t: 0, b: r ? 21 : 0, l: r, r }; raw().f = 30; CHEST.show(H, 'chest', pg === 'w' ? RD.list(S)[0] : undefined); if (pg === 'sum') { RD.go(H, 12); H.rd.run && RD.finish(H); } go(.6); const at = z[2] + ' ' + r + ' ' + pg, q = H.hits.find(a => a.id === (pg === 'w' ? 'rx' : 'rbye')); assert.ok(q, at); const k = z[1] < 520 && z[0] > z[1] * 1.2 ? 17 : 18, cx = q.x + 26, cy = q.y + 26;
+    const P = H.hits.filter(a => a.fn === null && a.w > 250 && a.h > 180 && a.x <= cx && a.x + a.w >= cx && a.y <= cy).pop(); assert.ok(P, at + ' 找不到卡片'); const up = cy - k - P.y, rt = P.x + P.w - cx - k; assert.ok(near(up, rt) && up >= 9, at + ' 上 ' + up + ' 右 ' + rt); assert.equal(q.w, 52); assert.ok(cx + k <= z[0] - r, at + ' 被缺口擋到');
+    if (pg === 'main') { const c = H.hits.filter(a => /^rw\d/.test(a.id || '')).sort((a, b) => a.y - b.y)[0]; assert.ok(c.y + 4 - 7 >= cy + k + 1, at + ' 碰到武器的牌子'); }
+  } } finally { H.safe = s0; clear(); }
+});
